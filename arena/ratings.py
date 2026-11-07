@@ -2,7 +2,8 @@
 
 One independent observation is a completed opening pair (or an unpaired game).
 The sandwich covariance uses the full observed score histogram, not a binomial
-variance assumption. No dense participant-by-participant matrix is allocated.
+variance assumption. Fitting stays sparse. Medium, sufficiently connected pools
+reuse a bounded triangular factor for repeated uncertainty solves.
 """
 from collections import OrderedDict
 import csv
@@ -148,8 +149,8 @@ def estimate(fit,slot,anchor_slot,anchor_rating,confidence=95):
     value.update(rating=rating,delta=delta,status='uncertainty_unavailable')
     dimension=len(fit['members'])-1;samples=fit['fit_samples']
     if samples<=dimension:return value
-    rhs=[0.]*len(fit['members']);rhs[index]=1.
-    try:column=solve(len(rhs),fit['hessian'],rhs,fit['anchor'])
+    from .rating_linear import column as uncertainty_column
+    try:column=uncertainty_column(fit,index,solve)
     except ArithmeticError:return value|{'status':'uncertainty_not_converged'}
     variance=sum(w*(column[a]-column[b])**2 for a,b,w in fit['meat'])*samples/(samples-dimension)
     if variance<=1e-20:return value

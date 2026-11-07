@@ -1,4 +1,30 @@
-Engine Arena 1.12.6
+Engine Arena 1.12.9
+
+1.12.9 fixes replacement engines losing catch-up priority after later roster
+changes. Every replacement group retains its scheduling choice. Underplayed
+entrants continue catching up as the tournament advances; older groups no
+longer wait behind the entire original schedule.
+
+Existing tournaments recover earlier scheduling choices from their saved
+roster history automatically. Completed games, ratings, opening assignments
+and the final round-robin pairings are preserved. Balanced and after-existing
+scheduling choices remain available. No manual roster change is required.
+
+1.12.8 adds saved vertical or horizontal evaluation text inside focused and
+live game evaluation bars. Use Eval bar > Score text orientation. Widen the bar
+for larger horizontal numbers. Existing workspaces keep their vertical layout.
+
+
+1.12.7 fixes Rating Center page recovery, historical ratings in best-version
+view, and missing per-category game/W-D-L counts in CSV exports. Engine details
+and history now respect rating precision and CI formatting. Switching rating
+lists clears the previous list's exact-condition filter.
+
+Large rating refreshes reuse uncertainty calculations and read opening-pair
+evidence once. A frozen marathon snapshot improved from 10.2 to 5.2 seconds;
+ratings and confidence intervals were checked against the original solver and
+an independent numerical calculation. Results, anchors, rating model, clocks
+and broadcast settings are preserved. No database migration is needed.
 
 1.12.6 polishes the broadcast Moves & thinking panel for television and phone
 viewing. Engine-reported NPS appears beside depth, with compact K/M units and

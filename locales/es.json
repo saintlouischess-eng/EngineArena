@@ -4552,7 +4552,11 @@
     "Hide setup controls to give the board more room. Clocks, game status and your watching settings stay active. Show controls brings them back.": "Oculta los controles de configuración para dar más espacio al tablero. Los relojes, el estado de la partida y los ajustes de seguimiento siguen activos. Mostrar controles los recupera.",
     "Deleted database space is reused automatically. Use Reclaim disk space under Worker & recovery to shrink the files.": "El espacio de los datos eliminados se reutiliza automáticamente. Use Recuperar espacio en disco en Proceso y recuperación para reducir los archivos.",
     "Pause and drain games before deleting. Recovery backups are also cleaned. Large workspaces may take longer. This cannot be undone.": "Pause y espere a que terminen las partidas antes de eliminar. Las copias de recuperación también se limpian. Los espacios de trabajo grandes pueden tardar más. No se puede deshacer.",
-    "Delete records": "Eliminar registros"
+    "Delete records": "Eliminar registros",
+    "Score text orientation": "Orientación del texto de evaluación",
+    "Vertical (up and down)": "Vertical (de arriba abajo)",
+    "Horizontal (left to right)": "Horizontal (de izquierda a derecha)",
+    "Choose vertical or horizontal score text inside the bar. Horizontal text fits the bar width; widen the bar for larger numbers. This applies to focused and live game boards.": "Elige texto de evaluación vertical u horizontal dentro de la barra. El texto horizontal se ajusta al ancho; ensancha la barra para números más grandes. Se aplica al tablero enfocado y a los tableros en directo."
   },
   "TF counts": "Recuento TF",
   "Official results": "Resultados oficiales",

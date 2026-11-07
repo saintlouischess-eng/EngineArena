@@ -4552,7 +4552,11 @@
     "Hide setup controls to give the board more room. Clocks, game status and your watching settings stay active. Show controls brings them back.": "Verberg de instellingen om het bord meer ruimte te geven. Klokken, partijstatus en je volginstellingen blijven actief. Bediening tonen brengt de instellingen terug.",
     "Deleted database space is reused automatically. Use Reclaim disk space under Worker & recovery to shrink the files.": "Vrijgekomen databaseruimte wordt automatisch hergebruikt. Gebruik Schijfruimte vrijmaken onder Worker en herstel om de bestanden te verkleinen.",
     "Pause and drain games before deleting. Recovery backups are also cleaned. Large workspaces may take longer. This cannot be undone.": "Pauzeer en laat lopende partijen eindigen voordat u verwijdert. Herstelkopieën worden ook opgeschoond. Grote werkruimten kunnen meer tijd kosten. Dit kan niet ongedaan worden gemaakt.",
-    "Delete records": "Records verwijderen"
+    "Delete records": "Records verwijderen",
+    "Score text orientation": "Richting van de evaluatietekst",
+    "Vertical (up and down)": "Verticaal (van boven naar beneden)",
+    "Horizontal (left to right)": "Horizontaal (van links naar rechts)",
+    "Choose vertical or horizontal score text inside the bar. Horizontal text fits the bar width; widen the bar for larger numbers. This applies to focused and live game boards.": "Kies verticale of horizontale evaluatietekst in de balk. Horizontale tekst past zich aan de breedte aan; maak de balk breder voor grotere cijfers. Dit geldt voor het gevolgde bord en de liveborden."
   },
   "TF counts": "TF-telling",
   "Official results": "Officiële resultaten",

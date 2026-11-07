@@ -1,10 +1,10 @@
 (function(root){
  if(!root.ArenaI18n&&typeof require==='function')require('./i18n.js');
  'use strict';
- const defaults={focus:true,live:false,scale:'linear',range:5,width:30,source:'active'};
+ const defaults={focus:true,live:false,scale:'linear',range:5,width:30,source:'active',textOrientation:'vertical'};
  function settings(value={}){
   const range=Number(value.range),width=Number(value.width);
-  return {...defaults,...value,scale:['linear','compressed'].includes(value.scale)?value.scale:'linear',source:['active','white','black'].includes(value.source)?value.source:'active',range:Number.isFinite(range)&&range>0?range:5,width:Number.isFinite(width)?Math.max(18,Math.min(64,width)):30};
+  return {...defaults,...value,textOrientation:value.textOrientation==='horizontal'?'horizontal':'vertical',scale:['linear','compressed'].includes(value.scale)?value.scale:'linear',source:['active','white','black'].includes(value.source)?value.source:'active',range:Number.isFinite(range)&&range>0?range:5,width:Number.isFinite(width)?Math.max(18,Math.min(64,width)):30};
  }
  function project(game,value={},flip=false,connected=true){
   const s=settings(value),side=s.source==='active'?(game.clock_active||game.info_side||'white'):s.source;

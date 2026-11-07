@@ -236,3 +236,5 @@ broadcast_qa_fixture.py
 validate_broadcast_operations.cjs
 validate_broadcast_typography.cjs
 validate_broadcast_header.cjs
+validate_rating_audit_package.py
+update_eval_orientation_locales.py

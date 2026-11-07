@@ -192,43 +192,27 @@ def data(db,q,cat):
 
     # Stream/group in SQLite. No Python game list or participant² allocation.
 
-    sample_sql='''SELECT a,b,size,bucket,count(*) n FROM (
-
+    sample_sql='''SELECT a,b,size,bucket,sample_reason,count(*) n,sum(games) games FROM (
       SELECT min(white,black) a,max(white,black) b,3 size,
-
-        CASE WHEN result='1/2-1/2' THEN 1 WHEN (result='1-0')=(white<black) THEN 2 ELSE 0 END bucket
-
-      FROM selected WHERE paired=0
-
+        CASE WHEN result='1/2-1/2' THEN 1 WHEN (result='1-0')=(white<black) THEN 2 ELSE 0 END bucket,
+        '' sample_reason,1 games FROM selected WHERE paired=0
       UNION ALL
-
-      SELECT a,b,5 size,bucket FROM pair_groups
-
-      WHERE complete AND identities AND compatible) GROUP BY a,b,size,bucket'''
+      SELECT a,b,5 size,bucket,
+        CASE WHEN NOT complete THEN 'incomplete_pair_games' WHEN NOT identities THEN 'identity_mismatch_games'
+          WHEN NOT compatible THEN 'incompatible_condition_games' WHEN changed THEN 'compatible_update_pairs' ELSE '' END,
+        games FROM pair_groups) GROUP BY a,b,size,bucket,sample_reason'''
 
     hist={};pairs=games=0
-
-    for r in db.execute(pair_cte+sample_sql,pair_params):
-
-        bins=hist.setdefault((r['a'],r['b'],r['size']),[0]*r['size']);bins[r['bucket']]+=r['n']
-
-        if r['size']==5:pairs+=r['n']
-
-        else:games+=r['n']
-
     sampling={k:0 for k in ('incomplete_pair_games','identity_mismatch_games','incompatible_condition_games','compatible_update_pairs')}
-
-    for r in db.execute(pair_cte+'''SELECT
-
-        CASE WHEN NOT complete THEN 'incomplete_pair_games' WHEN NOT identities THEN 'identity_mismatch_games'
-
-          WHEN NOT compatible THEN 'incompatible_condition_games' ELSE 'compatible_update_pairs' END reason,
-
-        sum(CASE WHEN complete AND identities AND compatible THEN 1 ELSE games END) n
-
-        FROM pair_groups WHERE NOT (complete AND identities AND compatible) OR changed GROUP BY reason''',pair_params):
-
-        sampling[r['reason']]=r['n']
+    # Read paired evidence once for both fitting and exclusion/compatibility counts.
+    for r in db.execute(pair_cte+sample_sql,pair_params):
+        reason=r['sample_reason']
+        if reason:
+            sampling[reason]+=r['n'] if reason=='compatible_update_pairs' else r['games']
+            if reason!='compatible_update_pairs':continue
+        bins=hist.setdefault((r['a'],r['b'],r['size']),[0]*r['size']);bins[r['bucket']]+=r['n']
+        if r['size']==5:pairs+=r['n']
+        else:games+=r['n']
 
     sampling['excluded_games']=sum(sampling[k] for k in ('incomplete_pair_games','identity_mismatch_games','incompatible_condition_games'))
 
@@ -460,7 +444,8 @@ def report(path,q=None):
 
             rows.append({'id':identity,**entry_details(entry),
 
-                'categories':{c:{k:r for k,r in rating(v,identity,confidence,False).items() if k in ('rating','ci','samples','status')} for c,v in values.items()},
+                'categories':{c:{**{k:v['stats'].get(identity,{}).get(k,0) for k in ('games','wins','draws','losses','opponents')},
+                    **{k:r for k,r in rating(v,identity,confidence,False).items() if k in ('rating','ci','samples','status')}} for c,v in values.items()},
 
                 'games':sum(v['stats'].get(identity,{}).get('games',0) for v in values.values())})
 
@@ -523,6 +508,9 @@ def report(path,q=None):
 
     # Broadcast needs point estimates, not hundreds of individual covariance solves.
     broadcast=q.get('view')=='broadcast'
+    # Evidence can shrink between page requests (removals, filters, best versions).
+    # Keep valid offsets, including API callers using a partial-page offset.
+    if not q.get('export') and not broadcast and offset>=len(rows):offset=max(0,((len(rows)-1)//50)*50)
     shown=rows if q.get('export') or broadcast else rows[offset:offset+50]
 
     for row in ([] if broadcast else shown):
@@ -607,7 +595,7 @@ def csv_export(result):
 
             comparison=([result['opponent_range']['elo'],*[row.get(k) for k in ('full_rating','full_rank','full_status','rating_change','included_games','included_pairs','included_opponents')]] if extra else [])
 
-            w.writerow([r.get('rank'),row['name'],row['id'],cat,row['threads'],row['games'] if 'categories' not in row else '',r.get('wins'),r.get('draws'),r.get('losses'),r['rating'],*ci,result['confidence'],r.get('los'),r['samples'],r['status'],a.get('name'),a.get('rating'),c['kind'],device_label(c) if c['kind']!='cpu' else '',c['backend'],network_label(row['configuration']) if c['kind']!='cpu' else '',c['status'],row.get('family',''),result.get('versions','all'),' | '.join(row.get('profile_names',[])),row.get('provenance',''),json.dumps(row['configuration'],ensure_ascii=False,sort_keys=True)]+comparison)
+            w.writerow([r.get('rank'),row['name'],row['id'],cat,row['threads'],r.get('games'),r.get('wins'),r.get('draws'),r.get('losses'),r['rating'],*ci,result['confidence'],r.get('los'),r['samples'],r['status'],a.get('name'),a.get('rating'),c['kind'],device_label(c) if c['kind']!='cpu' else '',c['backend'],network_label(row['configuration']) if c['kind']!='cpu' else '',c['status'],row.get('family',''),result.get('versions','all'),' | '.join(row.get('profile_names',[])),row.get('provenance',''),json.dumps(row['configuration'],ensure_ascii=False,sort_keys=True)]+comparison)
 
     return stream.getvalue()
 
@@ -725,7 +713,8 @@ def history(path,q):
 
     for stage in stages:
 
-        snapshot=report(path,{**q,'before':stage['ended'],'offset':0,'export':'json','q':key})
+        # An identity's history must survive a different version leading its family.
+        snapshot=report(path,{**q,'versions':'all','before':stage['ended'],'offset':0,'export':'json','q':key})
 
         stage['rating']=next((r for r in snapshot['items'] if r['id']==key),None)
 

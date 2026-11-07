@@ -1,7 +1,6 @@
-# Engine Arena 1.12.6 — user guide
+# Engine Arena 1.12.9 user guide
 
-See the [current release notes](RELEASE_1_12_6.md) and [Broadcast Designer guide](BROADCAST_DESIGNER.md) for the latest broadcasting, viewing and update workflows.
-
+See the [current release notes](RELEASE_1_12_9.md) for replacement scheduling, evaluation bar text and Rating Center changes.
 
 ## Extend a completed round robin
 

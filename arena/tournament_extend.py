@@ -74,7 +74,7 @@ def extend(store,tid,profiles,expected,scheduling='catch_up',*,in_transaction=Fa
         archive(store,tid)
         old_slots=s.get('rr_active_slots',list(range(n)))
         start=s.get('rr_schedule_total',t['total'])//legs
-        segment={'start':start,'end':start+p['additional_games']//legs,'old':n,'old_slots':old_slots,'new_start':n,'added':len(profiles),'round_start':rounds,'created':now()}
+        segment={'start':start,'end':start+p['additional_games']//legs,'old':n,'old_slots':old_slots,'new_start':n,'added':len(profiles),'round_start':rounds,'created':now(),'admission_mode':scheduling}
         s['rr_active_slots']=[*old_slots,*range(n,n+len(profiles))]
         s['rr_schedule_total']=segment['end']*legs
         s['rr_admission']={'start':start,'end':segment['end'],'old_slots':old_slots,'new_slots':list(range(n,n+len(profiles))),'mode':scheduling}

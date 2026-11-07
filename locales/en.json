@@ -4551,7 +4551,11 @@
     "Hide setup controls to give the board more room. Clocks, game status and your watching settings stay active. Show controls brings them back.": "Hide setup controls to give the board more room. Clocks, game status and your watching settings stay active. Show controls brings them back.",
     "Deleted database space is reused automatically. Use Reclaim disk space under Worker & recovery to shrink the files.": "Deleted database space is reused automatically. Use Reclaim disk space under Worker & recovery to shrink the files.",
     "Pause and drain games before deleting. Recovery backups are also cleaned. Large workspaces may take longer. This cannot be undone.": "Pause and drain games before deleting. Recovery backups are also cleaned. Large workspaces may take longer. This cannot be undone.",
-    "Delete records": "Delete records"
+    "Delete records": "Delete records",
+    "Score text orientation": "Score text orientation",
+    "Vertical (up and down)": "Vertical (up and down)",
+    "Horizontal (left to right)": "Horizontal (left to right)",
+    "Choose vertical or horizontal score text inside the bar. Horizontal text fits the bar width; widen the bar for larger numbers. This applies to focused and live game boards.": "Choose vertical or horizontal score text inside the bar. Horizontal text fits the bar width; widen the bar for larger numbers. This applies to focused and live game boards."
   },
   "TF counts": "TF counts",
   "Official results": "Official results",

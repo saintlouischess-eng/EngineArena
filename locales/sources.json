@@ -17043,5 +17043,17 @@
     "ui/rating-center.js",
     "ui/seasons.js",
     "ui/storage.js"
+  ],
+  "Score text orientation": [
+    "ui/evaluation-ui.js"
+  ],
+  "Vertical (up and down)": [
+    "ui/evaluation-ui.js"
+  ],
+  "Horizontal (left to right)": [
+    "ui/evaluation-ui.js"
+  ],
+  "Choose vertical or horizontal score text inside the bar. Horizontal text fits the bar width; widen the bar for larger numbers. This applies to focused and live game boards.": [
+    "ui/evaluation-ui.js"
   ]
 }

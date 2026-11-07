@@ -4552,7 +4552,11 @@
     "Hide setup controls to give the board more room. Clocks, game status and your watching settings stay active. Show controls brings them back.": "Nascondi i controlli di configurazione per dare più spazio alla scacchiera. Orologi, stato della partita e impostazioni di visualizzazione restano attivi. Mostra controlli li ripristina.",
     "Deleted database space is reused automatically. Use Reclaim disk space under Worker & recovery to shrink the files.": "Lo spazio dei dati eliminati viene riutilizzato automaticamente. Usa Recupera spazio su disco in Processo e ripristino per ridurre i file.",
     "Pause and drain games before deleting. Recovery backups are also cleaned. Large workspaces may take longer. This cannot be undone.": "Metti in pausa e attendi la fine delle partite prima di eliminare. Anche le copie di ripristino vengono pulite. Gli spazi di lavoro grandi possono richiedere più tempo. Questa azione è irreversibile.",
-    "Delete records": "Elimina record"
+    "Delete records": "Elimina record",
+    "Score text orientation": "Orientamento del testo della valutazione",
+    "Vertical (up and down)": "Verticale (dall’alto in basso)",
+    "Horizontal (left to right)": "Orizzontale (da sinistra a destra)",
+    "Choose vertical or horizontal score text inside the bar. Horizontal text fits the bar width; widen the bar for larger numbers. This applies to focused and live game boards.": "Scegli il testo della valutazione verticale o orizzontale nella barra. Il testo orizzontale si adatta alla larghezza; allarga la barra per numeri più grandi. Vale per la partita in primo piano e i tabelloni in diretta."
   },
   "TF counts": "Conteggio TF",
   "Official results": "Risultati ufficiali",

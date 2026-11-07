@@ -1,5 +1,21 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const {project,settings}=require('../ui/evaluation.js');
+test('score text orientation preserves existing preferences and validates saved settings',()=>{
+ assert.equal(settings().textOrientation,'vertical');
+ assert.equal(settings({width:64,source:'black'}).textOrientation,'vertical');
+ for(const textOrientation of ['vertical','horizontal']){
+  const saved=JSON.parse(JSON.stringify(settings({width:64,textOrientation,source:'black'})));
+  assert.equal(settings(saved).textOrientation,textOrientation);
+  assert.equal(settings(saved).width,64);assert.equal(settings(saved).source,'black');
+ }
+ for(const value of [null,0,'sideways',''])assert.equal(settings({textOrientation:value}).textOrientation,'vertical');
+});
+test('text direction does not change scores, mate labels, bar fill or source descriptions',()=>{
+ for(const info of [{cp:0},{cp:1350},{cp:-12000},{mate:18},{mate:-123},{}])for(const flip of [false,true]){
+  const game={info,clock_active:'black'};
+  assert.deepEqual(project(game,{textOrientation:'horizontal'},flip),project(game,{textOrientation:'vertical'},flip));
+ }
+});
 test('linear centipawns and clipping retain actual score',()=>{
  assert.equal(project({info:{cp:100}},{range:5}).white,60);
  assert.equal(project({info:{cp:-100}},{range:5}).white,40);

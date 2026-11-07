@@ -1,14 +1,14 @@
 # Engine Arena
 
-**Engine Arena 1.12.6** is a Windows desktop application for chess-engine testing, automated tournaments and seasons, live analysis, playing against engines, and configurable OBS broadcasts.
+**Engine Arena 1.12.9** is a Windows desktop application for chess-engine testing, automated tournaments and seasons, live analysis, playing against engines, and configurable OBS broadcasts.
 
 **Designed by Mark Young. Coding and implementation by OpenAI Codex**, under Mark Young's direction.
 
-[Download installer or ZIP](https://github.com/saintlouischess-eng/EngineArena/releases/tag/v1.12.6) · [User guide](docs/USER_GUIDE.md) · [Release notes](docs/RELEASE_1_12_6.md) · [Report an issue](https://github.com/saintlouischess-eng/EngineArena/issues)
+[Download installer or ZIP](https://github.com/saintlouischess-eng/EngineArena/releases/tag/v1.12.9) · [User guide](docs/USER_GUIDE.md) · [Release notes](docs/RELEASE_1_12_9.md) · [Report an issue](https://github.com/saintlouischess-eng/EngineArena/issues)
 
 ## Install or update
 
-**Windows 11 x64 (Intel/AMD).** Choose the complete **EngineArenaSetup-1.12.6-win-x64.exe**, or the smaller **EngineArena-1.12.6-win-x64.zip** extract-and-run download. Both have the same features and graphics. The ZIP requires an existing Microsoft WebView2 Runtime; the installer includes its offline setup. Python and .NET are included in both.
+**Windows 11 x64 (Intel/AMD).** Choose the complete **EngineArenaSetup-1.12.9-win-x64.exe**, or the smaller **EngineArena-1.12.9-win-x64.zip** extract-and-run download. Both have the same features and graphics. The ZIP requires an existing Microsoft WebView2 Runtime; the installer includes its offline setup. Python and .NET are included in both.
 
 Pause and drain games, then close Engine Arena. Run setup in your existing installation folder, or extract the entire ZIP into a fresh folder and launch `EngineArena.exe`. You can update directly from an earlier release; intermediate updates are not needed. Saved profiles, tournaments, events and ratings are stored separately and retained. The ZIP creates no Start menu shortcuts or uninstaller. Engine Arena itself is unsigned.
 
@@ -16,18 +16,16 @@ Both packages use `%LOCALAPPDATA%\EngineArena\Data` by default. Only one copy ca
 
 ## New in this release
 
-Broadcast Designer provides independent OBS output, complete-game selection,
-2D/3D boards, editable layouts and scenes, twelve presets, 23 panel types,
-configurable standings/ratings pagination, ticker colors and speed, player Elo
-badges, thinking arrows, graphs, readable TV-sized information and verified
-Normal-priority OBS startup. It includes larger game details and compact NPS.
-Use the private preview before applying a scene to your show.
+Replacement engines now retain their scheduling choice across successive roster
+changes. Earlier catch-up groups regain priority automatically when you resume
+a saved round robin. Completed results, ratings and paired openings are kept.
 
-Also included since 1.10.3: colorful interface themes, rating/CI presentation
-choices, multi-name rating searches, winning-game following, collapsible focus
-controls, official/all-attempt TF counts and faster record deletion.
+You can also read evaluation scores horizontally in focused and live game bars.
+Rating Center refreshes are faster on large datasets and the update corrects
+pagination, history, display precision, filters and all-category CSV counts.
 
-See [release notes](docs/RELEASE_1_12_6.md) and the
+See [release notes](docs/RELEASE_1_12_9.md), the
+[replacement scheduling guide](docs/V1_12_9_REPLACEMENT_SCHEDULING.md), and the
 [Broadcast Designer guide](docs/BROADCAST_DESIGNER.md).
 
 ## Testing and tournament features
@@ -55,15 +53,14 @@ Useful guides: [Tournament manager](docs/SIMULTANEOUS_TOURNAMENTS.md), [knockout
 
 ## Release checks
 
-The final 1.12.6 build passed 33 focused Python tests, 26 JavaScript tests,
-eight isolated layout workflows and eight packaged-helper checks. Shipping
-assets, package manifests and archive integrity were verified. The public ZIP
-uses the tested installer runtime without recompiling it.
+The 1.12.9 build passed 198 targeted tests. A packaged worker completed all 90
+games in an isolated round robin, restored catch-up for an earlier replacement
+and preserved the saved game, attempt and rating records. After installation,
+the live marathon resumed catch-up games for previously underplayed engines.
+The public ZIP uses the tested installer runtime without recompiling it.
 
-The 400-entry marathon continues beyond 47,000 counted games. Current results
-and ratings reconcile, backups work, and the Windows-shortcut launch survived
-the owner's Codex shutdown/reopen test. This is ongoing testing, not a completed
-month-long endurance claim for 1.12.6. See the release notes for scope and limits.
+The desktop window title still displays 1.12.8. The sidebar and Windows file
+metadata identify this build as 1.12.9.
 
 ## Build and source
 

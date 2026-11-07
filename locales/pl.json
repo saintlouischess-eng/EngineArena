@@ -4552,7 +4552,11 @@
     "Hide setup controls to give the board more room. Clocks, game status and your watching settings stay active. Show controls brings them back.": "Ukryj ustawienia, aby powiększyć szachownicę. Zegary, stan partii i ustawienia śledzenia pozostają aktywne. Pokaż sterowanie przywraca ustawienia.",
     "Deleted database space is reused automatically. Use Reclaim disk space under Worker & recovery to shrink the files.": "Miejsce po usuniętych danych jest automatycznie wykorzystywane ponownie. Użyj opcji Odzyskaj miejsce na dysku w sekcji Proces i odzyskiwanie, aby zmniejszyć pliki.",
     "Pause and drain games before deleting. Recovery backups are also cleaned. Large workspaces may take longer. This cannot be undone.": "Przed usunięciem wstrzymaj rozgrywki i poczekaj na zakończenie trwających partii. Kopie odzyskiwania również są czyszczone. Duże obszary robocze mogą wymagać więcej czasu. Tej operacji nie można cofnąć.",
-    "Delete records": "Usuń rekordy"
+    "Delete records": "Usuń rekordy",
+    "Score text orientation": "Orientacja tekstu oceny",
+    "Vertical (up and down)": "Pionowo (z góry na dół)",
+    "Horizontal (left to right)": "Poziomo (od lewej do prawej)",
+    "Choose vertical or horizontal score text inside the bar. Horizontal text fits the bar width; widen the bar for larger numbers. This applies to focused and live game boards.": "Wybierz pionowy lub poziomy tekst oceny wewnątrz paska. Tekst poziomy dopasowuje się do szerokości; poszerz pasek, aby powiększyć cyfry. Dotyczy to głównej partii i szachownic na żywo."
   },
   "TF counts": "Licznik TF",
   "Official results": "Oficjalne wyniki",

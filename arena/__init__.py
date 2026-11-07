@@ -1,2 +1,2 @@
 """Engine Arena: durable UCI tournament execution."""
-__version__ = "1.12.6"
+__version__ = "1.12.9"

@@ -4552,7 +4552,11 @@
     "Hide setup controls to give the board more room. Clocks, game status and your watching settings stay active. Show controls brings them back.": "Masquez les commandes de configuration pour agrandir le plateau. Les pendules, le statut de la partie et vos réglages de suivi restent actifs. Afficher les commandes les rétablit.",
     "Deleted database space is reused automatically. Use Reclaim disk space under Worker & recovery to shrink the files.": "L’espace des données supprimées est réutilisé automatiquement. Utilisez Libérer de l’espace disque dans Processus et récupération pour réduire les fichiers.",
     "Pause and drain games before deleting. Recovery backups are also cleaned. Large workspaces may take longer. This cannot be undone.": "Mettez en pause et attendez la fin des parties avant de supprimer. Les copies de récupération sont aussi nettoyées. Les grands espaces de travail peuvent prendre plus de temps. Cette action est irréversible.",
-    "Delete records": "Supprimer les enregistrements"
+    "Delete records": "Supprimer les enregistrements",
+    "Score text orientation": "Orientation du texte du score",
+    "Vertical (up and down)": "Verticale (de haut en bas)",
+    "Horizontal (left to right)": "Horizontale (de gauche à droite)",
+    "Choose vertical or horizontal score text inside the bar. Horizontal text fits the bar width; widen the bar for larger numbers. This applies to focused and live game boards.": "Choisissez un texte vertical ou horizontal dans la barre. Le texte horizontal s’adapte à sa largeur ; élargissez la barre pour agrandir les chiffres. Ce réglage s’applique à la partie suivie et aux échiquiers en direct."
   },
   "TF counts": "Comptage TF",
   "Official results": "Résultats officiels",

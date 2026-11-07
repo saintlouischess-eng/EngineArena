@@ -1,6 +1,6 @@
 # Broadcast studio
 
-This page describes the original studio workflow. For the current 1.12.6
+This page describes the original studio workflow. For the current
 Designer, all 2D/3D options and configurable table limits, use the
 [Broadcast Designer guide](BROADCAST_DESIGNER.md).
 
