@@ -2,6 +2,12 @@
   "language": "en",
   "status": "source",
   "messages": {
+    "Prescribed opening moves count toward time-control stages": "Prescribed opening moves count toward time-control stages",
+    "Checking database integrity (routine)": "Checking database integrity (routine)",
+    "Check later": "Check later",
+    "Opening your workspace…": "Opening your workspace…",
+    "Could not defer the check. Continuing verification.": "Could not defer the check. Continuing verification.",
+    "You can open the workspace now and check it the next time you start Engine Arena.": "You can open the workspace now and check it the next time you start Engine Arena.",
     "\nEngine Arena | Snapshot: ": "\nEngine Arena | Snapshot: ",
     "\nFEN: ": "\nFEN: ",
     "\nLocal paths, launch arguments and file-related UCI options omitted from this sharing copy.\n": "\nLocal paths, launch arguments and file-related UCI options omitted from this sharing copy.\n",

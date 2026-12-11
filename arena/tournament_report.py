@@ -124,6 +124,9 @@ def render(path,tid,confidence=95,all_engines=False,technical=True):
     if settings.get('rr_extensions'):
         condition_rows.append((_t('Round-robin extensions'),len(settings['rr_extensions'])))
         condition_rows.append((_t('Retained original games'),settings['rr_extensions'][0]['start']*(2 if settings['paired'] else 1)))
+    if settings['time_control'].get('kind')=='staged':
+        condition_rows.append((_t('Prescribed opening moves count toward time-control stages'),
+                               _t('Yes') if settings.get('staged_opening_moves') else _t('No')))
     condition_rows[0]=(_t('Format'),_t(format_name(settings['format'])))
     condition_rows=[(_t('Opening positions available'),value) if key==_t('Opening positions') else (key,value) for key,value in condition_rows]
     from .schedule_order import LABELS

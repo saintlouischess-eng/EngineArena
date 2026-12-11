@@ -78,6 +78,10 @@ class Clock:
         if self.tc.kind in ('delay','bronstein'): cost=max(0,cost-self.tc.delay)
         self.remaining-=cost
         self.remaining+=self.increment
+        self.advance_move()
+
+    def advance_move(self):
+        """Count a move towards the next period without charging time or adding increment."""
         self.moves+=1
         if self.tc.kind=='staged':
             s=self.tc.stages[self.stage]

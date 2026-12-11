@@ -20,8 +20,8 @@ from .models import scheduled_pairs
 
 ROOT=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent.parent))
 
-async def create_app(folder,token,*,startup_progress=None):
-    db=await Database().open(folder,defer_maintenance=True,startup_progress=startup_progress);runner=Runner(db)
+async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=None):
+    db=await Database().open(folder,defer_maintenance=True,startup_progress=startup_progress,defer_periodic_check=defer_periodic_check);runner=Runner(db)
     if startup_progress:startup_progress('Preparing local services')
     @web.middleware
     async def guard(request,handler):
@@ -814,9 +814,10 @@ async def create_app(folder,token,*,startup_progress=None):
     return app
 
 async def main_async(args):
-    from .startup import StartupProgress,write_ready
+    from .startup import StartupProgress,write_ready,desktop_defer_request
     startup=StartupProgress(args.data)
-    token=args.token or secrets.token_urlsafe(32);app=await create_app(args.data,token,startup_progress=startup);app['stop']=asyncio.Event()
+    token=args.token or secrets.token_urlsafe(32)
+    app=await create_app(args.data,token,startup_progress=startup,defer_periodic_check=desktop_defer_request());app['stop']=asyncio.Event()
     app['db'].store.progress_callback=lambda value:print('ARENA_BACKUP '+json.dumps(value),flush=True)
     startup('Starting local connection')
     server=web.AppRunner(app);await server.setup();site=web.TCPSite(server,'127.0.0.1',args.port);await site.start()

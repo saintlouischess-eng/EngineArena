@@ -8,6 +8,7 @@ from functools import lru_cache
 import chess
 import chess.engine
 import chess.pgn
+from .openings import opening_board
 
 STYLES = ('compact', 'tagged', 'moves', 'archive')
 
@@ -48,21 +49,6 @@ def control(tc):
         description = ':'.join(stages) + ('; repeat last stage' if tc.get('repeat') else '')
         return ('?' if tc.get('repeat') else ':'.join(stages)), description
     return seconds, 'Sudden death'
-
-
-def opening_board(opening, chess960):
-    """Use only verified recorded history; never invent a route to a FEN."""
-    target = chess.Board(opening['fen'], chess960=chess960)
-    moves = opening.get('moves') or []
-    if not moves: return target, [], ''
-    try:
-        root = chess.Board(opening.get('start_fen', chess.STARTING_FEN), chess960=chess960)
-        board = root.copy()
-        for move in moves: board.push_uci(move)
-        if board.fen() == target.fen(): return root, list(board.move_stack), ''
-    except (ValueError, TypeError):
-        pass
-    return target, [], 'Recorded opening history could not be verified; game starts from the saved FEN.'
 
 
 def options(style='compact', perspective='engine', annotations=None):
@@ -181,6 +167,8 @@ def render_attempt(db, aid, style='compact', perspective='engine', annotations=N
             if observed.get('backend'):pgn.headers[prefix+'Backend']=observed['backend']
             if observed.get('gpu'):pgn.headers[prefix+'GPU']=observed['gpu']
     pgn.headers['TimeControl'] = controls['White'][0] if controls['White'] == controls['Black'] else '?'
+    if any(tc.get('kind')=='staged' for tc in raw_controls.values()):
+        pgn.headers['OpeningClockRule'] = 'Count recorded opening moves' if s.get('staged_opening_moves') else 'Start stages at opening exit'
     pgn.headers['Ponder'] = 'true' if s.get('ponder') else 'false'
     if 'OpeningPolicy' not in pgn.headers:pgn.headers['OpeningPolicy'] = s.get('opening_policy', 'legacy')
     if history_note: pgn.headers['OpeningHistory'] = history_note

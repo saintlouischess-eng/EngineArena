@@ -1,6 +1,7 @@
 build.ps1
 package.ps1
 build-installer.ps1
+package-runtime-zip.py
 start-development.ps1
 generate_pieces.py
 piece_designs.py

@@ -57,7 +57,9 @@ Failures are reported in the storage panel and worker status; scheduling stops u
 
 ## Fast reopening of completed workspaces (September 26)
 
-An unchanged, cleanly closed workspace now saves a small `clean-shutdown.json` receipt after closing SQLite. It identifies the database/WAL generation and the most recent verified recovery file. The receipt is consumed before startup can modify data. Matching receipts reuse a recent successful integrity check and an unchanged verified backup; missing, modified, expired (24 hours), or unclean receipts fall back to verification. Missing/changed recovery files are never accepted as current. Actual database changes still require a new verified snapshot. Optional receipt failure affects speed only, not committed results or recovery.
+Engine Arena saves a small `clean-shutdown.json` receipt after closing SQLite. It identifies the database and transaction journal, the time of the last successful database check, and the current verified backup when available. Engine Arena consumes this receipt before it changes the workspace on its next launch. If it matches, the app reuses a successful check from the past 24 hours. Once the check is due, select **Check later** on the startup screen to skip it for this launch. The saved time stays at the last successful check, so the next clean launch offers the check again.
+
+If the receipt is missing, the database or transaction journal changed after shutdown, or the app closed unexpectedly, Engine Arena runs the required startup check. Recovery backups have their own integrity checks. Engine Arena reuses a current verified backup if its file signature still matches.
 
 Old deletion-ledger entries previously made temporary lookup-table changes count as database changes on every launch. The lookup now occurs outside the durable mutation transaction unless a tournament actually needs removal. This prevents pointless full backups of a completed archive at each close.
 

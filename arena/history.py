@@ -49,17 +49,21 @@ def game_page(db,tid,reason='',offset=0,limit=100):
         total=db.execute('SELECT coalesce(sum(n),0) FROM game_counts WHERE tid=?',(tid,)).fetchone()[0]
         items=rows('SELECT g.*,a.result,a.reason,(SELECT count(*) FROM attempts x WHERE x.gid=g.id) attempts FROM '
             '(SELECT * FROM games WHERE tid=? ORDER BY number LIMIT ? OFFSET ?) g LEFT JOIN attempts a ON a.id=g.official ORDER BY g.number',(tid,limit,offset))
-    from .models import Clock,TimeControl
+    from .openings import tournament_clocks
     tournament=db.execute('SELECT settings FROM tournaments WHERE id=?',(tid,)).fetchone()
     if not tournament:raise ValueError('Tournament no longer exists')
     settings=json.loads(tournament[0])
-    from .knockout import game_control,game_label
+    from .knockout import game_label
     for g in items:
         profiles={side:participant(tid,g[side]) for side in ('white','black')}
         g['white_name']=profiles['white']['name'];g['black_name']=profiles['black']['name']
         attempt=db.execute('SELECT clocks FROM attempts WHERE gid=? ORDER BY seq DESC LIMIT 1',(g['id'],)).fetchone()
         opening=json.loads(g['opening']);g['competition_label']=game_label(settings,g['round'],opening)
-        g['clocks']=json.loads(attempt[0]) if attempt and attempt[0] else {side:Clock(TimeControl.parse(game_control(settings,p,opening))).snapshot() for side,p in profiles.items()}
+        if attempt and attempt[0]:
+            g['clocks']=json.loads(attempt[0])
+        else:
+            clocks=tournament_clocks(settings,opening,profiles['white'],profiles['black'])
+            g['clocks']={'white':clocks[True].snapshot(),'black':clocks[False].snapshot()}
 
     return {'total':total,'items':items}
 

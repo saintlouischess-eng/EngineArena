@@ -6,7 +6,8 @@ import time
 import chess
 import chess.syzygy
 import psutil
-from .models import Clock,TimeControl,go_command
+from .models import go_command
+from .openings import tournament_clocks
 from .store import Store,SavingError
 from .uci import UciEngine,EngineFailure
 from .resources import usage,game_cost
@@ -17,8 +18,11 @@ class Database:
     def __init__(self):
         self.executor=ThreadPoolExecutor(max_workers=1,thread_name_prefix='DurableStore');self.store=None;self.pending_moves=[];self.flusher=None
         self.backup_executor=ThreadPoolExecutor(max_workers=1,thread_name_prefix='RecoveryBackup')
-    async def open(self,folder,*,defer_maintenance=False,startup_progress=None):
-        self.store=await asyncio.get_running_loop().run_in_executor(self.executor,functools.partial(Store,folder,defer_maintenance=defer_maintenance,startup_progress=startup_progress));return self
+    async def open(self,folder,*,defer_maintenance=False,startup_progress=None,defer_periodic_check=None):
+        open_store = functools.partial(Store, folder, defer_maintenance=defer_maintenance,
+                                       startup_progress=startup_progress, defer_periodic_check=defer_periodic_check)
+        self.store = await asyncio.get_running_loop().run_in_executor(self.executor, open_store)
+        return self
     async def call(self,method,*args,**kwargs):
         loop=asyncio.get_running_loop()
         if method=='backup':return await loop.run_in_executor(self.backup_executor,functools.partial(self.store.backup,*args,**kwargs))
@@ -280,8 +284,8 @@ class Runner:
 
     async def _game(self,g,t):
         aid=g['aid'];s=t['settings'];white=await self.db.call('participant',g['tid'],g['white']);black=await self.db.call('participant',g['tid'],g['black'])
-        from .knockout import game_control,game_label
-        profiles={chess.WHITE:white,chess.BLACK:black};engines={};clocks={c:Clock(TimeControl.parse(game_control(s,p,g['opening']))) for c,p in profiles.items()}
+        from .knockout import game_label
+        profiles={chess.WHITE:white,chess.BLACK:black};engines={};clocks=tournament_clocks(s,g['opening'],white,black)
         board=chess.Board(g['opening']['fen'],chess960=s['chess960']);result='*';reason='interrupted';detail='';identity={};tablebase=None;turn=board.turn;save_failed=False;referee_notes=set()
         elapsed_by_side={}
         from .crown_marks import opening_marks

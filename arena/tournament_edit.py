@@ -24,6 +24,22 @@ def editable(store,t):
                         for table in ('games','round_state','opening_suites')))
 
 
+def upgrade_unstarted_opening_clocks(store):
+    migration = 'staged_opening_moves_v1'
+    if store.one('SELECT 1 FROM preferences WHERE name=?', (migration,)):
+        return
+    with store.tx():
+        store.db.execute("""UPDATE tournaments
+            SET settings=json_set(settings, '$.staged_opening_moves', json('true')),
+                setup_revision=setup_revision+1
+            WHERE state='paused' AND started_once=0 AND cursor=0 AND round=0 AND dependency=''
+              AND NOT EXISTS (SELECT 1 FROM games WHERE tid=tournaments.id)
+              AND NOT EXISTS (SELECT 1 FROM round_state WHERE tid=tournaments.id)
+              AND NOT EXISTS (SELECT 1 FROM opening_suites WHERE tid=tournaments.id)
+              AND json_type(settings,'$.staged_opening_moves') IS NULL""")
+        store.db.execute("INSERT INTO preferences(name,body) VALUES(?, 'true')", (migration,))
+
+
 def require_editable(store,tid,revision=None):
     t=store.tournament(tid)
     if not t['can_edit']:raise ValueError('Only tournaments that have never started or scheduled games can be edited. Create a new tournament to change these conditions.')

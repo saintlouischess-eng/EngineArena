@@ -13,6 +13,24 @@ class StartupProgress:
         print('ARENA_STARTUP '+json.dumps({'phase':phase,'seconds':round(time.monotonic()-self.started,3)}),flush=True)
 
 
+def desktop_defer_request():
+    marker = os.environ.get('ENGINE_ARENA_DEFER_CHECK_FILE')
+    if not marker:
+        return None
+    path = Path(marker)
+    next_poll = 0.0
+
+    def requested():
+        nonlocal next_poll
+        current = time.monotonic()
+        if current < next_poll:
+            return False
+        next_poll = current + 0.15
+        return path.is_file()
+
+    return requested
+
+
 def write_ready(path,info):
     path=Path(path)
     temporary=path.with_name(path.name+'.tmp')

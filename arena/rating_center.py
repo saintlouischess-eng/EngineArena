@@ -158,6 +158,8 @@ def sync(store, g, aid, pool_id=None):
         'opening_book': s.get('opening_file') or s.get('opening_inventory'), 'ponder': s.get('ponder',False),
         'adjudication': {k:s.get(k) for k in ('resign_cp','draw_cp','max_plies','claim_draws','syzygy_path','tolerance','overhead')},
         'adaptive': s.get('format') in ('sprt','knockout','double_elimination','swiss')}
+    if s.get('staged_opening_moves') and any(tc['kind']=='staged' for tc in controls):
+        condition_body['staged_opening_moves'] = True
     condition_key = digest(condition_body); hardware_key = digest(hardware)
     for pool in pools:
         pid = pool['id']; source = store.one('SELECT * FROM rc_sources WHERE pool=? AND tid=?', (pid,g['tid']))

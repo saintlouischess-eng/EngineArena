@@ -1,14 +1,14 @@
 # Engine Arena
 
-**Engine Arena 1.12.9** is a Windows desktop application for chess-engine testing, automated tournaments and seasons, live analysis, playing against engines, and configurable OBS broadcasts.
+**Engine Arena 1.12.11** is a Windows desktop application for chess-engine testing, automated tournaments and seasons, live analysis, playing against engines, and configurable OBS broadcasts.
 
 **Designed by Mark Young. Coding and implementation by OpenAI Codex**, under Mark Young's direction.
 
-[Download installer or ZIP](https://github.com/saintlouischess-eng/EngineArena/releases/tag/v1.12.9) · [User guide](docs/USER_GUIDE.md) · [Release notes](docs/RELEASE_1_12_9.md) · [Report an issue](https://github.com/saintlouischess-eng/EngineArena/issues)
+[Download installer or ZIP](https://github.com/saintlouischess-eng/EngineArena/releases/tag/v1.12.11) · [User guide](docs/USER_GUIDE.md) · [Release notes](docs/RELEASE_1_12_11.md) · [Report an issue](https://github.com/saintlouischess-eng/EngineArena/issues)
 
 ## Install or update
 
-**Windows 11 x64 (Intel/AMD).** Choose the complete **EngineArenaSetup-1.12.9-win-x64.exe**, or the smaller **EngineArena-1.12.9-win-x64.zip** extract-and-run download. Both have the same features and graphics. The ZIP requires an existing Microsoft WebView2 Runtime; the installer includes its offline setup. Python and .NET are included in both.
+**Windows 11 x64 (Intel/AMD).** Choose the complete **EngineArenaSetup-1.12.11-win-x64.exe**, or the smaller **EngineArena-1.12.11-win-x64.zip** extract-and-run download. Both have the same features and graphics. The ZIP requires an existing Microsoft WebView2 Runtime; the installer includes its offline setup. Python and .NET are included in both.
 
 Pause and drain games, then close Engine Arena. Run setup in your existing installation folder, or extract the entire ZIP into a fresh folder and launch `EngineArena.exe`. You can update directly from an earlier release; intermediate updates are not needed. Saved profiles, tournaments, events and ratings are stored separately and retained. The ZIP creates no Start menu shortcuts or uninstaller. Engine Arena itself is unsigned.
 
@@ -16,17 +16,16 @@ Both packages use `%LOCALAPPDATA%\EngineArena\Data` by default. Only one copy ca
 
 ## New in this release
 
-Replacement engines now retain their scheduling choice across successive roster
-changes. Earlier catch-up groups regain priority automatically when you resume
-a saved round robin. Completed results, ratings and paired openings are kept.
+Recorded opening moves now count toward the first time control. In a 40-move
+stage, a 12-move opening leaves each side 28 moves until the refill. Started
+tournaments keep their original clock convention.
 
-You can also read evaluation scores horizontally in focused and live game bars.
-Rating Center refreshes are faster on large datasets and the update corrects
-pagination, history, display precision, filters and all-category CSV counts.
+When a routine database check comes due after a clean shutdown, choose **Check
+later** to defer it for one launch. Engine Arena still checks a workspace after
+an unexpected shutdown. The title bar now uses the application version.
 
-See [release notes](docs/RELEASE_1_12_9.md), the
-[replacement scheduling guide](docs/V1_12_9_REPLACEMENT_SCHEDULING.md), and the
-[Broadcast Designer guide](docs/BROADCAST_DESIGNER.md).
+See the [release notes](docs/RELEASE_1_12_11.md) for clock examples, the update
+procedure and details on saved tournaments.
 
 ## Testing and tournament features
 
@@ -53,19 +52,13 @@ Useful guides: [Tournament manager](docs/SIMULTANEOUS_TOURNAMENTS.md), [knockout
 
 ## Release checks
 
-The 1.12.9 build passed 198 targeted tests. A packaged worker completed all 90
-games in an isolated round robin, restored catch-up for an earlier replacement
-and preserved the saved game, attempt and rating records. After installation,
-the live marathon resumed catch-up games for previously underplayed engines.
-The public ZIP uses the tested installer runtime without recompiling it.
-
-The desktop window title still displays 1.12.8. The sidebar and Windows file
-metadata identify this build as 1.12.9.
+Use the SHA-256 checksums on the [release page](https://github.com/saintlouischess-eng/EngineArena/releases/tag/v1.12.11)
+to verify the download. The installer and portable ZIP use the same runtime.
 
 ## Build and source
 
 The Windows shell is C#/.NET 10 WPF with WebView2; the interface uses HTML/CSS/JavaScript. A separate Python 3.12 worker uses asynchronous engine communication and transactional SQLite storage. Chess engines execute as separate native processes.
 
-See [build instructions](docs/BUILDING.md). Matching source is in this repository/tag and GitHub's **Source code** downloads. The full installer also includes it in `Source`; the smaller application ZIP omits that duplicate folder. Both retain third-party notices and applicable dependency-source archives. Runtime code/assets match the tested installer; release documentation was finalized afterward.
+See [build instructions](docs/BUILDING.md). Matching source is in this repository/tag and GitHub's **Source code** downloads. The full installer also includes it in `Source`; the smaller application ZIP omits that duplicate folder. Both retain third-party notices and applicable dependency-source archives.
 
 Engine Arena application source and original artwork are **GPL-3.0-or-later**. Bundled components retain their own licenses. See [LICENSE](LICENSE), [NOTICE](NOTICE), [third-party notices](docs/THIRD_PARTY.md) and [credits](CREDITS.md).

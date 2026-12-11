@@ -7,10 +7,41 @@ import json
 import os
 import time
 import math
+import sqlite3
 from pathlib import Path
 
 VERSION = 1
 CHECK_INTERVAL = 24 * 3600
+
+
+def verify_database(connection, defer_request=None):
+    """Return False only for an explicit deferral of this routine check."""
+    interrupted_here = False
+
+    def check_request():
+        nonlocal interrupted_here
+        try:
+            interrupted_here = bool(defer_request())
+        except OSError:
+            # An inaccessible desktop request must not bypass verification.
+            return False
+        return interrupted_here
+
+    if defer_request is not None:
+        if check_request():
+            return False
+        connection.set_progress_handler(check_request, 1024)
+    try:
+        if connection.execute('PRAGMA quick_check(1)').fetchone()[0] != 'ok':
+            raise sqlite3.DatabaseError('Integrity check failed')
+        return True
+    except sqlite3.OperationalError as error:
+        if interrupted_here and error.sqlite_errorcode == sqlite3.SQLITE_INTERRUPT:
+            return False
+        raise
+    finally:
+        if defer_request is not None:
+            connection.set_progress_handler(None, 0)
 
 
 def signature(path):

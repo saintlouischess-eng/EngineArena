@@ -96,7 +96,13 @@ def test_event_deletion_scrubs_backups_empty_drafts_and_other_records(tmp_path):
     with contextlib.closing(Store(tmp_path)) as s:
         keep=create(s);empty=create(s);played=drive(s,create(s)['id']);s.export_pending();s.backup()
         ids=[empty['id'],played['id']];preview=events.delete_preview(s,ids)
-        result=events.delete_events(s,ids,preview['events']);assert result['recovered_bytes']>0
+        from arena.storage import inventory
+        before=inventory(s)['total_bytes']
+        result=events.delete_events(s,ids,preview['events'])
+        after=inventory(s)['total_bytes']
+        # SQLite can retain pages for reuse, even after a successful deletion.
+        assert result['before_bytes']==before and result['after_bytes']==after
+        assert result['recovered_bytes']==max(0,before-after)
         assert events.detail(s,keep['id'])['state']=='paused'
         for path in [s.path,*s.folder.glob('backups/*.sqlite3')]:
             with sqlite3.connect(path) as db:

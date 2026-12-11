@@ -3,6 +3,37 @@ from pathlib import Path
 import chess
 import chess.pgn
 import chess.polyglot
+from .models import Clock, TimeControl
+from .knockout import game_control
+
+
+def opening_board(opening, chess960):
+    """Use only verified recorded history; never invent a route to a FEN."""
+    target = chess.Board(opening['fen'], chess960=chess960)
+    moves = opening.get('moves') or []
+    if not moves: return target, [], ''
+    try:
+        root = chess.Board(opening.get('start_fen', chess.STARTING_FEN), chess960=chess960)
+        board = root.copy()
+        for move in moves: board.push_uci(move)
+        if board.fen() == target.fen(): return root, list(board.move_stack), ''
+    except (ValueError, TypeError):
+        pass
+    return target, [], 'Recorded opening history could not be verified; game starts from the saved FEN.'
+
+
+def tournament_clocks(settings, opening, white, black):
+    """Initialize both tournament clocks at the exit of the prescribed opening."""
+    clocks = {side: Clock(TimeControl.parse(game_control(settings, profile, opening)))
+              for side, profile in ((chess.WHITE, white), (chess.BLACK, black))}
+    if settings.get('staged_opening_moves', False) and any(c.tc.kind == 'staged' for c in clocks.values()):
+        root, history, _ = opening_board(opening, settings['chess960'])
+        side = root.turn
+        for _ in history:
+            if clocks[side].tc.kind == 'staged':
+                clocks[side].advance_move()
+            side = not side
+    return clocks
 
 
 def position_key(board):

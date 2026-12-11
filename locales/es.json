@@ -3,6 +3,12 @@
   "draft_version": 2,
   "status": "initial-translations-chess-glossary-reviewed",
   "messages": {
+    "Prescribed opening moves count toward time-control stages": "Las jugadas de apertura preestablecidas cuentan para las etapas del control de tiempo",
+    "Checking database integrity (routine)": "Comprobación periódica de la integridad de la base de datos",
+    "Check later": "Comprobar más tarde",
+    "Opening your workspace…": "Abriendo el espacio de trabajo…",
+    "Could not defer the check. Continuing verification.": "No se pudo aplazar la comprobación. La verificación continúa.",
+    "You can open the workspace now and check it the next time you start Engine Arena.": "Puedes abrir el espacio de trabajo ahora y comprobarlo la próxima vez que inicies Engine Arena.",
     "\nEngine Arena | Snapshot: ": "\nEngine Arena Silencioso: ",
     "\nFEN: ": "\nFEN : ",
     "\nLocal paths, launch arguments and file-related UCI options omitted from this sharing copy.\n": "\nRutas locales, argumentos de lanzamiento y opciones relacionadas con archivos UCI omitidas de esta copia compartida.\n",

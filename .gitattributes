@@ -1,0 +1,2 @@
+# Preserve the source assets byte-for-byte for the SHA-256 provenance check.
+vendor/MakeHuman/** -text

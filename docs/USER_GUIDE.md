@@ -1,6 +1,6 @@
-# Engine Arena 1.12.9 user guide
+# Engine Arena 1.12.11 user guide
 
-See the [current release notes](RELEASE_1_12_9.md) for replacement scheduling, evaluation bar text and Rating Center changes.
+See the [1.12.11 release notes](RELEASE_1_12_11.md) for the staged clock correction and the Check later option during startup.
 
 ## Extend a completed round robin
 
@@ -67,7 +67,7 @@ Engine Arena includes a live Game moves scoresheet, optional wooden 3D board,
 Quick match, Cute Chess/Banksia UCI imports and a tournament completion summary.
 See [the new workflow guide](V1_2_WORKFLOWS.md) for controls and limitations.
 It also includes the [simultaneous tournament manager](SIMULTANEOUS_TOURNAMENTS.md).
-Private candidate 1.9.2. Designed by Mark Young; coding and implementation by OpenAI Codex. The public release remains 1.2.14. This candidate still needs owner and laptop acceptance.
+Designed by Mark Young. Coding and implementation by OpenAI Codex.
 
 Version 1.2.14 keeps 3D board letters and rank numbers upright from the current
 viewing direction, including after rotation and board flip. They remain on the
@@ -114,14 +114,14 @@ change it. Red kingside crown marks apply only to 1849 Staunton.
 
 ## Install or update
 
-1. Copy `EngineArenaSetup-1.9.2-win-x64.exe` to your Windows 11 x64 laptop.
+1. Copy `EngineArenaSetup-1.12.11-win-x64.exe` to your Windows 11 x64 PC.
 2. Close every Engine Arena window, letting saving finish. Run the installer and
    keep the existing installation folder to upgrade. Saved tournaments, profiles,
    settings and PGNs are preserved outside the program folder.
 3. Leave **Run Microsoft WebView2 setup again** unchecked for a normal update.
    Setup detects an existing runtime and installs its bundled offline runtime when
    needed. Python and .NET are also included.
-4. Launch Engine Arena from the Start menu. Check the **1.9.2** version in the
+4. Launch Engine Arena from the Start menu. Check the **1.12.11** version in the
    sidebar. Add your own UCI engines, networks, books and tablebases; these are not
    included.
 

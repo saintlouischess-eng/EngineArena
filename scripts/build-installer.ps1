@@ -71,7 +71,7 @@ $sourceFiles += @('prototypes/tal1962/build.py')
 $sourceFiles += @('prototypes/live-club/art/guest-face-atlas.png','prototypes/live-club/art/levy-face.png','prototypes/live-club/art/younger-player-reference.png')
 $sourceFiles += @(& rg --files prototypes/live-club/art -g '*-shirt.svg' -g '*-shirt.png')
 $sourceFiles += @(Get-Content installer\source-scripts.txt | ForEach-Object { Join-Path scripts $_ })
-$sourceFiles += @('worker.py','README.md','LICENSE','NOTICE','.gitignore','pytest.ini','requirements.txt','requirements-dev.txt','requirements.lock.txt','requirements-statistics.txt')
+$sourceFiles += @('worker.py','README.md','LICENSE','NOTICE','CREDITS.md','.gitignore','.gitattributes','pytest.ini','requirements.txt','requirements-dev.txt','requirements.lock.txt','requirements-statistics.txt')
 foreach ($source in $sourceFiles) {
     $destination = Join-Path (Join-Path $payload 'Source') $source
     New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
@@ -84,7 +84,7 @@ $inventory = foreach ($file in Get-ChildItem -LiteralPath $payload -Recurse -Fil
 $inventory | ConvertTo-Json -Depth 3 | Set-Content -LiteralPath (Join-Path $payload 'package-manifest.json') -Encoding UTF8
 & $Compiler '/Qp' ('/DPayloadDir='+$payload) installer\EngineArena.iss
 if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
-$setup = Join-Path $taskRoot 'release\EngineArenaSetup-1.12.9-win-x64.exe'
+$setup = Join-Path $taskRoot 'release\EngineArenaSetup-1.12.11-win-x64.exe'
 $hash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLower()
 Set-Content -LiteralPath ($setup+'.sha256') -Value ($hash+'  '+[IO.Path]::GetFileName($setup)) -Encoding ASCII
 Write-Output "Single offline installer: $setup"

@@ -16,7 +16,10 @@ def test_release_versions_and_installer_output_agree():
     assert f'OutputBaseFilename={filename}\n' in setup
     assert filename+'.exe' in (ROOT/'scripts/build-installer.ps1').read_text(encoding='utf-8')
     assert __version__ in (ROOT/'ui/index.html').read_text(encoding='utf-8')
-    assert __version__ in (ROOT/'desktop/Program.cs').read_text(encoding='utf-8')
+    desktop=(ROOT/'desktop/Program.cs').read_text(encoding='utf-8')
+    assert 'releaseVersion = typeof(Program).Assembly.GetName().Version!.ToString(3)' in desktop
+    titles=re.findall(r'Title = L\.T\("Engine Arena — "\)[^;]+;',desktop)
+    assert len(titles)==2 and all('releaseVersion' in title for title in titles)
 
 
 def test_installer_guide_and_notice_are_shipped():

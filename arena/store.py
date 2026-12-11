@@ -37,7 +37,7 @@ class Store:
     Scheduling stores a cursor plus only a small ready window. Tournament profiles
     are immutable snapshots; editing the registry never changes a running test.
     """
-    def __init__(self,folder,*,defer_maintenance=False,startup_progress=None):
+    def __init__(self,folder,*,defer_maintenance=False,startup_progress=None,defer_periodic_check=None):
         def progress(phase):
             if startup_progress:
                 try:startup_progress(phase)
@@ -59,16 +59,21 @@ class Store:
                 fcntl.flock(self.lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except OSError:
             self.lock.close();raise RuntimeError('This data folder is already open by another worker')
-        from .clean_shutdown import consume,CHECK_INTERVAL,restore_backup_hint
+        from .clean_shutdown import consume,CHECK_INTERVAL,restore_backup_hint,verify_database
         receipt=consume(self.folder,self.path)
         self.checked_at=receipt.get('checked_at',0) if receipt else 0
         self.db=sqlite3.connect(self.path,isolation_level=None,timeout=30)
         self.db.row_factory=sqlite3.Row
         try:
-            if not receipt or not 0<=now()-self.checked_at<CHECK_INTERVAL:
-                progress('Checking database integrity')
-                if self.db.execute('PRAGMA quick_check').fetchone()[0]!='ok': raise sqlite3.DatabaseError('Integrity check failed')
-                self.checked_at=now()
+            check_age = now() - self.checked_at
+            if not receipt or self.checked_at <= 0 or not 0 <= check_age < CHECK_INTERVAL:
+                routine = bool(receipt and self.checked_at > 0 and check_age >= CHECK_INTERVAL)
+                request = defer_periodic_check if routine else None
+                progress('Checking database integrity (routine)' if request is not None else 'Checking database integrity')
+                if verify_database(self.db, request):
+                    self.checked_at = now()
+                else:
+                    progress('Routine database check deferred')
         except sqlite3.DatabaseError:
             progress('Recovering the verified backup')
             self.db.close(); self._restore()
@@ -144,6 +149,8 @@ class Store:
         initialize_books(self)
         from .tournament_edit import initialize as initialize_edit
         initialize_edit(self)
+        from .tournament_edit import upgrade_unstarted_opening_clocks
+        upgrade_unstarted_opening_clocks(self)
         from .rr_roster import initialize as initialize_rr_roster
         initialize_rr_roster(self)
         from .events import initialize as initialize_events
@@ -405,6 +412,9 @@ class Store:
 
     def prepare_tournament(self,profiles,settings,openings=None):
         s=DEFAULTS|settings;s.pop('_custom_index',None);TimeControl.parse(s['time_control'])
+        # This is a property of the saved event, so restarting an older event
+        # cannot silently change the clock partway through its game sample.
+        s['staged_opening_moves']=True
         [s.pop(key,None) for key in ('rr_extensions','rr_active_slots','rr_withdrawn_retained','rr_withdrawn_excluded','rr_schedule_total','rr_admission')]  # Internal append history never comes from a new setup.
         from .schedule_order import validate as validate_schedule
         validate_schedule(s)

@@ -1,4 +1,22 @@
 {
+  "Prescribed opening moves count toward time-control stages": [
+    "arena/tournament_report.py"
+  ],
+  "Checking database integrity (routine)": [
+    "desktop/Program.cs"
+  ],
+  "Check later": [
+    "desktop/Program.cs"
+  ],
+  "Opening your workspace…": [
+    "desktop/Program.cs"
+  ],
+  "Could not defer the check. Continuing verification.": [
+    "desktop/Program.cs"
+  ],
+  "You can open the workspace now and check it the next time you start Engine Arena.": [
+    "desktop/Program.cs"
+  ],
   "\nEngine Arena | Snapshot: ": [
     "ui\\text-format.js",
     "ui/text-format.js"

@@ -6,6 +6,8 @@ Local development update, September 20, 2026. The release hold remains in effect
 
 ## Reading a report
 
+New tournaments on the corrected worker count the supplied PGN or Polyglot opening moves toward each side's staged time control. For example, after twelve prescribed moves per side, a repeating 40-move clock has 28 moves left until the first refill. Preset moves consume no time and earn no per-move increment. A standalone FEN or EPD without a recorded move sequence starts a fresh clock. Started tournaments saved by the older worker retain their original convention on resume and replay. The tournament report and the optional PGN `OpeningClockRule` header identify the convention.
+
 The tournament report uses one committed, read-only database snapshot. HTML preview, HTML saving and Text export share the same report content and optional performance selection. Report work runs in the existing background report process, outside the writer and chess event loop.
 
 - KO reports show the champion, quarterfinals/semifinals/final, per-match scores and stage controls. The initial seed is labeled **Seed**, and engines eliminated in the same round share the appropriate finish description. Match records and game statistics are separate.
