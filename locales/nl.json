@@ -4954,7 +4954,10 @@
     "; {0} 1 second": "; {0} 1 seconde",
     "Preparing report…": "Rapport voorbereiden…",
     "Reading official results…": "Officiële resultaten lezen…",
-    "Checking playing conditions and saved engine settings…": "Speelomstandigheden en opgeslagen engine-instellingen controleren…"
+    "Checking playing conditions and saved engine settings…": "Speelomstandigheden en opgeslagen engine-instellingen controleren…",
+    "Engine process": "Engineproces",
+    "Reused process": "Hergebruikt proces",
+    "New process": "Nieuw proces"
   },
   "TF counts": "TF-telling",
   "Official results": "Officiële resultaten",

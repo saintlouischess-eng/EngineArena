@@ -100,3 +100,8 @@ def test_shared_process_launch_is_never_counted_as_overlapping_itself(tmp_path):
         stats=evidence(s,tid,s.runtime_tournament(tid)['settings'],displayed(s,tid))
         assert stats['process_peaks']=={'ungrouped engine processes':2}
         assert stats['peaks']['Games']==1
+        from arena.tournament_report import render
+        report=render(s.path,tid,technical=True)
+        assert report.count('<td>Engine process</td><td>New process</td>')==2
+        assert report.count('<td>Engine process</td><td>Reused process</td>')==2
+        assert '<td>Engine process</td>' not in render(s.path,tid,technical=False)

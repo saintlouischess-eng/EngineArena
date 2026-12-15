@@ -18284,5 +18284,14 @@
   ],
   "Checking playing conditions and saved engine settings…": [
     "ui/reports.js"
+  ],
+  "Engine process": [
+    "arena/engine_readout.py"
+  ],
+  "Reused process": [
+    "arena/engine_readout.py"
+  ],
+  "New process": [
+    "arena/engine_readout.py"
   ]
 }

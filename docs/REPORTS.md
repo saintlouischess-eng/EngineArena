@@ -66,6 +66,8 @@ Completed reports are cached against a durable workspace identity, revision and 
 
 Technical measurements are independent of language and confidence. A full-field scan also supplies the first 50 engines on the same revision. During a new scan, progress counts games involving the selected engines once, including games in which both players are selected. Restoring a recovery copy and deleting tournaments clear disposable report caches. Failed cache writes do not prevent reporting.
 
+When a match allows engine reuse, the technical readout identifies newly started and reused processes separately wherever the attempt recorded that evidence. The overview combines all groups for each engine. The report never infers reuse solely from the match setting.
+
 Opening and color results use one read-only snapshot. The report groups each official game by opening and pair before computing totals and color splits. This preserves partial pairs and counts self-play once from White’s perspective. Text and CSV exports reuse a visible page only if it covers every opening in the same revision. Otherwise they read the full set.
 
 On the actual completed 76,500-game tournament, the original standard report took 6.49 seconds and the full technical report took 165.36 seconds, of which 158.84 seconds read 9.74 million saved moves. A first uncached technical scan is still proportional to the move history; caching improves repeated access, not that initial scan. The standard report is available without requesting the scan. HTML and readable text exports are in `exports/Engine comparison - 76500 games.html` and `.txt`.

@@ -4954,7 +4954,10 @@
     "; {0} 1 second": "; {0} 1 Sekunde",
     "Preparing report…": "Bericht wird vorbereitet…",
     "Reading official results…": "Offizielle Ergebnisse werden gelesen…",
-    "Checking playing conditions and saved engine settings…": "Spielbedingungen und gespeicherte Engine-Einstellungen werden geprüft…"
+    "Checking playing conditions and saved engine settings…": "Spielbedingungen und gespeicherte Engine-Einstellungen werden geprüft…",
+    "Engine process": "Engine-Prozess",
+    "Reused process": "Wiederverwendeter Prozess",
+    "New process": "Neuer Prozess"
   },
   "TF counts": "TF-Zählung",
   "Official results": "Offizielle Ergebnisse",

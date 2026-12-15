@@ -151,6 +151,8 @@ def section(groups, evidence, esc, table, time_description):
         observation = b['observation']
         rows = [(_t('Time control'), time_description(b['control'])),
                 (_t('Hardware session'), _t('Run session {0}' ,f'{sid}') if sid else _t('Not recorded; current hardware is not substituted')),
+                *([(_t('Engine process'), _t('Reused process') if observation['process_reused'] else _t('New process'))]
+                  if isinstance(observation.get('process_reused'), bool) else []),
                 ('CPU', hardware.get('cpu', _t('Not recorded'))),
                 (_t('Physical cores / logical processors'), f"{hardware.get('physical_cores', 'N/A')} / {hardware.get('logical_processors', 'N/A')}"),
                 (_t('Installed RAM (GiB)'), formatted(hardware.get('ram_gib'), 1)),

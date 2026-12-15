@@ -4953,7 +4953,10 @@
     "; {0} 1 second": "; {0} 1 second",
     "Preparing report…": "Preparing report…",
     "Reading official results…": "Reading official results…",
-    "Checking playing conditions and saved engine settings…": "Checking playing conditions and saved engine settings…"
+    "Checking playing conditions and saved engine settings…": "Checking playing conditions and saved engine settings…",
+    "Engine process": "Engine process",
+    "Reused process": "Reused process",
+    "New process": "New process"
   },
   "TF counts": "TF counts",
   "Official results": "Official results",
