@@ -21,7 +21,9 @@ try {
     $env:PATH = (Split-Path -Parent $Compiler) + ';' + $env:PATH
     $machine = & $Compiler -dumpmachine
     if ($LASTEXITCODE -ne 0 -or $machine -notlike 'x86_64*mingw*') { throw 'Expected x64 MinGW-w64 GCC.' }
-    & $Compiler -std=c11 -O3 -fno-fast-math -ffp-contract=off -Wall -Wextra -Werror -shared -static-libgcc '-Wl,--no-insert-timestamp' $source -o $dll
+    # MinGW derives a DLL's preferred base from its output path. Set a stable
+    # hint for byte-identical builds on the same toolchain. Keep ASLR enabled.
+    & $Compiler -std=c11 -O3 -fno-fast-math -ffp-contract=off -Wall -Wextra -Werror -shared -static-libgcc '-Wl,--no-insert-timestamp,--image-base,0x286b60000,--dynamicbase' $source -o $dll
     if ($LASTEXITCODE -ne 0) { throw 'Numerical kernel build failed.' }
     Write-Output $dll
 }

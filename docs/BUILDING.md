@@ -18,6 +18,8 @@ The ordinary build runs backend tests, freezes the worker and publishes a self-c
 
 ## Prepare a smaller ZIP
 
+Windows release builds omit local symbol paths and keep the product version independent of the checkout. The numerical library uses a consistent linker preference so changing the output folder alone does not change its checksum with the same compiler and runtime libraries. Windows address randomization remains enabled. Compiler updates can still change the bytes. The distribution checksums cover the shipped files.
+
 After building the full installer, run the following from the project root. Use a fresh output name. The script checks the installer payload manifest, creates the ZIP and reads it back for verification.
 
 ```powershell
