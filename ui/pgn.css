@@ -13,3 +13,12 @@
 .pgn-auto-fields .fields>label{display:flex;flex-direction:column;gap:6px;min-width:0}.pgn-auto-fields input:not([type=checkbox]),.pgn-auto-fields select{min-width:0;width:100%}.pgn-auto-fields h3{margin:0 0 12px}.pgn-output-state{padding:10px 0;border-top:1px solid var(--border)}.pgn-output-state code{overflow-wrap:anywhere}.pgn-output-state p{margin:6px 0}
 
 .pgn-auto-fields .fields>label.pgn-remember{flex-direction:row;align-items:center;gap:10px}.pgn-remember input{flex-shrink:0}
+.pgn-export.pgn-recorded>.fields>label:last-child,.pgn-export.pgn-recorded>#pgnAnnotations,
+.pgn-export.pgn-recorded>.pgn-section,.pgn-export.pgn-recorded>p.caption:not(#pgnPresetNote){display:none}
+.pgn-export.pgn-recorded>.fields{grid-template-columns:minmax(0,1fr)}
+.pgn-export.pgn-recorded #pgnPresetNote{margin:12px 0;padding:11px 14px;border-left:3px solid var(--accent);background:var(--raised);border-radius:0 8px 8px 0;line-height:1.5}
+#modalContent:has(.pgn-export) .modal-foot{display:flex;flex-wrap:wrap;gap:8px}
+.pgn-export.pgn-writing #pgnSaveStatus{color:var(--accent);font-variant-numeric:tabular-nums}
+.pgn-export #pgnCancelSave{float:right;margin:0 0 5px 10px}
+#modalContent:has(.pgn-export.pgn-writing) .modal-foot{box-shadow:0 -2px 0 var(--accent)}
+#pgnSaveStatus{overflow-wrap:anywhere;line-height:1.5}

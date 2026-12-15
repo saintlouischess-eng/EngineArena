@@ -74,6 +74,29 @@ def test_mixed_copy_exact_and_independent(tmp_path,workers):
     assert convert(dst,copy2,workers=1)['counts']==report['counts']
 
 
+def test_disconnected_remembered_destination_cannot_leak_into_new_quick_match(tmp_path):
+    src=tmp_path/'original';dst=tmp_path/'copied'
+    saved={'path':str(tmp_path/'private.pgn'),'enabled':True,'remember':True,'preset':'testing'}
+    prefs={'theme':'amber','fontSize':20,'autoPgn':saved}
+    fields={'autoPgnPath':saved['path'],'autoPgnEnabled':True,'autoPgnRemember':True,'tcycles':'33'}
+    with closing(Store(src)) as s:
+        s.execute("INSERT OR REPLACE INTO preferences VALUES('ui',?)",(json.dumps(prefs),))
+        s.setup_draft({'revision':0,'value':{'version':1,'fields':fields}})
+    report=convert(src,dst,workers=1)
+    assert report['external_outputs_disconnected']
+    with closing(Store(dst)) as s:
+        assert json.loads(s.one("SELECT body FROM preferences WHERE name='ui'")['body'])=={'theme':'amber','fontSize':20}
+        assert json.loads(s.one("SELECT body FROM preferences WHERE name='disconnected_auto_pgn'")['body'])==saved
+        copied=s.setup_draft()['value']['fields']
+        assert copied['tcycles']=='33'
+        assert not (copied['autoPgnPath'] or copied['autoPgnEnabled'] or copied['autoPgnRemember'])
+        assert json.loads(s.one("SELECT body FROM preferences WHERE name='disconnected_draft_pgn'")['body'])['autoPgnPath']==saved['path']
+    with closing(Store(src)) as s:
+        assert json.loads(s.one("SELECT body FROM preferences WHERE name='ui'")['body'])==prefs
+        assert s.setup_draft()['value']['fields']==fields
+    assert not (tmp_path/'private.pgn').exists()
+
+
 def test_resume_and_refuse_mismatched_source(tmp_path):
     src=tmp_path/'original';dst=tmp_path/'compact'
     games,expected,_=make_source(src,many=True)

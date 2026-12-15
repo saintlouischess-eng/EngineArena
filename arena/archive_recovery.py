@@ -322,13 +322,23 @@ def files_size(folder):
     if not folder.is_dir():
         return 0
     validate_folder(folder)
-    with os.scandir(folder) as entries:
-        return sum(f.stat(follow_symlinks=False).st_size for f in entries
-                   if FILE_NAME.fullmatch(f.name) and f.is_file(follow_symlinks=False))
+    total=0
+    # Only the live disk-usage display may race a recovery pool rotation.
+    # A disappearing entry cannot be counted. Never suppress other IO errors
+    # and never use this best-effort figure as evidence of backup integrity.
+    try:
+        with os.scandir(folder) as entries:
+            for f in entries:
+                if FILE_NAME.fullmatch(f.name) and f.is_file(follow_symlinks=False):
+                    try:total+=f.stat(follow_symlinks=False).st_size
+                    except FileNotFoundError:pass
+    except FileNotFoundError:return 0
+    return total
 
 
 def snapshot_size(path):
-    return path.stat().st_size+files_size(archive_root(path))
+    try:return path.stat().st_size+files_size(archive_root(path))
+    except FileNotFoundError:return 0
 
 
 def current_backup_valid(path):

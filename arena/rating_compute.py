@@ -116,6 +116,8 @@ def label(body, threads):
     value = f'{version} · {suffix}'
     if body.get('limit'):
         v = body['limit']; value += f" · {v.get('nodes', v.get('depth', v.get('seconds', 'clock')))} {v['kind']}"
+    if body.get('process_policy')=='clear_hash_v1':
+        value += ' · Match reuse'
     return value
 
 

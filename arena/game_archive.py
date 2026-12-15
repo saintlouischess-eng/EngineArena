@@ -103,6 +103,36 @@ def validate_folder(folder):
         raise OSError('The game archive folder must not be a link or junction.')
 
 
+class RecordStreams:
+    """A small file-handle cache owned by one sequential reader only.
+
+    The database transaction controls visibility and each read seeks to the
+    recorded offset. A single report can revisit the same file thousands of
+    times without reopening it for every game.
+    """
+    def __init__(self,db,capacity=16):
+        self.path=db_file(db)
+        self.capacity=capacity
+        self.open=OrderedDict()
+
+    def get(self,path):
+        f=self.open.get(path)
+        if f is None:
+            if len(self.open)>=self.capacity:
+                self.open.popitem(last=False)[1].close()
+            self.open[path]=f=path.open('rb',buffering=8192)
+        else:
+            self.open.move_to_end(path)
+        return f
+
+    def close(self):
+        for file in self.open.values():file.close()
+        self.open.clear()
+
+    def __enter__(self):return self
+    def __exit__(self,*args):self.close()
+
+
 @dataclass(frozen=True, slots=True)
 class Record:
     aid: str
@@ -117,9 +147,10 @@ class Record:
     omitted: int
 
     @contextmanager
-    def stream(self):
+    def stream(self,cache=None):
+        from contextlib import nullcontext
         try:
-            with self.path.open('rb') as f:
+            with (nullcontext(cache.get(self.path)) if cache else self.path.open('rb')) as f:
                 f.seek(self.start)
                 expected = attempt_header(self.aid)
                 if f.read(len(expected)) != expected:
@@ -128,17 +159,17 @@ class Record:
         except OSError as exc:
             raise BadRecord(f'Game history cannot be read from {self.path.name}. Check the records folder.') from exc
 
-    def pgn(self):
-        with self.stream() as f:
+    def pgn(self,cache=None):
+        with self.stream(cache) as f:
             start = self.start + len(attempt_header(self.aid))
             try:
                 return b''.join(frames(f, start, self.after_pgn, b'P')).decode('utf-8')
             except UnicodeError as exc:
                 raise BadRecord('Damaged PGN in game history') from exc
 
-    def moves(self):
+    def moves(self,cache=None):
         received = 0
-        with self.stream() as f:
+        with self.stream(cache) as f:
             for row in move_rows(f, self.after_pgn, self.after_moves):
                 received += 1
                 yield row
@@ -148,14 +179,22 @@ class Record:
     def logs(self, reverse=False):
         count = 0
         with self.stream() as f:
-            for row in log_rows(f, self.after_moves, self.stop, reverse):
+            from .move_metrics import boundary
+            logs_at=boundary(f,self.after_moves,self.stop)
+            for row in log_rows(f, logs_at, self.stop, reverse):
                 count += 1
                 yield row
         if count != self.lines:
             raise BadRecord('Archived diagnostic count failed verification')
 
+    def measurements(self,first_white,cache=None):
+        from .move_metrics import read,MIN_PLIES
+        if self.plies<MIN_PLIES:return None
+        with self.stream(cache) as f:
+            return read(f,self.after_moves,self.stop,first_white,self.plies)
 
-def find(db, aid):
+
+def find(db, aid, cache=None):
     try:
         row = db.execute('''SELECT a.tid,r.archive,a.digest,a.size,r.start,r.after_pgn,
             r.after_moves,r.stop,r.plies,r.last_ply,r.lines,r.omitted
@@ -165,11 +204,13 @@ def find(db, aid):
             raise
         return None
     if row is None:
+        if db.execute('SELECT 1 FROM outbox WHERE aid=? AND pgn IS NULL',(aid,)).fetchone():
+            raise BadRecord('An archived attempt is missing its index entry.')
         return None
     tid, ident, digest, size, *fields = row
     if fields[0] < len(MAGIC)+32 or fields[3] > size:
         raise BadRecord('Invalid archive index')
-    return Record(aid, path_for(db_file(db),tid,ident,digest), *fields)
+    return Record(aid,path_for(cache.path if cache else db_file(db),tid,ident,digest),*fields)
 
 
 def all_moves(db, aid, record=None):
@@ -184,13 +225,13 @@ def all_moves(db, aid, record=None):
             yield dict(row)
 
 
-def pgn_text(db, aid, pgn):
+def pgn_text(db, aid, pgn, cache=None):
     if pgn is not None:
         return pgn
-    record = find(db, aid)
+    record = find(db, aid, cache)
     if record is None:
         raise BadRecord('Automatic PGN record missing from archive')
-    return record.pgn()
+    return record.pgn(cache)
 
 
 def log_source(db, aid):
@@ -215,18 +256,27 @@ def move_source(db,aid):
 
 class Encoder:
     """One bounded streaming attempt. Lean is explicit and only for clean games."""
-    def __init__(self, aid, pgn, moves, logs, lean=False):
+    def __init__(self, aid, pgn, moves, logs, lean=False, first_white=None):
         self.aid = aid
         self.pgn = pgn
         self.moves = moves
         self.logs = logs
         self.lean = lean
+        from .move_metrics import Collector
+        self.metrics=Collector(first_white) if first_white is not None else None
         self.plies = self.last_ply = self.lines = self.last_log = self.omitted = 0
 
     def _moves(self):
         for row in self.moves:
             self.plies += 1
             self.last_ply = row[0]
+            if self.metrics is not None:
+                try:
+                    self.metrics.move(row)
+                except (TypeError,LookupError,ValueError,ArithmeticError,AttributeError,RecursionError):
+                    # A legacy telemetry oddity must not prevent lossless data
+                    # storage. The raw moves remain the report fallback.
+                    self.metrics=None
             yield row
 
     def _logs(self):
@@ -239,10 +289,18 @@ class Encoder:
             self.lines += 1
             yield seq,line,stamp
 
+    def _diagnostics(self):
+        from .move_metrics import MIN_PLIES
+        if self.metrics is not None and self.plies>=MIN_PLIES:
+            try:summary=self.metrics.frame(self.plies)
+            except (ValueError,ArithmeticError):summary=None
+            if summary is not None:yield summary
+        yield from log_frames(self._logs())
+
     def sections(self):
         yield pgn_frames(self.pgn)
         yield move_frames(self._moves())
-        yield log_frames(self._logs())
+        yield self._diagnostics()
 
 
 class Writer:
@@ -316,7 +374,10 @@ def seal(store, game, attempt, pgn, reason, result, policy, touched=None):
     db, aid = store.db, attempt['id']
     lean = (policy == 'lean' and attempt['mode'] == 'original' and
             result != '*' and reason not in FAILURES and reason != 'manual_adjudication')
-    record = Encoder(aid,pgn,move_source(db,aid),log_source(db,aid),lean)
+    raw=game['opening']
+    opening=json.loads(raw) if isinstance(raw,str) else raw
+    record = Encoder(aid,pgn,move_source(db,aid),log_source(db,aid),lean,
+                     first_white=opening['fen'].split()[1]=='w')
     if touched is None:
         store.archiver.append(db,game['tid'],record)
     else:

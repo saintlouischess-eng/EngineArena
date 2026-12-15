@@ -384,6 +384,9 @@ def assign_ranks(rows):
 def report(path,q=None):
 
     q=dict(q or {});pool=q.get('pool','main');cat=q.get('category','blitz');confidence=confidence_level(q.get('confidence',95))
+    comparing=q.get('view')=='compare'
+    if comparing and (cat=='all' or q.get('export')):
+        raise ValueError('Select one time category for comparison.')
 
     if cat not in (*CATEGORIES,'all'):raise ValueError('Unknown rating category')
 
@@ -422,6 +425,9 @@ def report(path,q=None):
         workspace=db.execute('SELECT identity FROM workspace_version WHERE singleton=1').fetchone()[0]
         from . import rating_feed
         feed_stamp=rating_feed.checkpoint(db,q,cat)
+        if comparing:
+            from .rating_compare import direct_record,compare
+            head_to_head=direct_record(db,q,cat)
 
         sig=(str(path),workspace,pool,p['revision'],tuple((k,str(q.get(k,''))) for k in ('tid','event','season','hardware','conditions','failures','before')))
 
@@ -523,6 +529,8 @@ def report(path,q=None):
         for c in CATEGORIES:assign_ranks([row['categories'][c] for row in rows])
 
     else:assign_ranks(rows)
+    if comparing:
+        return compare(values[cat],rows,q,cat,head_to_head,confidence,p)
 
     # Search is a display-only union, after fitting and ranking, before paging/export.
     queries=tuple(dict.fromkeys(term.strip().casefold() for term in re.split(r'[,;\n]+',str(q.get('q',''))) if term.strip()))

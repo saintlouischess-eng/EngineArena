@@ -97,6 +97,11 @@ def render(path,tid,confidence=95,all_engines=False,technical=True):
             sprt_status=presentation(view,t|{'settings':settings},sequential)
         from .report_evidence import collect
         evidence=collect(view,tid,settings,standings)
+        converted=view.one("SELECT 1 FROM preferences WHERE name='archive_converted_v1'")
+        evidence['recording']=settings.get('recording_mode','archive' if converted else 'classic')
+        evidence['omissions']=0
+        if view.one("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='game_archives'"):
+            evidence['omissions']=view.one('SELECT coalesce(sum(omitted),0) n FROM game_archives WHERE tid=?',(tid,))['n']
         from .report_overview import collect as overview
         evidence['overview']=overview(view,tid,[item['rank']['slot'] for item in standings])
         if technical:
@@ -121,6 +126,12 @@ def render(path,tid,confidence=95,all_engines=False,technical=True):
     summary=_h('<div class="metrics"><b>{0}<small>official games / {1} scheduled</small></b><b>{2}<small>participants</small></b><b>{3}<small>completed opening pairs</small></b><b>{4}<small>tournament state</small></b></div>' ,number(total,0),number(t['total'],0),number(participants,0),number(complete_pairs,0) if complete_pairs is not None else _t('Unpaired'),esc(label(t['state'])))
     condition_rows=[(_t('Format'),settings['format']),(_t('Time control'),time_description(settings['time_control'])),(_t('Concurrency'),settings['concurrency']),(_t('Ponder'),settings['ponder']),(_t('Paired openings'),settings['paired']),(_t('Opening book file'),settings.get('opening_source',{}).get('name') or _t('Not recorded')),(_t('Opening positions'),len(settings.get('openings',[]))),(_t('Opening order / seed'),f"{settings['opening_order']} / {settings['seed']}"),(_t('Variant'),'Chess960' if settings['chess960'] else _t('Standard chess')),(_t('Tiebreaks'),', '.join(settings['tiebreaks'])),(_t('Automatic retry limit'),settings['retry_limit']),(_t('Watchdogs, seconds'),_t('Startup {0}; readiness {1}; search {2}; stop {3}' ,f"{settings['startup_timeout']}",f"{settings['readiness_timeout']}",f"{settings['hang_timeout']}",f"{settings['stop_timeout']}"))]
     from .knockout import format_name,round_title
+    condition_rows.append((_t('Game recording'),_t({'classic':'Classic storage','archive':'Compact archive',
+        'lean':'Competition logs'}.get(evidence['recording'],'Not recorded'))))
+    if evidence['omissions']:
+        condition_rows.append((_t('Routine protocol lines omitted'),number(evidence['omissions'],0)))
+    condition_rows.append((_t('Engine process policy'),_t('Match reuse when available, Clear Hash and ucinewgame')
+        if settings.get('reuse_engines') else _t('Fresh process per game')))
     if event_context:
         condition_rows.extend([(_t('Event'),event_context['name']),(_t('Event stage'),event_context['label']),(_t('Event status'),_t('Current stage') if event_member and event_member['valid'] else _t('Archived / superseded'))])
     if settings.get('rr_extensions'):

@@ -65,7 +65,7 @@ foreach ($notices in @('Three','PolyHaven','MakeHuman','DotNet','WebView2SDK','P
 }
 
 # A curated, auditable source snapshot: no local databases, exports, media, logs or Git history.
-$sourceFiles = @(& rg --files arena desktop sensors ui tests installer vendor locales)
+$sourceFiles = @(& rg --files arena desktop sensors ui tests installer vendor locales native)
 $sourceFiles += @(& rg --files prototypes/live-club -g '*.js' -g '*.py' -g '*.html' -g '*.md' -g '*.json' -g '*LICENSE*')
 $sourceFiles += @('prototypes/tal1962/build.py')
 $sourceFiles += @('prototypes/live-club/art/guest-face-atlas.png','prototypes/live-club/art/levy-face.png','prototypes/live-club/art/younger-player-reference.png')

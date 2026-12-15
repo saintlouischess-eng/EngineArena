@@ -30,6 +30,28 @@ def peak_events(events):
     return peak
 
 
+def observations(view,tid,displayed):
+    """Group actual configurations once, independently of the field size."""
+    slots=[item['rank']['slot'] for item in displayed]
+    if not slots:return {}
+    selected=json.dumps(slots)
+    query='''WITH seen AS (
+        SELECT CASE x.side WHEN 'white' THEN g.white ELSE g.black END slot,
+               x.evidence fingerprint,count(*) n
+        FROM games g CROSS JOIN attempt_engines x ON x.aid=g.official
+        WHERE g.tid=? AND g.invalid=0 AND g.official IS NOT NULL AND
+             ((x.side='white' AND g.white IN (SELECT value FROM json_each(?))) OR
+              (x.side='black' AND g.black IN (SELECT value FROM json_each(?))))
+        GROUP BY slot,x.evidence)
+        SELECT s.slot,s.n,e.body FROM seen s JOIN engine_evidence e ON e.id=s.fingerprint
+        ORDER BY s.slot,s.fingerprint'''
+    result={}
+    for r in view.db.execute(query,(tid,selected,selected)):
+        rows=result.setdefault(r['slot'],[])
+        if len(rows)<33:rows.append(json.loads(r['body'])|{'observations':r['n']})
+    return result
+
+
 def collect(view,tid,settings,displayed):
     tables={r['name'] for r in view.rows("SELECT name FROM sqlite_master WHERE type='table'")}
     clock=time.time()
@@ -76,24 +98,23 @@ def collect(view,tid,settings,displayed):
             if r['line'].startswith('stderr ') and any(word in r['line'].lower() for word in ('error','exception','failed'))))[-3:]
     sessions=view.rows('SELECT * FROM run_sessions WHERE tid=? ORDER BY started',(tid,)) if 'run_sessions' in tables else []
     for session in sessions:session['body']=json.loads(session['body'])
-    process_peaks={}
+    process_peaks={};observed={}
     if 'attempt_engines' in tables:
-        process_peaks=peak_events(view.db.execute('''WITH processes AS (
-            SELECT x.started,coalesce(x.ended,a.ended,?) ended,coalesce(nullif(json_extract(p.profile,'$.gpu_group'),''),'ungrouped engine processes') kind
+        # A retained UCI process can serve many consecutive attempts. Its
+        # original OS start is not a separate process start for every game.
+        started='max(x.started,a.started)' if settings.get('reuse_engines') else 'x.started'
+        process_peaks=peak_events(view.db.execute(f'''WITH processes AS (
+            SELECT {started} started,coalesce(x.ended,a.ended,?) ended,coalesce(nullif(json_extract(p.profile,'$.gpu_group'),''),'ungrouped engine processes') kind
             FROM games g JOIN attempts a ON a.gid=g.id JOIN attempt_engines x ON x.aid=a.id
             JOIN participants p ON p.tid=g.tid AND p.slot=CASE x.side WHEN 'white' THEN g.white ELSE g.black END
             WHERE g.tid=? AND x.started IS NOT NULL)
             SELECT started t,1 delta,kind FROM processes UNION ALL SELECT ended,-1,kind FROM processes ORDER BY t,delta''',(clock,tid)))
+        observed=observations(view,tid,displayed)
     engines={}
     for item in displayed:
-        slot=item['rank']['slot'];profile=item['profile'];records=[]
-        if 'attempt_engines' in tables:
-            records=view.rows('''SELECT e.body,count(*) observations FROM games g JOIN attempts a ON a.id=g.official
-                JOIN attempt_engines x ON x.aid=a.id AND ((x.side='white' AND g.white=?) OR (x.side='black' AND g.black=?))
-                JOIN engine_evidence e ON e.id=x.evidence WHERE g.tid=? AND g.invalid=0 GROUP BY e.id LIMIT 33''',(slot,slot,tid))
-            records=[json.loads(r['body'])|{'observations':r['observations']} for r in records]
+        slot=item['rank']['slot'];profile=item['profile'];records=observed.get(slot,[])
         entry={'observed':records[:32],'truncated':len(records)>32,'legacy':False}
-        if not records:
+        if not records and any(k.casefold()=='weightsfile' for k in profile.get('advertised',{})):
             first=view.one('''SELECT g.white,g.black,g.official FROM games g WHERE g.tid=? AND g.invalid=0 AND g.official IS NOT NULL
                 AND (g.white=? OR g.black=?) ORDER BY g.number LIMIT 1''',(tid,slot,slot))
             if first:

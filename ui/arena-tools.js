@@ -125,6 +125,7 @@ window.ArenaTools=(()=>{
  referenceText.append(icon('ratingCenter'),t('Rating lists'));
  center.querySelector('.rc-hero').prepend(referenceText);
  function ratingsChanged(r){
+  globalThis.ArenaCompare?.settings();
   center.classList.toggle('ea-has-results',!!r.total);
   checkID.checked=!!displayPrefs.showConfigurationIDs;
   center.classList.toggle('ea-show-ids',checkID.checked);

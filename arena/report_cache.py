@@ -10,9 +10,9 @@ from pathlib import Path
 import uuid
 
 # Numerical-summary version. Bump when measurements or their structure change.
-VERSION = 2
+VERSION = 3
 # Presentation changes must refresh HTML without forcing another move scan.
-RENDER_VERSION = 15
+RENDER_VERSION = 16
 
 
 def key(view, tid, confidence, all_engines, technical):

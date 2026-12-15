@@ -30,6 +30,7 @@ public sealed class ArenaWindow : Window
     readonly HttpClient client = new() { Timeout = TimeSpan.FromSeconds(8) };
     readonly HttpClient exportClient = new() { Timeout = Timeout.InfiniteTimeSpan };
     readonly CancellationTokenSource exportCancellation = new();
+    readonly Dictionary<int, CancellationTokenSource> activePgn = new();
     readonly CancellationTokenSource startupCancellation = new();
     readonly TextBlock startupMessage = new() { Foreground = System.Windows.Media.Brushes.LightSlateGray, FontSize = 15, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 12, 0, 16) };
     readonly TextBlock startupElapsed = new() { Foreground = System.Windows.Media.Brushes.LightSlateGray, FontSize = 13, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 12, 0, 16) };
@@ -498,41 +499,61 @@ public sealed class ArenaWindow : Window
                 Process.Start(new ProcessStartInfo(File.Exists(bundledDriver) ? bundledDriver : "https://pawnio.eu/") { UseShellExecute = true });
                 return;
             }
+            if (type == "cancelPgn")
+            {
+                if (activePgn.TryGetValue(m.GetProperty("id").GetInt32(), out var pending)) pending.Cancel();
+                return;
+            }
             if (type == "savePgn")
             {
                 var exportId = m.GetProperty("id").GetInt32();
-                string? temporary = null;
+                using var transfer = CancellationTokenSource.CreateLinkedTokenSource(exportCancellation.Token);
+                if (!activePgn.TryAdd(exportId, transfer)) return;
                 try
                 {
                     var url = new Uri(new Uri(origin), m.GetProperty("url").GetString()!);
                     if (url.GetLeftPart(UriPartial.Authority) != origin || !(System.Text.RegularExpressions.Regex.IsMatch(url.AbsolutePath, @"^/api/export/[a-f0-9]{32}/pgn$") || url.AbsolutePath == "/api/player/pgn"))
                         throw new InvalidOperationException(L.T("Invalid local PGN export URL."));
                     var textExport = Array.Exists(url.Query.TrimStart('?').Split('&'), part => part == "filetype=txt");
-                    var save = new SaveFileDialog { Title = L.T(textExport ? "Save text as" : "Save PGN as…"), FileName = Path.GetFileName(m.GetProperty("name").GetString() ?? (textExport ? "tournament.txt" : "tournament.pgn")), DefaultExt = textExport ? ".txt" : ".pgn", Filter = (textExport ? L.T("Text files") + " (*.txt)|*.txt|" : L.T("Chess games") + " (*.pgn)|*.pgn|") + L.T("All files") + " (*.*)|*.*", AddExtension = true, OverwritePrompt = true };
+                    var zipped = Array.Exists(url.Query.TrimStart('?').Split('&'), part => part == "filetype=pgn.gz");
+                    var extension = textExport ? ".txt" : zipped ? ".pgn.gz" : ".pgn";
+                    var description = L.T(textExport ? "Text files" : "Chess games");
+                    var save = new SaveFileDialog
+                    {
+                        Title = L.T(textExport ? "Save text as" : "Save PGN as…"),
+                        FileName = Path.GetFileName(m.GetProperty("name").GetString() ?? ("tournament" + extension)),
+                        DefaultExt = extension,
+                        Filter = $"{description} (*{extension})|*{extension}|" + L.T("All files") + " (*.*)|*.*",
+                        AddExtension = true, OverwritePrompt = true
+                    };
                     if (save.ShowDialog(this) != true)
                     {
                         browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "pgnSaved", id = exportId, cancelled = true }));
                         return;
                     }
+                    if (PgnTransfer.Reserved(workspaceFolder, save.FileName))
+                        throw new IOException(L.T("Choose a destination outside the workspace files."));
                     using var request = new HttpRequestMessage(HttpMethod.Get, url);
                     request.Headers.Add("X-Arena-Token", token);
-                    using var response = await exportClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, exportCancellation.Token);
-                    if (!response.IsSuccessStatusCode) throw new IOException(L.T("PGN export failed: ") + await response.Content.ReadAsStringAsync(exportCancellation.Token));
-                    temporary = Path.Combine(Path.GetDirectoryName(save.FileName)!, "." + Path.GetFileName(save.FileName) + "." + Guid.NewGuid().ToString("N") + ".tmp");
-                    await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, FileOptions.Asynchronous))
+                    using var response = await exportClient.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, transfer.Token);
+                    if (!response.IsSuccessStatusCode) throw new IOException(L.T("PGN export failed: ") + await response.Content.ReadAsStringAsync(transfer.Token));
+                    await using var input = await response.Content.ReadAsStreamAsync(transfer.Token);
+                    await PgnTransfer.SaveAsync(input, save.FileName, bytes => Dispatcher.InvokeAsync(() =>
                     {
-                        await response.Content.CopyToAsync(output, exportCancellation.Token);
-                        await output.FlushAsync(exportCancellation.Token);
-                        output.Flush(true);
-                    }
-                    File.Move(temporary, save.FileName, true); temporary = null;
+                        if (!closing && activePgn.ContainsKey(exportId))
+                            browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "pgnProgress", id = exportId, bytes }));
+                    }), transfer.Token);
                     if (!closing) browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "pgnSaved", id = exportId, path = save.FileName }));
+                }
+                catch (OperationCanceledException) when (transfer.IsCancellationRequested)
+                {
+                    if (!closing) browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "pgnSaved", id = exportId, cancelled = true }));
                 }
                 catch (Exception ex)
                 {
                     if (!closing) browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "pgnSaved", id = exportId, error = ex.Message }));
                 }
-                finally { if (temporary != null) try { File.Delete(temporary); } catch { /* A partial file never replaces the selected destination. */ } }
+                finally { activePgn.Remove(exportId); }
                 return;
             }
             if (type == "droppedFiles")

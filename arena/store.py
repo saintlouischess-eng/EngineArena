@@ -171,6 +171,8 @@ class Store:
         initialize_activity(self)
         from .history import initialize as initialize_history
         initialize_history(self)
+        from .game_finder import initialize as initialize_finder
+        initialize_finder(self.db)
         from .experiments import initialize
         initialize(self)
         from .sequential import initialize as initialize_sequential
@@ -210,7 +212,10 @@ class Store:
             with contextlib.closing(ledger(self.folder)) as deletions:
                 pending_deletion=bool(deletions.execute('SELECT 1 FROM deleted UNION ALL SELECT 1 FROM deleted_events UNION ALL SELECT 1 FROM rating_actions LIMIT 1').fetchone())
         except (OSError,sqlite3.Error):pending_deletion=True # Report through normal recovery failure handling.
-        self.startup_pending=defer_maintenance and bool(pending_deletion or self.one('SELECT 1 FROM storage_jobs LIMIT 1'))
+        from .deletion import incomplete_streams
+        self.startup_pending=defer_maintenance and bool(pending_deletion or self.one('SELECT 1 FROM storage_jobs LIMIT 1')
+                                                       or self.one('SELECT 1 FROM pgn_rebuild LIMIT 1')
+                                                       or incomplete_streams(self,include_backlog=True))
         if self.startup_pending:
             from .storage import progress
             progress(self,busy=True,phase='Checking interrupted storage work',error='')
@@ -278,16 +283,24 @@ class Store:
         from .experiments import finish
         return finish(self,*args)
 
+    def mark_attempt(self,tid,gid,aid,body):
+        from .game_finder import mark
+        return mark(self,tid,gid,aid,body)
+
     def game_detail(self,gid):
         g=self.one('SELECT * FROM games WHERE id=?',(gid,))
         if not g:raise ValueError('Game not found')
         g['opening']=json.loads(g['opening'])
         from .knockout import game_label
-        g['competition_label']=game_label(self.runtime_tournament(g['tid'])['settings'],g['round'],g['opening'])
+        settings=self.runtime_tournament(g['tid'])['settings']
+        g['competition_label']=game_label(settings,g['round'],g['opening'])
+        g['paired']=settings['paired']
         g['attempts']=self.rows('SELECT * FROM attempts WHERE gid=? ORDER BY seq',(gid,))
         for a in g['attempts']:
             from .game_archive import all_moves, find
             record=find(self.db,a['id'])
+            bookmark=self.one('SELECT note,created FROM game_marks WHERE tid=? AND aid=?',(g['tid'],a['id']))
+            if bookmark:a['bookmark']=bookmark
             a['moves']=list(all_moves(self.db,a['id'],record))
             if record and record.omitted:
                 a['diagnostic_lines_omitted']=record.omitted
@@ -862,26 +875,31 @@ class Store:
         from .reliability import page
         return page(self,*args)
 
-    def export_pending(self):
+    def export_pending(self,*,reconcile=False):
         """Crash-safe append: truncate to committed offset, fsync bytes, commit cursor.
 
         A crash after fsync but before cursor commit is safely replayed. Outbox
         and cursor live in the same database as results, never guessed from PGN.
         """
         try:
-            from .deletion import rebuild_pgn
-            from .game_archive import pgn_text
+            from .deletion import mark_missing,rebuild_pgn
+            from .game_archive import pgn_text,RecordStreams
+            if reconcile:mark_missing(self)
             rebuild_pgn(self)
             for stream in ('games','interrupted'):
                 e=self.one('SELECT * FROM exports WHERE stream=?',(stream,)) or {'last_id':0,'offset':0}
                 path=self.folder/(stream+'.pgn')
-                if not path.exists() or path.stat().st_size<e['offset']:
-                    e={'last_id':0,'offset':0}
+                if e['offset'] and (not path.exists() or path.stat().st_size<e['offset']):
+                    # Same guarantee if a live workspace loses its PGN.
+                    with self.tx():
+                        self.db.execute('INSERT OR IGNORE INTO pgn_rebuild VALUES(?)',(stream,))
+                    rebuild_pgn(self)
+                    continue
                 rows=self.rows('SELECT * FROM outbox WHERE stream=? AND id>? ORDER BY id LIMIT 64',(stream,e['last_id']))
                 if not rows and path.exists() and path.stat().st_size==e['offset']:continue
-                with open(path,'r+b' if path.exists() else 'w+b') as f:
+                with open(path,'r+b' if path.exists() else 'x+b') as f,RecordStreams(self.db) as cache:
                     f.truncate(e['offset']);f.seek(e['offset'])
-                    for row in rows:f.write(pgn_text(self.db,row['aid'],row['pgn']).encode('utf-8'))
+                    for row in rows:f.write(pgn_text(self.db,row['aid'],row['pgn'],cache).encode('utf-8'))
                     f.flush();os.fsync(f.fileno());offset=f.tell()
                 with self.tx():self.db.execute('INSERT OR REPLACE INTO exports VALUES(?,?,?)',(stream,rows[-1]['id'] if rows else e['last_id'],offset))
         except (OSError,sqlite3.Error) as exc:
@@ -909,7 +927,7 @@ class Store:
             recover(self)
             from .events import recovery
             recovery(self)
-        self.export_pending()
+        self.export_pending(reconcile=True)
 
     def requeue(self,tid,ids=None,reason=None,mode='diagnostic',invalidate=False):
         if mode not in ('diagnostic','replacement'):raise ValueError('Select diagnostic or replacement replay')
@@ -1069,6 +1087,11 @@ class Store:
                     source.rollback()
                     history,copied,reused=backup_records(self,dest,target)
                     self._backup_progress(phase='verifying',percent=None)
+                    # The small default pager cache thrashes on the index-to-
+                    # table walk of a full integrity check. This bounded cache
+                    # belongs only to the private verification connection and
+                    # is released before the new generation is published.
+                    dest.execute('PRAGMA cache_size=-24576')
                     if dest.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise OSError('Backup integrity check failed')
                 finally:dest.close()
             finally:source.close()

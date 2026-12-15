@@ -60,19 +60,20 @@ def workspace(db):
     return tuple(db.execute('SELECT identity,revision FROM workspace_version WHERE singleton=1').fetchone())
 
 
-def _records(db, aid, pgn, old):
+def _records(db, aid, pgn, old, fen):
+    first_white=fen.split()[1]=='w'
     if old:
         record=archive.find(db,aid)
         if record is not None:
             # A late engine diagnostic can have been saved after the game.
             import heapq
             logs=heapq.merge(record.logs(),archive.log_source(db,aid),key=lambda row:row[0])
-            encoder=archive.Encoder(aid,record.pgn(),record.moves(),logs)
+            encoder=archive.Encoder(aid,record.pgn(),record.moves(),logs,first_white=first_white)
             encoder.omitted=record.omitted
             return encoder
     if pgn is None:
         raise BadRecord('Missing source PGN')
-    return archive.Encoder(aid,pgn,archive.move_source(db,aid),archive.log_source(db,aid))
+    return archive.Encoder(aid,pgn,archive.move_source(db,aid),archive.log_source(db,aid),first_white=first_white)
 
 
 @dataclass
@@ -89,8 +90,8 @@ class Encoded:
         return self.blocks
 
 
-def _encode_one(db, aid, pgn, old):
-    encoder=_records(db,aid,pgn,old)
+def _encode_one(db, aid, pgn, old, fen):
+    encoder=_records(db,aid,pgn,old,fen)
     blocks=[]
     size=0
     for section in encoder.sections():
@@ -108,16 +109,16 @@ def _encode_one(db, aid, pgn, old):
 
 def _job(keys):
     db=_task_db
-    return [_encode_one(db,aid,pgn,pgn is None) for aid,pgn in keys]
+    return [_encode_one(db,aid,pgn,pgn is None,fen) for aid,pgn,fen in keys]
 
 
 def _ordered(db,path,workers,after,identity):
-    cursor=db.execute('''SELECT o.id,o.aid,o.stream,o.pgn,g.tid FROM outbox o
+    cursor=db.execute('''SELECT o.id,o.aid,o.stream,o.pgn,g.tid,json_extract(g.opening,'$.fen') fen FROM outbox o
                          JOIN attempts a ON a.id=o.aid JOIN games g ON g.id=a.gid
                          WHERE o.id>? ORDER BY o.id''',(after,))
     if workers<=1:
         for row in cursor:
-            yield row,_records(db,row['aid'],row['pgn'],row['pgn'] is None)
+            yield row,_records(db,row['aid'],row['pgn'],row['pgn'] is None,row['fen'])
         return
     # A small submission window bounds outstanding compressed results. Do not
     # use Executor.map here: on Python 3.12 it eagerly consumes the whole query.
@@ -130,13 +131,13 @@ def _ordered(db,path,workers,after,identity):
                     rows=cursor.fetchmany(4)
                     if not rows:
                         break
-                    pending.append((rows,pool.submit(_job,[(r['aid'],r['pgn']) for r in rows])))
+                    pending.append((rows,pool.submit(_job,[(r['aid'],r['pgn'],r['fen']) for r in rows])))
                 if not pending:
                     break
                 rows,future=pending.popleft()
                 for row,record in zip(rows,future.result(),strict=True):
                     if record is None:
-                        record=_records(db,row['aid'],row['pgn'],row['pgn'] is None)
+                        record=_records(db,row['aid'],row['pgn'],row['pgn'] is None,row['fen'])
                     yield row,record
         finally:
             for _,task in pending:
@@ -204,6 +205,26 @@ def _copy_metadata(db,src,identity,total):
             JOIN old.pgn_targets t ON t.path=l.path''')]
         if links:
             db.execute("INSERT OR REPLACE INTO preferences VALUES('disconnected_pgn_links',?)",(encode(links),))
+        # A remembered destination also applies to a *new* quick match.
+        # Disconnect it even when no active tournament points to that PGN.
+        ui=db.execute("SELECT body FROM preferences WHERE name='ui'").fetchone()
+        if ui:
+            view=json.loads(ui[0])
+            saved=view.get('autoPgn') if isinstance(view,dict) else None
+            if isinstance(saved,dict) and (saved.get('path') or saved.get('enabled') or saved.get('remember')):
+                db.execute("INSERT OR REPLACE INTO preferences VALUES('disconnected_auto_pgn',?)",(encode(saved),))
+                view.pop('autoPgn')
+                db.execute("UPDATE preferences SET body=? WHERE name='ui'",(encode(view),))
+        draft=db.execute("SELECT body FROM preferences WHERE name='tournament_draft'").fetchone()
+        if draft:
+            body=json.loads(draft[0])
+            value=body.get('value') if isinstance(body,dict) else None
+            fields=value.get('fields') if isinstance(value,dict) else None
+            if isinstance(fields,dict) and (fields.get('autoPgnEnabled') or fields.get('autoPgnPath') or fields.get('autoPgnRemember')):
+                detached={k:v for k,v in fields.items() if k.startswith('autoPgn')}
+                db.execute("INSERT OR REPLACE INTO preferences VALUES('disconnected_draft_pgn',?)",(encode(detached),))
+                fields.update(autoPgnEnabled=False,autoPgnRemember=False,autoPgnPath='',autoPgnRecent='')
+                db.execute("UPDATE preferences SET body=? WHERE name='tournament_draft'",(encode(body),))
         player=db.execute("SELECT body FROM preferences WHERE name='player'").fetchone()
         if player:
             settings=json.loads(player[0])
@@ -449,7 +470,8 @@ def convert(source_folder, destination, *, workers=4, notify=lambda **values:Non
             db.execute('PRAGMA wal_checkpoint(TRUNCATE)')
             notify(phase='Checking results, moves and diagnostics',percent=None)
             counts=_verify(source,db)
-            disconnected=db.execute("SELECT count(*) FROM preferences WHERE name IN ('disconnected_pgn_links','disconnected_player_folder')").fetchone()[0]
+            disconnected=db.execute("SELECT count(*) FROM preferences WHERE name IN ('disconnected_pgn_links',"
+                                    "'disconnected_player_folder','disconnected_auto_pgn','disconnected_draft_pgn')").fetchone()[0]
         assets=_copy_assets(src,temp,cancel)
         previous=src/'deletions.sqlite3'
         if previous.exists():

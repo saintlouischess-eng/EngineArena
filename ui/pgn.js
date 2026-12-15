@@ -1,20 +1,45 @@
 'use strict';
 const pgnSaves=new Map();let pgnSaveId=0;
 window.chrome?.webview?.addEventListener('message',e=>{
- const m=e.data;if(m.type==='pgnSaved'&&pgnSaves.has(m.id)){pgnSaves.get(m.id)(m);pgnSaves.delete(m.id)}
+ const m=e.data;if(m.type==='pgnSaved'&&pgnSaves.has(m.id)){pgnSaves.get(m.id).resolve(m);pgnSaves.delete(m.id)}
+ else if(m.type==='pgnProgress')pgnSaves.get(m.id)?.update?.(m.bytes);
  else if(m.type==='exportError')notify(m.error,true);
 });
-async function savePgn(url,name){
+async function savePgn(url,name,progress){
  if(window.chrome?.webview){
-  const result=await new Promise(resolve=>{const id=++pgnSaveId;pgnSaves.set(id,resolve);window.chrome.webview.postMessage({type:'savePgn',id,url,name})});
+  const id=++pgnSaveId;
+  const result=await new Promise(resolve=>{
+   pgnSaves.set(id,{resolve,update:progress?.update});
+   progress?.cancel(()=>window.chrome.webview.postMessage({type:'cancelPgn',id}));
+   try{window.chrome.webview.postMessage({type:'savePgn',id,url,name})}
+   catch(e){pgnSaves.delete(id);throw e}
+  });
   if(result.error)throw Error(result.error);return result;
  }
  if(window.showSaveFilePicker){
-  const txt=name.endsWith('.txt');let handle;
-  try{handle=await window.showSaveFilePicker({suggestedName:name,types:[{description:ArenaI18n.t(txt?'Text files':'Chess games'),accept:txt?{'text/plain':['.txt']}:{'application/x-chess-pgn':['.pgn']}}]})}
+  const txt=name.endsWith('.txt'),gz=name.endsWith('.gz');let handle;
+  try{handle=await window.showSaveFilePicker({suggestedName:name,types:[{description:ArenaI18n.t(txt?'Text files':'Chess games'),accept:txt?{'text/plain':['.txt']}:gz?{'application/gzip':['.gz']}:{'application/x-chess-pgn':['.pgn']}}]})}
   catch(e){if(e.name==='AbortError')return {cancelled:true};throw e}
-  const response=await fetch(url,{headers:{'X-Arena-Token':token}});if(!response.ok)throw Error((await response.json()).error||ArenaI18n.t('PGN export failed'));
-  const file=await handle.createWritable();try{await response.body.pipeTo(file)}catch(e){try{await file.abort()}catch{}throw e}return {path:handle.name};
+  const control=new AbortController();let file;
+  progress?.cancel(()=>control.abort());
+  try{
+   const response=await fetch(url,{headers:{'X-Arena-Token':token},signal:control.signal});if(!response.ok)throw Error((await response.json()).error||ArenaI18n.t('PGN export failed'));
+   file=await handle.createWritable();
+   let stream=response.body;
+   if(progress){
+    let total=0,last=0;
+    stream=stream.pipeThrough(new TransformStream({transform(chunk,controller){
+     total+=chunk.length;
+     if(performance.now()-last>500){progress.update(total);last=performance.now()}
+     controller.enqueue(chunk)
+    }}))
+   }
+   await stream.pipeTo(file,{signal:control.signal});return {path:handle.name};
+  }catch(e){
+   control.abort();try{await file?.abort()}catch{}
+   if(e.name==='AbortError')return {cancelled:true};
+   throw e
+  }
  }
  const a=document.createElement('a');a.href=url+(url.includes('?')?'&':'?')+'token='+encodeURIComponent(token);a.download=name;a.click();return {download:true};
 }
@@ -69,6 +94,22 @@ async function pgnDialog(context=null){
    <p id="pgnSaveStatus" role="status"></p>
   </div>`,ArenaI18n.h`<button id="rememberPgnSettings">Remember choices</button><button id="savePgnText">Save TXT as…</button><button id="savePgnFile" class="primary">Save PGN as…</button>`);
  const root=$('#pgnExample'),status=$('#pgnSaveStatus'),alive=()=>$('#modal').open&&$('#pgnExample')===root;
+ const card=root.closest('.pgn-export'),presetSelect=$('#pgnPreset');
+ const cancelSave=document.createElement('button');
+ cancelSave.type='button';cancelSave.id='pgnCancelSave';cancelSave.hidden=true;
+ cancelSave.textContent=ArenaI18n.t('Cancel export');
+ const gzip=document.createElement('button');
+ gzip.type='button';gzip.id='pgnSaveGzip';gzip.textContent=ArenaI18n.t('Save .pgn.gz…');
+ status.before(cancelSave);
+ if(!player){
+  presetSelect.add(new Option(ArenaI18n.t('As recorded · fast export'),'recorded'),presetSelect.querySelector('[value=custom]'));
+  $('#savePgnFile').before(gzip);
+ }
+ const recorded=()=>!player&&presetSelect.value==='recorded';
+ const transfer={
+  cancel:stop=>{if(alive()){cancelSave.hidden=false;cancelSave.onclick=()=>{cancelSave.disabled=true;stop()}}},
+  update:bytes=>{if(alive())status.textContent=ArenaI18n.t('Writing file · {0}',ArenaFormat.bytes(bytes))}
+ };
  if(player){
   $('#modal .pgn-export>p').textContent=ArenaI18n.t('Export saved Player Arena games. Human moves include elapsed time and clocks; engine measurements appear only when recorded.');
   $('#modal .pgn-export>p.caption').textContent=ArenaI18n.t('Automatic copies use Player settings. Export choices never change stored moves or results.');
@@ -76,11 +117,17 @@ async function pgnDialog(context=null){
  let timer,revision=0,previewController,saving=false;
  const fields={style:'pgnStyle',perspective:'pgnPerspective',book_comments:'pgnBookComments',columns:'pgnColumns',event:'pgnEvent',site:'pgnSite',names:'pgnNames',date_zone:'pgnDateZone',preset:'pgnPreset'};
  function read(){
+  if(recorded())return {preset:'recorded'};
   const value=Object.fromEntries(Object.entries(fields).map(([key,id])=>[key,$('#'+id).value]));value.columns=Number(value.columns);
   value.headers=$$('[data-pgn-header]:checked').map(e=>e.dataset.pgnHeader);value.annotations=$$('[data-pgn-field]:checked').map(e=>e.dataset.pgnField);
   return value;
  }
  function refreshControls(){
+  card.classList.toggle('pgn-recorded',recorded());
+  if(recorded()){
+   $('#pgnPresetNote').textContent=ArenaI18n.t('Streams official games in order with their original headers and comments. Older files may contain local paths. Review the preview before sharing.');
+   return
+  }
   const value=$('#pgnStyle').value;$('#pgnAnnotations').hidden=value==='moves';$('#pgnPerspective').disabled=value!=='compact';
   if(value==='tagged')$('#pgnPerspective').value='white';
   const count=$$('[data-pgn-header]:checked').length;$('#pgnHeaderCount').textContent='· '+count.toLocaleString(ArenaI18n.locale)+' '+ArenaI18n.t('optional tags selected');
@@ -111,32 +158,45 @@ async function pgnDialog(context=null){
   }catch(error){if(error.name!=='AbortError'&&alive()&&version===revision)$('#pgnPreviewStatus').textContent=error.message}
  }
  const changed=()=>{$('#pgnPreset').value='custom';refreshControls();schedule()};
- $('#pgnPreset').onchange=()=>{const preset=schema.presets[$('#pgnPreset').value];if(preset)apply(structuredClone(preset.options));else changed()};
+ $('#pgnPreset').onchange=()=>{const preset=schema.presets[$('#pgnPreset').value];if(preset)apply(structuredClone(preset.options));else if(recorded()){refreshControls();schedule()}else changed()};
  for(const [key,id] of Object.entries(fields))if(key!=='preset')$('#'+id).addEventListener(key==='event'||key==='site'?'input':'change',changed);
  for(const e of $$('[data-pgn-header],[data-pgn-field]'))e.onchange=changed;
  $('#pgnMinimalHeaders').onclick=()=>{for(const e of $$('[data-pgn-header]'))e.checked=false;changed()};
  $('#pgnTestingHeaders').onclick=()=>{for(const e of $$('[data-pgn-header]'))e.checked=schema.presets.testing.options.headers.includes(e.dataset.pgnHeader);changed()};
  $('#pgnRefreshPreview').onclick=schedule;
  $('#pgnCopyPreview').onclick=safely(async()=>{try{await navigator.clipboard.writeText(root.value);status.textContent=ArenaI18n.t('Copied to clipboard.')}catch{root.focus();root.select();status.textContent=ArenaI18n.t('Automatic clipboard access is unavailable. The text is selected; press Ctrl+C to copy.')}});
- async function remember(value=read()){displayPrefs.pgnExport={version:2,...value};await persistDisplay();if(player)await api('player/settings',{pgn_options:value})}
+ async function remember(value=read()){
+  if(!player)displayPrefs.recordedPgn=value.preset==='recorded';
+  if(value.preset!=='recorded')displayPrefs.pgnExport={version:2,...value};
+  await persistDisplay();if(player)await api('player/settings',{pgn_options:value})
+ }
  $('#rememberPgnSettings').onclick=safely(async()=>{await remember();if(alive())status.textContent=ArenaI18n.t('Export choices saved for next time.')});
  async function save(filetype){
-  if(saving)return;saving=true;const value=read();const query=new URLSearchParams({...value,headers:value.headers.join(','),annotations:value.annotations.join(','),filetype});
+  if(saving)return;saving=true;const value=read();const query=new URLSearchParams(recorded()?{preset:'recorded',filetype}:{...value,headers:value.headers.join(','),annotations:value.annotations.join(','),filetype});
   const filename=name.replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,100)+'-'+value.preset+'.'+filetype;
-  for(const id of ['savePgnText','savePgnFile'])$('#'+id).disabled=true;
+  const controls=[$('#savePgnText'),$('#savePgnFile'),gzip,$('#rememberPgnSettings')];
+  for(const button of controls)button.disabled=true;
+  card.classList.add('pgn-writing');
+  cancelSave.disabled=false;
   status.textContent=ArenaI18n.t('Choose a location. The export streams to disk; large tournaments can take time.');
   try{
-   const result=await savePgn(exportBase+query,filename);
+   const result=await savePgn(exportBase+query,filename,transfer);
    if(result.cancelled){if(alive())status.textContent=ArenaI18n.t('Save cancelled. No file was changed.');return}
    // A preference-write failure must not misreport a successfully saved PGN.
    await remember(value).catch(error=>notify(error.message,true));
    const message=result.download?ArenaI18n.t('Download requested. Check your browser’s download location.'):ArenaI18n.t('Saved ')+result.path;
    if(alive())status.textContent=message;notify(message);
   }catch(error){if(alive())status.textContent=ArenaI18n.t('Save failed. The selected file was not replaced.');throw error}
-  finally{saving=false;if(alive())for(const id of ['savePgnText','savePgnFile'])$('#'+id).disabled=false}
+  finally{
+   saving=false;cancelSave.hidden=true;cancelSave.onclick=null;
+   card.classList.remove('pgn-writing');
+   for(const button of controls)button.disabled=false
+  }
  }
+ gzip.onclick=safely(()=>save('pgn.gz'));
  $('#savePgnFile').onclick=safely(()=>save('pgn'));$('#savePgnText').onclick=safely(()=>save('txt'));
  const close=()=>{clearTimeout(timer);previewController?.abort();$('#modal').removeEventListener('close',close)};$('#modal').addEventListener('close',close);
  apply(choices);
+ if(!player&&displayPrefs.recordedPgn){presetSelect.value='recorded';refreshControls();schedule()}
 }
 $('#exportPgn').textContent=ArenaI18n.t('Export PGN…');$('#exportPgn').onclick=safely(pgnDialog);

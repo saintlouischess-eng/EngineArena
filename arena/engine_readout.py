@@ -6,7 +6,6 @@ Never infer historical hardware or attribute system-wide sensors to a process.
 """
 from dataclasses import asdict
 import json
-import math
 
 from .knockout import game_control
 from .models import TimeControl
@@ -29,33 +28,39 @@ METRICS = (
 )
 
 
-def numeric(value, minimum=0, maximum=None):
-    return (isinstance(value, (int, float)) and not isinstance(value, bool)
-            and math.isfinite(value) and (minimum is None or value >= minimum)
-            and (maximum is None or value <= maximum))
+def collect(view,tid,settings,displayed,sessions):
+    from .game_archive import RecordStreams
+    with RecordStreams(view.db) as streams:
+        return _collect(view,tid,settings,displayed,sessions,streams)
 
 
-def add(bucket, key, value):
-    item = bucket['metrics'].setdefault(key, {'count': 0, 'sum': 0, 'min': value, 'max': value})
-    item['count'] += 1
-    item['sum'] += value
-    item['min'] = min(item['min'], value)
-    item['max'] = max(item['max'], value)
-
-
-def collect(view, tid, settings, displayed, sessions):
+def _collect(view,tid,settings,displayed,sessions,streams):
+    from .move_metrics import observe,merge
+    from .game_archive import find
+    from functools import lru_cache
     profiles = {x['rank']['slot']: x['profile'] for x in displayed}
     output = {slot: [] for slot in profiles}
     if not profiles:
         return output
     tables = {r['name'] for r in view.rows("SELECT name FROM sqlite_master WHERE type='table'")}
     linked = {'run_attempts', 'attempt_engines', 'engine_evidence'} <= tables
-    fields = 'ra.sid,ew.body white_evidence,eb.body black_evidence' if linked else 'NULL sid,NULL white_evidence,NULL black_evidence'
+    fields = 'ra.sid,xw.evidence white_evidence,xb.evidence black_evidence' if linked else 'NULL sid,NULL white_evidence,NULL black_evidence'
     joins = '''LEFT JOIN run_attempts ra ON ra.aid=a.id
         LEFT JOIN attempt_engines xw ON xw.aid=a.id AND xw.side='white'
-        LEFT JOIN attempt_engines xb ON xb.aid=a.id AND xb.side='black'
-        LEFT JOIN engine_evidence ew ON ew.id=xw.evidence
-        LEFT JOIN engine_evidence eb ON eb.id=xb.evidence''' if linked else ''
+        LEFT JOIN attempt_engines xb ON xb.aid=a.id AND xb.side='black' ''' if linked else ''
+
+    @lru_cache(maxsize=256)
+    def evidence(key):
+        if key is None:return '{}'
+        row=view.one('SELECT body FROM engine_evidence WHERE id=?',(key,))
+        return row['body'] if row else '{}'
+
+    # Controls do not change inside a profile's ordinary games. A playoff can
+    # override this clock, and must stay in an independent measurement group.
+    def standard(profile):
+        control=asdict(TimeControl.parse(game_control(settings,profile,{})))
+        return control,json.dumps(control,sort_keys=True)
+    defaults={slot:standard(profile) for slot,profile in profiles.items()}
     query = '''SELECT g.white,g.black,g.opening,a.id aid,a.result,a.reason,'''+fields+'''
         FROM games g JOIN attempts a ON a.id=g.official '''+joins+'''
         WHERE g.tid=? AND g.invalid=0 AND
@@ -75,12 +80,14 @@ def collect(view, tid, settings, displayed, sessions):
             slot = row[side]
             if slot not in profiles:
                 continue
-            control = asdict(TimeControl.parse(game_control(settings, profiles[slot], opening)))
+            if opening.get('playoff_time_control'):
+                control=asdict(TimeControl.parse(game_control(settings,profiles[slot],opening)))
+                identifier=json.dumps(control,sort_keys=True)
+            else:
+                control,identifier=defaults[slot]
             phase = 'Tiebreaks' if opening.get('competition_stage') == 'playoff' else 'Regular games'
-            # Keep different observed configurations/networks separate, even
-            # when the saved profile, time control and machine are unchanged.
-            observation = row[side+'_evidence'] or '{}'
-            key = (slot, row['sid'], phase, json.dumps(control, sort_keys=True), observation)
+            observation=evidence(row[side+'_evidence'])
+            key=(slot,row['sid'],phase,identifier,observation)
             if key not in grouped:
                 b = {'control': control, 'clocked': TimeControl.parse(control).clocked, 'phase': phase, 'session': session_map.get(row['sid']),
                      'observation': json.loads(observation), 'games': 0, 'white': 0, 'black': 0,
@@ -99,48 +106,21 @@ def collect(view, tid, settings, displayed, sessions):
             b['wins' if won else 'losses' if lost else 'draws'] += 1
             if lost and row['reason'] in FAILURES:
                 b['failures'][row['reason']] = b['failures'].get(row['reason'], 0) + 1
-        from .game_archive import all_moves
-        for m in all_moves(view.db,row['aid']):
-            side = 'white' if (m['ply'] % 2 == 1) == first_white else 'black'
-            if side not in sides:
-                continue
-            b = sides[side]
-            from .telemetry import clean
-            info = clean(json.loads(m['info'] or '{}'),m['elapsed'])
-            b['invalid_values'] += len(info.get('invalid_metrics',{}))
-            if info.get('source')=='book':
-                b['book_moves']=b.get('book_moves',0)+1;continue
-            b['moves'] += 1
-            elapsed = m['elapsed']
-            if numeric(elapsed):
-                add(b, 'elapsed', elapsed)
-            for key in ('depth', 'seldepth', 'nodes', 'nps', 'time', 'hashfull', 'tbhits'):
-                value = info.get(key)
-                if numeric(value, maximum=1000 if key == 'hashfull' else None):
-                    add(b, key, value / 1000 if key == 'time' else value / 10 if key == 'hashfull' else value)
-                elif key in info:
-                    b['invalid_values'] += 1
-            nodes = info.get('nodes')
-            if numeric(nodes) and numeric(elapsed) and elapsed > 0:
-                b['timed_nodes'] += nodes
-                b['timed_seconds'] += elapsed
-                b['timed_moves'] += 1
-            reported = info.get('time')
-            if numeric(nodes) and numeric(reported) and reported > 0:
-                b['reported_nodes'] += nodes
-                b['reported_seconds'] += reported / 1000
-                b['reported_moves'] += 1
-            clock = json.loads(m['clocks'] or '{}').get(side, {}) if b['clocked'] else {}
-            remaining = clock.get('remaining')
-            if b['clocked'] and numeric(remaining, minimum=None):
-                add(b, 'remaining', remaining)
-                b['low_clock'] += remaining <= 1
-                b['negative_clock'] += remaining < 0
-            b['cp_moves'] += numeric(info.get('cp'), minimum=None)
-            b['mate_moves'] += numeric(info.get('mate'), minimum=None)
-            wdl = info.get('wdl')
-            b['wdl_moves'] += (isinstance(wdl, list) and len(wdl) == 3
-                               and all(numeric(v, maximum=1000) for v in wdl) and sum(wdl) == 1000)
+        record=find(view.db,row['aid'],streams) if 'game_records' in tables else None
+        summary=record.measurements(first_white,streams) if record else None
+        if summary is not None:
+            for side,b in sides.items():
+                merge(b,summary[side])
+        else:
+            if record:
+                rows=record.moves(streams)
+            else:
+                from .game_archive import move_source
+                rows=move_source(view.db,row['aid'])
+            for ply,uci,san,fen,elapsed,clocks,info in rows:
+                side='white' if (ply%2==1)==first_white else 'black'
+                if side in sides:
+                    observe(sides[side],side,elapsed,info,clocks)
         done+=1
         if done%128==0:progress(done,total)
     progress(done,done)

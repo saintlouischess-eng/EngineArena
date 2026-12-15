@@ -17073,5 +17073,797 @@
   ],
   "Choose vertical or horizontal score text inside the bar. Horizontal text fits the bar width; widen the bar for larger numbers. This applies to focused and live game boards.": [
     "ui/evaluation-ui.js"
+  ],
+  "Toggle sidebar": [
+    "ui/arena-shell.js"
+  ],
+  "Find": [
+    "ui/arena-shell.js"
+  ],
+  "Find a screen or open a game by number": [
+    "ui/arena-shell.js"
+  ],
+  "Workspace": [
+    "ui/arena-shell.js",
+    "ui/arena-storage.js"
+  ],
+  "Local worker": [
+    "ui/arena-shell.js"
+  ],
+  "Quick find": [
+    "ui/arena-shell.js"
+  ],
+  "Workspace storage": [
+    "ui/arena-storage.js"
+  ],
+  "Verify files": [
+    "ui/arena-storage.js"
+  ],
+  "Make compact copy": [
+    "ui/arena-storage.js"
+  ],
+  "Open workspace": [
+    "desktop/Program.cs",
+    "ui/arena-storage.js",
+    "ui/arena-tools.js"
+  ],
+  "Open copy": [
+    "ui/arena-storage.js"
+  ],
+  "Use at startup": [
+    "ui/arena-storage.js"
+  ],
+  "Working database": [
+    "ui/arena-storage.js"
+  ],
+  "Operation progress": [
+    "ui/arena-storage.js"
+  ],
+  "Stop at checkpoint": [
+    "ui/arena-storage.js"
+  ],
+  "Copy the entire workspace when moving computers. The database, records and backups belong together.": [
+    "ui/arena-storage.js"
+  ],
+  "Move save · p95": [
+    "ui/arena-storage.js"
+  ],
+  "Moves per commit": [
+    "ui/arena-storage.js"
+  ],
+  "Result queue": [
+    "ui/arena-storage.js"
+  ],
+  "Process reuses": [
+    "ui/arena-storage.js"
+  ],
+  "History reused": [
+    "ui/arena-storage.js"
+  ],
+  "The 95th percentile uses the most recent 512 move saves. This time is outside the engine clock.": [
+    "ui/arena-storage.js"
+  ],
+  "{0} archived attempts": [
+    "ui/arena-storage.js"
+  ],
+  "{0} plies": [
+    "ui/arena-storage.js",
+    "ui/game-finder.js"
+  ],
+  "{0} history files": [
+    "ui/arena-storage.js"
+  ],
+  "Move data": [
+    "ui/arena-storage.js"
+  ],
+  "Diagnostics": [
+    "ui/arena-storage.js"
+  ],
+  "A compact copy separates completed game history from the working database.": [
+    "ui/arena-storage.js"
+  ],
+  "{0} routine protocol lines omitted by choice": [
+    "ui/arena-storage.js"
+  ],
+  "Operation stopped": [
+    "ui/arena-storage.js"
+  ],
+  "Compact copy ready": [
+    "arena/copy_service.py",
+    "ui/arena-storage.js"
+  ],
+  "{0} of {1} attempts": [
+    "ui/arena-storage.js"
+  ],
+  "{0} of {1} databases": [
+    "ui/arena-storage.js"
+  ],
+  "Choose the same destination to resume. The original is unchanged.": [
+    "ui/arena-storage.js"
+  ],
+  "{0} attempts": [
+    "ui/arena-storage.js"
+  ],
+  "Verified recovery": [
+    "ui/arena-storage.js"
+  ],
+  "External PGN output is disconnected in the copy.": [
+    "ui/arena-storage.js"
+  ],
+  "{0} databases checked": [
+    "ui/arena-storage.js"
+  ],
+  "{0} history files checked": [
+    "ui/arena-storage.js"
+  ],
+  "Finishing the current checkpoint…": [
+    "ui/arena-storage.js"
+  ],
+  "Pause and drain all games and experiments first.": [
+    "ui/arena-storage.js"
+  ],
+  "Play remains paused during this operation.": [
+    "ui/arena-storage.js"
+  ],
+  "Verify workspace files": [
+    "ui/arena-storage.js"
+  ],
+  "Verification": [
+    "ui/arena-storage.js"
+  ],
+  "Check the database, game history and each recovery copy, including checksums and record references.": [
+    "ui/arena-storage.js"
+  ],
+  "Before starting": [
+    "ui/arena-storage.js"
+  ],
+  "Start verification": [
+    "ui/arena-storage.js"
+  ],
+  "Make a compact copy": [
+    "ui/arena-storage.js"
+  ],
+  "Original workspace": [
+    "ui/arena-storage.js"
+  ],
+  "This creates a separate workspace. Games, ratings, clocks and existing diagnostics are retained. Your current folder stays in place.": [
+    "ui/arena-storage.js"
+  ],
+  "New workspace folder": [
+    "ui/arena-storage.js"
+  ],
+  "Choose parent folder": [
+    "ui/arena-storage.js"
+  ],
+  "Choose a new folder outside this workspace. To resume an interrupted copy, use the same destination.": [
+    "ui/arena-storage.js"
+  ],
+  "Space to plan for": [
+    "ui/arena-storage.js"
+  ],
+  "Allow about {0} of temporary free space. Actual needs depend on the saved games and may differ.": [
+    "ui/arena-storage.js"
+  ],
+  "After copying": [
+    "ui/arena-storage.js"
+  ],
+  "Open the new folder with Engine Arena 2 or later. External PGN destinations must be reconnected in the copy.": [
+    "ui/arena-storage.js"
+  ],
+  "Create or resume copy": [
+    "ui/arena-storage.js"
+  ],
+  "Game recording": [
+    "arena/tournament_report.py",
+    "ui/arena-storage.js"
+  ],
+  "Reuse engine processes between games": [
+    "ui/arena-storage.js"
+  ],
+  "Optional for two-engine CPU matches with pondering off. Both engines must offer Clear Hash. Reuse sends Clear Hash, ucinewgame and isready. Fresh processes remain the default.": [
+    "ui/arena-storage.js"
+  ],
+  "Process reuse can change playing conditions. It is marked in testing PGNs and recorded as a separate rating configuration.": [
+    "ui/arena-storage.js"
+  ],
+  "Automatic": [
+    "ui/arena-storage.js",
+    "ui/arena-workspace.js"
+  ],
+  "Use compact history for new tournaments with 10,000 or more scheduled games and for compact workspaces. All saved diagnostics are kept.": [
+    "ui/arena-storage.js"
+  ],
+  "Compact archive": [
+    "ui/arena-storage.js",
+    "ui/arena-workspace.js"
+  ],
+  "Keep every saved move, evaluation, clock, PGN and diagnostic line in checked history files.": [
+    "ui/arena-storage.js"
+  ],
+  "Competition logs": [
+    "ui/arena-storage.js",
+    "ui/arena-workspace.js"
+  ],
+  "Keep moves, evaluations, clocks, final PVs, PGNs and fault evidence. Omit routine search and position chatter on successful first attempts. Omitted lines cannot be recovered.": [
+    "ui/arena-storage.js"
+  ],
+  "Classic storage": [
+    "ui/arena-storage.js",
+    "ui/arena-workspace.js"
+  ],
+  "Keep history inside SQLite. Large events take longer to back up.": [
+    "ui/arena-storage.js"
+  ],
+  "Add executables and configure UCI options.": [
+    "ui/arena-tools.js"
+  ],
+  "Save a clock, opening position or test setup.": [
+    "ui/arena-tools.js"
+  ],
+  "Verify files or make a compact copy.": [
+    "ui/arena-tools.js"
+  ],
+  "Add an opponent": [
+    "ui/arena-tools.js"
+  ],
+  "Set up a tournament": [
+    "ui/arena-tools.js"
+  ],
+  "Start with an engine": [
+    "ui/arena-tools.js"
+  ],
+  "{0} profiles in the library. Choose a field, set the clock and review the pairings before play.": [
+    "ui/arena-tools.js"
+  ],
+  "Add a UCI engine to play a game, or bring in a folder of engines to run your first tournament.": [
+    "ui/arena-tools.js"
+  ],
+  "Help": [
+    "ui/arena-tools.js"
+  ],
+  "Filters & columns": [
+    "ui/arena-tools.js"
+  ],
+  "Show configuration IDs": [
+    "ui/arena-tools.js"
+  ],
+  "Close filters": [
+    "ui/arena-tools.js"
+  ],
+  "Rating lists": [
+    "ui/arena-tools.js"
+  ],
+  "Resources & recording": [
+    "ui/arena-tools.js"
+  ],
+  "Clock presets": [
+    "ui/arena-tools.js"
+  ],
+  "40 moves in 15 minutes, repeating": [
+    "ui/arena-tools.js"
+  ],
+  "Tournament actions": [
+    "ui/arena-workspace.js"
+  ],
+  "Games / hour": [
+    "ui/arena-workspace.js"
+  ],
+  "Running now": [
+    "ui/arena-workspace.js"
+  ],
+  "Tournament views": [
+    "ui/arena-workspace.js"
+  ],
+  "Custom layout": [
+    "ui/arena-workspace.js"
+  ],
+  "Table options": [
+    "ui/arena-workspace.js"
+  ],
+  "Board tools": [
+    "ui/arena-workspace.js"
+  ],
+  "All columns": [
+    "ui/arena-workspace.js"
+  ],
+  "Fit boards": [
+    "ui/arena-workspace.js"
+  ],
+  "Fit the visible boards to the available space": [
+    "ui/arena-workspace.js"
+  ],
+  "Auto · {0} across": [
+    "ui/arena-workspace.js"
+  ],
+  "Recent pace": [
+    "ui/arena-workspace.js"
+  ],
+  "Draw rate": [
+    "ui/arena-workspace.js"
+  ],
+  "CI": [
+    "ui/arena-workspace.js",
+    "ui/engine-compare.js"
+  ],
+  "Compare engines": [
+    "ui/engine-compare.js"
+  ],
+  "Select one time category for comparison.": [
+    "ui/engine-compare.js"
+  ],
+  "Compare two configurations without moving the saved anchor.": [
+    "ui/engine-compare.js"
+  ],
+  "Filter by name or ID": [
+    "ui/engine-compare.js",
+    "ui/game-finder.js"
+  ],
+  "Direct results": [
+    "ui/engine-compare.js"
+  ],
+  "All direct official results in the selected source filters.": [
+    "ui/engine-compare.js"
+  ],
+  "Direct rating samples": [
+    "ui/engine-compare.js"
+  ],
+  "{0} pairs and {1} individual games": [
+    "ui/engine-compare.js"
+  ],
+  "Conservative bound": [
+    "ui/engine-compare.js"
+  ],
+  "No eligible direct comparisons.": [
+    "ui/engine-compare.js"
+  ],
+  "Select all opponents to exclude direct games without using them to choose a range.": [
+    "ui/engine-compare.js"
+  ],
+  "No finite comparison through the remaining field.": [
+    "ui/engine-compare.js"
+  ],
+  "Both configurations need finite ratings in the same reference group.": [
+    "ui/engine-compare.js"
+  ],
+  "Not enough variation for a normal interval.": [
+    "ui/engine-compare.js"
+  ],
+  "Expected score": [
+    "ui/engine-compare.js"
+  ],
+  "Rating difference": [
+    "ui/engine-compare.js"
+  ],
+  "Without direct games": [
+    "ui/engine-compare.js"
+  ],
+  "Common opponents": [
+    "ui/engine-compare.js"
+  ],
+  "Each shared opponent has equal weight. The two engines may have faced different openings or different numbers of games.": [
+    "ui/engine-compare.js"
+  ],
+  "Only {0} of {1} direct games are in the rating samples.": [
+    "ui/engine-compare.js"
+  ],
+  "How to read this comparison": [
+    "ui/engine-compare.js"
+  ],
+  "All scores and gaps are from the first engine’s perspective. The difference is fitted with the other engine at zero, accounting for covariance. Your saved reference stays unchanged.": [
+    "ui/engine-compare.js"
+  ],
+  "The second fit removes all direct results between these two engines. It estimates a score from the remaining field. Each complete pair counts once, as does each unpaired game.": [
+    "ui/engine-compare.js"
+  ],
+  "Intervals and likelihood of superiority are approximate fixed-sample measures. A time category can include several clocks, books and machines. Use the exact conditions filter to narrow the evidence.": [
+    "ui/engine-compare.js"
+  ],
+  "Save text": [
+    "ui/engine-compare.js"
+  ],
+  "Loading configurations…": [
+    "ui/engine-compare.js",
+    "ui/game-finder.js"
+  ],
+  "This view needs two rated configurations.": [
+    "ui/engine-compare.js"
+  ],
+  "Swap engines": [
+    "ui/engine-compare.js"
+  ],
+  "Choose two distinct engine configurations.": [
+    "arena/rating_compare.py",
+    "ui/engine-compare.js"
+  ],
+  "Calculating both comparisons…": [
+    "ui/engine-compare.js"
+  ],
+  "Select a configuration and refresh.": [
+    "ui/engine-compare.js"
+  ],
+  "Find games": [
+    "ui/game-finder.js"
+  ],
+  "Either color": [
+    "ui/game-finder.js"
+  ],
+  "Any result": [
+    "ui/game-finder.js"
+  ],
+  "Engine wins": [
+    "ui/game-finder.js"
+  ],
+  "Engine losses": [
+    "ui/game-finder.js"
+  ],
+  "Decisive": [
+    "ui/game-finder.js"
+  ],
+  "White wins": [
+    "ui/game-finder.js"
+  ],
+  "Black wins": [
+    "ui/game-finder.js"
+  ],
+  "Any reason": [
+    "ui/game-finder.js"
+  ],
+  "Checkmate": [
+    "ui/game-finder.js"
+  ],
+  "Time forfeit": [
+    "ui/game-finder.js"
+  ],
+  "Stalemate": [
+    "ui/game-finder.js"
+  ],
+  "Threefold repetition": [
+    "ui/game-finder.js"
+  ],
+  "Manual adjudication": [
+    "ui/game-finder.js"
+  ],
+  "Opening pair": [
+    "ui/game-finder.js"
+  ],
+  "Bookmarks": [
+    "ui/game-finder.js"
+  ],
+  "Clear": [
+    "ui/game-finder.js"
+  ],
+  "Searching…": [
+    "ui/game-finder.js"
+  ],
+  "Saved attempts": [
+    "ui/game-finder.js"
+  ],
+  "{0} shown, highest game number first": [
+    "ui/game-finder.js"
+  ],
+  "No games match these filters.": [
+    "ui/game-finder.js"
+  ],
+  "Plies": [
+    "ui/game-finder.js"
+  ],
+  "Not official": [
+    "ui/game-finder.js"
+  ],
+  "View both colors": [
+    "ui/game-finder.js"
+  ],
+  "Apply the filters to update the list.": [
+    "ui/game-finder.js"
+  ],
+  "Complete pair": [
+    "ui/game-finder.js"
+  ],
+  "No complete reversed-color pair yet.": [
+    "ui/game-finder.js"
+  ],
+  "Awaiting an official result": [
+    "ui/game-finder.js"
+  ],
+  "Export both games": [
+    "ui/game-finder.js"
+  ],
+  "View pair": [
+    "ui/game-finder.js"
+  ],
+  "Bookmark": [
+    "ui/game-finder.js"
+  ],
+  "Private note for this attempt": [
+    "ui/game-finder.js"
+  ],
+  "Save bookmark": [
+    "ui/game-finder.js"
+  ],
+  "Bookmarks are private to this workspace and stay out of PGNs.": [
+    "ui/game-finder.js"
+  ],
+  "Saved": [
+    "ui/game-finder.js"
+  ],
+  "The selected startup workspace is unavailable. Open the original workspace for this session?": [
+    "desktop/Program.cs"
+  ],
+  "Saving completed game history…": [
+    "arena/copy_service.py",
+    "desktop/Program.cs"
+  ],
+  "Use this workspace when starting Engine Arena?": [
+    "desktop/Program.cs"
+  ],
+  "Existing folders are unchanged. Shortcuts with an explicit data folder still open that folder.": [
+    "desktop/Program.cs"
+  ],
+  "Startup workspace saved.": [
+    "desktop/Program.cs"
+  ],
+  "No verified compact copy is ready.": [
+    "desktop/Program.cs"
+  ],
+  "Engine Arena executable not found.": [
+    "desktop/Program.cs"
+  ],
+  "Choose an existing Engine Arena workspace folder.": [
+    "desktop/WorkspaceChoice.cs"
+  ],
+  "This workspace copy is unfinished. Resume copying from the original workspace.": [
+    "desktop/WorkspaceChoice.cs"
+  ],
+  "The selected folder does not contain a readable workspace.": [
+    "desktop/WorkspaceChoice.cs"
+  ],
+  "The saved workspace selection could not be read.": [
+    "desktop/WorkspaceChoice.cs"
+  ],
+  "Select engine profiles to preview the schedule.": [
+    "ui/formats.js"
+  ],
+  "Select exactly two engines for this format.": [
+    "ui/formats.js"
+  ],
+  "Select at least two engines.": [
+    "ui/formats.js"
+  ],
+  "Mark at least one candidate and one opponent.": [
+    "ui/formats.js"
+  ],
+  "Routine protocol lines omitted": [
+    "arena/tournament_report.py"
+  ],
+  "Engine process policy": [
+    "arena/tournament_report.py"
+  ],
+  "Match reuse when available, Clear Hash and ucinewgame": [
+    "arena/tournament_report.py"
+  ],
+  "Fresh process per game": [
+    "arena/tournament_report.py"
+  ],
+  "Choose compact or verify": [
+    "arena/copy_service.py"
+  ],
+  "Select a new destination folder.": [
+    "arena/copy_service.py"
+  ],
+  "Pause and drain all play and maintenance first.": [
+    "arena/copy_service.py"
+  ],
+  "Resolve the current saving failure before copying.": [
+    "arena/copy_service.py"
+  ],
+  "Play started before storage maintenance. Pause and drain first.": [
+    "arena/copy_service.py"
+  ],
+  "The original workspace changed before copying could start.": [
+    "arena/compact_copy.py"
+  ],
+  "Unexpected workspace schema": [
+    "arena/compact_copy.py"
+  ],
+  "Open this workspace once in Engine Arena to complete its table upgrades first.": [
+    "arena/compact_copy.py"
+  ],
+  "The original workspace changed. Choose a fresh destination for a new copy.": [
+    "arena/compact_copy.py"
+  ],
+  "Incomplete PGN checkpoint. Choose another destination.": [
+    "arena/compact_copy.py"
+  ],
+  "Choose a new absolute workspace path": [
+    "arena/compact_copy.py"
+  ],
+  "Choose a regular folder name for the new workspace.": [
+    "arena/compact_copy.py"
+  ],
+  "Choose an existing parent folder for the new workspace.": [
+    "arena/compact_copy.py"
+  ],
+  "Choose a new, separate workspace folder outside the current data folder.": [
+    "arena/compact_copy.py"
+  ],
+  "Unexpected linked file in the staged workspace. Choose a new folder.": [
+    "arena/compact_copy.py"
+  ],
+  "Cannot follow a link to a custom piece or player game.": [
+    "arena/compact_copy.py"
+  ],
+  "Open the source workspace once in Engine Arena, then close it before copying.": [
+    "arena/compact_copy.py"
+  ],
+  "Close the original workspace before using the standalone copy command.": [
+    "arena/compact_copy.py"
+  ],
+  "Pause and drain all play, queues and maintenance before creating a compact copy.": [
+    "arena/compact_copy.py"
+  ],
+  "Choose a complete source workspace with its original database.": [
+    "arena/compact_copy.py"
+  ],
+  "The temporary workspace must not be a link.": [
+    "arena/compact_copy.py"
+  ],
+  "Destination staging folder already exists or source changed. Choose a new folder.": [
+    "arena/compact_copy.py"
+  ],
+  "Incomplete staging folder. Choose another destination.": [
+    "arena/compact_copy.py"
+  ],
+  "Destination is not a new workspace": [
+    "arena/compact_copy.py"
+  ],
+  "The original workspace changed before verification. Choose a new folder.": [
+    "arena/compact_copy.py"
+  ],
+  "The destination now exists. The original was not changed.": [
+    "arena/compact_copy.py"
+  ],
+  "This is an unfinished compact copy. Resume conversion from the original workspace.": [
+    "arena/store.py"
+  ],
+  "Process reuse must be true or false": [
+    "arena/store.py"
+  ],
+  "Process reuse requires a two-engine CPU match with pondering off.": [
+    "arena/store.py"
+  ],
+  "Choose a valid game recording mode.": [
+    "arena/store.py"
+  ],
+  "Expected a bookmark object.": [
+    "arena/game_finder.py"
+  ],
+  "Notes are limited to 1,600 text characters.": [
+    "arena/game_finder.py"
+  ],
+  "Choose whether to save the attempt.": [
+    "arena/game_finder.py"
+  ],
+  "The attempt does not belong to this game and tournament.": [
+    "arena/game_finder.py"
+  ],
+  "Use a whole game, pair or participant number.": [
+    "arena/game_finder.py"
+  ],
+  "Number outside the valid range.": [
+    "arena/game_finder.py"
+  ],
+  "Choose a participant from this tournament.": [
+    "arena/game_finder.py"
+  ],
+  "Use a shorter engine name.": [
+    "arena/game_finder.py"
+  ],
+  "Choose a valid color.": [
+    "arena/game_finder.py"
+  ],
+  "Choose a valid result.": [
+    "arena/game_finder.py"
+  ],
+  "Choose the first engine before filtering by opponent, color or score.": [
+    "arena/game_finder.py"
+  ],
+  "Choose a different opponent.": [
+    "arena/game_finder.py"
+  ],
+  "Choose a valid termination filter.": [
+    "arena/game_finder.py"
+  ],
+  "Missing game or participant record.": [
+    "arena/game_finder.py"
+  ],
+  "This tournament is not paired.": [
+    "arena/game_finder.py"
+  ],
+  "No current games for this opening pair.": [
+    "arena/game_finder.py"
+  ],
+  "More than two current games share this pair number.": [
+    "arena/game_finder.py"
+  ],
+  "Both official games are required for a pair export.": [
+    "arena/game_finder.py"
+  ],
+  "A selected configuration is no longer in this rating view. Refresh and choose again.": [
+    "arena/rating_compare.py"
+  ],
+  "Verifying completed game history": [
+    "arena/copy_service.py"
+  ],
+  "Preparing workspace": [
+    "arena/copy_service.py"
+  ],
+  "Copying tournaments and ratings": [
+    "arena/copy_service.py"
+  ],
+  "Packing completed games": [
+    "arena/copy_service.py"
+  ],
+  "Checking results, moves and diagnostics": [
+    "arena/copy_service.py"
+  ],
+  "Verifying compact copy and recovery files": [
+    "arena/copy_service.py"
+  ],
+  "Recovery copy: copying": [
+    "arena/copy_service.py"
+  ],
+  "Recovery copy: copying history": [
+    "arena/copy_service.py"
+  ],
+  "Recovery copy: verifying": [
+    "arena/copy_service.py"
+  ],
+  "Recovery copy: flushing": [
+    "arena/copy_service.py"
+  ],
+  "Recovery copy: ready": [
+    "arena/copy_service.py"
+  ],
+  "Checking workspace": [
+    "arena/copy_service.py"
+  ],
+  "Checking game history": [
+    "arena/copy_service.py"
+  ],
+  "Verification complete": [
+    "arena/copy_service.py"
+  ],
+  "Copy paused": [
+    "arena/copy_service.py"
+  ],
+  "Verification stopped": [
+    "arena/copy_service.py"
+  ],
+  "copying history": [
+    "arena/copy_service.py"
+  ],
+  "With process reuse, peak counts measure engines assigned to active games. Idle time between games is excluded. Testing PGNs identify fresh and reused processes.": [
+    "arena/report_sections.py"
+  ],
+  "Cancel export": [
+    "ui/pgn.js"
+  ],
+  "Save .pgn.gz…": [
+    "ui/pgn.js"
+  ],
+  "As recorded · fast export": [
+    "ui/pgn.js"
+  ],
+  "Streams official games in order with their original headers and comments. Older files may contain local paths. Review the preview before sharing.": [
+    "ui/pgn.js"
+  ],
+  "Writing file · {0}": [
+    "ui/pgn.js"
+  ],
+  "Choose a destination outside the workspace files.": [
+    "desktop/Program.cs"
+  ],
+  "Restoring automatic PGNs": [
+    "arena/deletion.py"
   ]
 }

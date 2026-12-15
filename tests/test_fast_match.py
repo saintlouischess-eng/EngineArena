@@ -86,6 +86,13 @@ async def match(path,policy='normal',enabled=True,n=8):
     return lines,summary
 
 
+def test_rating_display_distinguishes_process_policies():
+    from arena.rating_compute import label
+    fresh={'version':'A'}
+    assert label(fresh,1)=='A · 1 thread'
+    assert label(dict(fresh,process_policy='clear_hash_v1'),1)=='A · 1 thread · Match reuse'
+
+
 def test_reset_and_swap_exact_profiles_between_colors(tmp_path):
     lines,metrics=asyncio.run(match(tmp_path))
     for name in ('A','B'):

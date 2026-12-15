@@ -15,6 +15,8 @@ import threading
 from typing import BinaryIO
 import zlib
 
+from . import transcript
+
 try:
     import zstandard as zstd
 except ImportError:  # The source distribution also supports a zlib-only writer.
@@ -176,22 +178,22 @@ def log_frames(rows: Iterable) -> Iterator[bytes]:
         runs[-1][2].append(line)
         n += 1
         size += len(line) + 12
-        if size >= 1280 * 1024 or n >= 12288:
-            yield _frame(b'L', _json(runs))
+        if size >= 1280 * 1024 or n >= transcript.MAX_LINES:
+            yield _frame(b'L', transcript.pack(runs,n) or _json(runs))
             runs = []
             n = size = 0
     if runs:
-        yield _frame(b'L', _json(runs))
+        yield _frame(b'L', transcript.pack(runs,n) or _json(runs))
 
 
 def log_rows(f, begin, end, reverse=False):
     for raw in frames(f, begin, end, b'L', reverse):
         try:
-            groups = json.loads(raw)
+            groups = transcript.unpack(raw) if raw.startswith(transcript.MAGIC) else json.loads(raw)
             for seq, stamp, lines in reversed(groups) if reverse else groups:
                 if not isinstance(seq, int) or not isinstance(lines, list):
                     raise ValueError
                 for n in range(len(lines)-1, -1, -1) if reverse else range(len(lines)):
                     yield seq+n, lines[n], stamp
-        except (TypeError, ValueError, RecursionError) as exc:
+        except (TypeError, ValueError, IndexError, KeyError, RecursionError) as exc:
             raise BadRecord('Malformed diagnostic record') from exc

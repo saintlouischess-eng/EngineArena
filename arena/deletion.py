@@ -90,6 +90,8 @@ def purge(db,ids,event_ids=(),keep_ratings=()):
     if 'game_records' in tables:
         db.execute('DELETE FROM game_records WHERE aid IN (SELECT id FROM deleted_attempts)')
         db.execute('DELETE FROM game_archives WHERE tid IN (SELECT id FROM deleted_tournaments)')
+    if 'game_marks' in tables:
+        db.execute('DELETE FROM game_marks WHERE tid IN (SELECT id FROM deleted_tournaments)')
     for table in ('moves','logs','outbox'):
         db.execute(f'DELETE FROM {table} WHERE aid IN (SELECT id FROM deleted_attempts)')
     if 'log_blocks' in tables:db.execute('DELETE FROM log_blocks WHERE aid IN (SELECT id FROM deleted_attempts)')
@@ -116,20 +118,56 @@ def purge(db,ids,event_ids=(),keep_ratings=()):
     return True
 
 
+def incomplete_streams(store, *, include_backlog=False):
+    """Look only at committed cursors and file lengths, never scan the PGN."""
+    required=set()
+    for stream in ('games','interrupted'):
+        row=store.one('SELECT last_id,offset FROM exports WHERE stream=?',(stream,))
+        if row and row['offset']:
+            try:
+                if (store.folder/(stream+'.pgn')).stat().st_size < row['offset']:
+                    required.add(stream)
+            except FileNotFoundError:
+                required.add(stream)
+        if include_backlog and stream not in required:
+            # A batch larger than a single normal scheduler tick must not
+            # be left half-present once recovery says that games are ready.
+            last=row['last_id'] if row else 0
+            if store.one('SELECT 1 FROM outbox WHERE stream=? AND id>? ORDER BY id LIMIT 1 OFFSET 64',(stream,last)):
+                required.add(stream)
+    return required
+
+
+def mark_missing(store):
+    required=incomplete_streams(store,include_backlog=True)
+    if required:
+        with store.tx():
+            store.db.executemany('INSERT OR IGNORE INTO pgn_rebuild VALUES(?)',[(stream,) for stream in sorted(required)])
+    return required
+
+
 def rebuild_pgn(store):
     """Replace whole streams atomically; a durable marker survives rename/commit gaps."""
-    from .game_archive import pgn_text
+    from .game_archive import pgn_text,RecordStreams
+    from .storage import progress
     for row in store.rows('SELECT stream FROM pgn_rebuild'):
         stream=row['stream']
         if stream not in ('games','interrupted'):raise ValueError('Unknown PGN stream')
         path=store.folder/(stream+'.pgn');temporary=store.folder/(stream+'.pgn.rebuild')
-        last=0
-        with temporary.open('wb') as f:
+        last=done=0
+        showing=store.maintenance_state.get('busy')
+        if showing:
+            progress(store,phase='Restoring automatic PGNs',attempts_packed=0)
+        # Never follow an external link or truncate a surviving original.
+        temporary.unlink(missing_ok=True)
+        with temporary.open('xb') as f,RecordStreams(store.db) as cache:
             cursor=store.db.execute('SELECT id,aid,pgn FROM outbox WHERE stream=? ORDER BY id',(stream,))
             while rows:=cursor.fetchmany(64):
                 for entry in rows:
-                    f.write(pgn_text(store.db,entry['aid'],entry['pgn']).encode('utf-8'))
+                    f.write(pgn_text(store.db,entry['aid'],entry['pgn'],cache).encode('utf-8'))
                     last=entry['id']
+                done+=len(rows)
+                if showing:progress(store,attempts_packed=done)
             offset=f.tell();f.flush();os.fsync(f.fileno())
         os.replace(temporary,path)
         with store.tx():

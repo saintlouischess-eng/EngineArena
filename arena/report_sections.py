@@ -42,6 +42,8 @@ def environment(evidence,settings,esc,table):
     rows.extend((_t('Peak {0} reservations' ,f'{group}'),evidence['peaks'].get(group,0)) for group in evidence['gpu_limits'])
     rows.extend((_t('Observed peak ')+group,value) for group,value in evidence['process_peaks'].items())
     body=_h('<h2>Test system and resources</h2>')+table([_t('Measurement'),_t('Value')],rows)
+    if settings.get('reuse_engines'):
+        body+=_h('<p>With process reuse, peak counts measure engines assigned to active games. Idle time between games is excluded. Testing PGNs identify fresh and reused processes.</p>')
     if evidence.get('concurrency_changes'):
         body+=_h('<h3>Concurrency changes</h3><p>Limits changed during this tournament. Lower limits let existing games finish; CPU, memory and GPU budgets still apply. Performance samples can span different loads.</p>')
         body+=table([_t('Changed at (UTC)'),_t('Previous limit'),_t('New limit'),_t('Active games at change')],
