@@ -12,6 +12,18 @@ function ticker(){
  const boundary=(target=node,animationName='wire')=>listeners.animationiteration({target,animationName});
  return {node,clip,writes,config,update,boundary};
 }
+test('the first frame after rollover preserves separator style and score classes',()=>{
+ for(const [key,glyph] of Object.entries({diamond:'◆',bullet:'•',bar:'│',space:''})){
+  const t=ticker(),style={...t.config,ticker_style:{separator:key,spacing:1.25}};
+  t.update('First result',style);
+  t.update('A  1-0  B\u2003◆\u2003B  0-1  A',style);
+  assert.equal(t.node.textContent,'First result');
+  t.boundary();
+  assert.equal(t.node.textContent,'A  1-0  B'+glyph+'B  0-1  A');
+  assert.equal(t.node.style['--ticker-gap'],'1.25em');
+  assert.deepEqual(t.node.children.filter(x=>x.className?.includes('ticker-result')).map(x=>x.textContent),['1-0','0-1']);
+ }
+});
 test('visible ticker finishes its pass despite many new, longer or shorter results',()=>{
  const t=ticker();t.update('Original result',t.config);
  for(let i=0;i<260;i++)t.update('New result '+i+' x'.repeat(i%20),t.config);

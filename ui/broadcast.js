@@ -69,12 +69,12 @@ function broadcastTickerParts(wire){
  return parts;
 }
 function createBroadcastTicker(node,clip){
- let pending='',shown=null,mode=null,visible=false;
+ let pending='',shown=null,mode=null,visible=false,separator='◆';
  const commit=()=>{if(shown!==pending){
   const doc=node.ownerDocument;
   node.replaceChildren(...broadcastTickerParts(pending).map(part=>{
    if(!part.accent&&!part.kind)return doc.createTextNode(part.text);
-   const span=doc.createElement('span');span.className=(part.kind==='rating'?'':'ticker-result ')+'ticker-'+(part.kind||'result');span.textContent=part.kind==='separator'?'◆':part.text;return span;
+   const span=doc.createElement('span');span.className=(part.accent?'ticker-result ':'')+'ticker-'+(part.kind||'result');span.textContent=part.kind==='separator'?separator:part.text;return span;
   }));shown=pending;
  }};
  // New results must not change the width or wording of a line still on air.
@@ -100,10 +100,15 @@ function createBroadcastTicker(node,clip){
   }
   node.style.fontSize=config.ticker_size+'px';
   node.style.setProperty('--ticker-start',clip.clientWidth+'px');
+  const style=config.ticker_style||{};
+  const glyph=({diamond:'◆',bullet:'•',bar:'│',space:''})[style.separator]??'◆';
+  if(separator!==glyph){
+   separator=glyph;
+   if(node.querySelectorAll)for(const sep of node.querySelectorAll('.ticker-separator'))sep.textContent=separator;
+  }
   if(fresh||mode==='headlines'||!visible)commit();
-  const style=config.ticker_style||{};for(const[k,v]of Object.entries({text:style.text_color,score:style.score_color,outcome:style.outcome_color,separator:style.separator_color}))node.style.setProperty('--ticker-'+k,v||'');
-  node.style.setProperty('--ticker-gap',(style.spacing||1)+'em');
-  if(node.querySelectorAll)for(const sep of node.querySelectorAll('.ticker-separator'))sep.textContent=({diamond:'◆',bullet:'•',bar:'│',space:''})[style.separator||'diamond'];
+  for(const[k,v]of Object.entries({text:style.text_color,score:style.score_color,outcome:style.outcome_color,separator:style.separator_color}))node.style.setProperty('--ticker-'+k,v||'');
+  node.style.setProperty('--ticker-gap',(style.spacing??1)+'em');
  };
 }
 if(typeof module!=='undefined')module.exports={createBroadcastTicker,broadcastTickerParts,broadcastEvaluation,paintBroadcastEvaluation,broadcastAppearance};

@@ -35,6 +35,9 @@
  }
  function paintAnalysis(body,p,c,d){
   const g=d.game;title(body,p,M.gameContext(g));body.classList.add('game-story');
+  // Keep the theme accent by default, but respect the panel's text override
+  // in both the private preview and the program output.
+  if(p.color)$(body,'.panel-title')?.style.setProperty('color',p.color);
   if(!g){body.append(el('p','muted','Following the next game from its opening through the official result.'));return}
   const matchup=el('div','matchup-context');
   for(const side of ['white','black']){const player=g[side]||{},matches=(d.summary?.standings||[]).filter(r=>r.name===player.name),row=matches.length===1?matches[0]:null;

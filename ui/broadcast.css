@@ -8,6 +8,9 @@
 
 /* Current engine intention, separate from the yellow played-move highlights. */
 #ticker .ticker-result{color:var(--accent)}
+#ticker .ticker-separator{display:inline-block;margin-inline:var(--ticker-gap,1em);color:var(--ticker-separator,var(--accent))}
+#ticker .ticker-score{color:var(--ticker-score,var(--accent))}
+#ticker .ticker-outcome{color:var(--ticker-outcome,var(--accent))}
 /* Match the focused board: the score sits on the favored color's end. */
 #stage .eval-bar::after{content:"";position:absolute;left:0;right:0;top:50%;border-top:1px solid #8b959f99;pointer-events:none}
 #stage .eval-bar #evalWhite{bottom:0;top:auto;background:#f0f2ec;transition:height .18s ease}

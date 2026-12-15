@@ -59,7 +59,12 @@ const feed={config,connected:true,server_time:0,status:{active:28},ratings:[],he
   // Exercise a real CSS animation boundary without waiting 150 seconds.
   await page.evaluate(()=>{document.querySelector('#ticker').getAnimations()[0].currentTime=149900});
   await page.waitForFunction(()=>document.querySelector('#ticker').textContent.startsWith('Gamma'));
-  assert.ok((await page.locator('#ticker').textContent()).includes('\u2003◆\u2003'));
+  const separator=page.locator('#ticker .ticker-separator');
+  assert.equal(await separator.textContent(),'◆');
+  assert.ok(await separator.evaluate(e=>{
+   const s=getComputedStyle(e);
+   return parseFloat(s.marginLeft)>=parseFloat(s.fontSize)&&s.marginRight===s.marginLeft;
+  }),'The divider should have a visible one-em gap on each side');
   assert.deepEqual(await page.locator('#ticker .ticker-result').allTextContents(),['1/2-1/2','threefold repetition','0-1','checkmate']);
   assert.equal(await page.locator('#ticker .ticker-result').first().evaluate(e=>getComputedStyle(e).color),'rgb(214, 185, 138)');
   await page.evaluate(()=>{document.querySelector('#ticker').getAnimations()[0].currentTime=5000});
