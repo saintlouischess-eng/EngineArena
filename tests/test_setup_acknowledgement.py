@@ -32,7 +32,16 @@ def test_setup_acknowledgement_and_coalesced_backups(tmp_path):
                 two=await create('Second');three=await create('Third')
                 response=await asyncio.wait_for(client.post(f"/api/tournaments/{first['id']}/setup",json={'name':'Edited','settings':{},'setup_revision':0}),3)
                 assert response.status==200
-                assert not runner.lifecycle_lock.locked() and copies==1
+                # The scheduler also takes this lock for each normal pass. A
+                # point-in-time locked() read can catch that unrelated owner.
+                # Prove another control can acquire it while the recovery copy
+                # is still blocked and the later saves are waiting to coalesce.
+                assert copies==1 and not release.is_set()
+                async with asyncio.timeout(3):
+                    async with runner.lifecycle_lock:
+                        assert copies==1 and runner.backup_requested
+                        assert runner.backup_task and not runner.backup_task.done()
+                        assert not release.is_set()
                 assert len(await original('rows','SELECT id FROM tournaments'))==3
                 assert runner.backup_requested
                 release.set();await asyncio.wait_for(second.wait(),4)
