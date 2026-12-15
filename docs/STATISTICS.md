@@ -16,6 +16,16 @@ CSV exports use scalar confidence-bound columns rather than embedding arrays in 
 
 The September 18 preview audit independently checked 1,408 descriptive-statistics cases at eleven confidence levels (50 through 99.99%, including custom 97.5%), 144 constrained SPRT cases and 180 pool-rating estimates. Production LOS uses the numerically stable complementary-error-function form of the same normal CDF to preserve tiny nonzero probabilities. No statistical model was changed. See `tester-math-audit.json` and `tester-pool-audit.json` for errors and methods.
 
+## Comparing two configurations
+
+In Rating Center, **Compare engines** respects the selected pool, time category and source filters. For two finite configurations in the same calibrated group, the solver temporarily uses the second configuration as a zero reference and refits the same observations. The first configuration’s estimate and uncertainty then describe the difference, including covariance. The saved anchor is unchanged.
+
+Direct results use official W/D/L, including games whose reverse leg is pending. Direct rating samples are restricted to eligible observations. Each complete reversed-color pair is one observation, as is each eligible individual game. The direct score is the mean across these samples. It can differ from the raw score, especially when paired and unpaired games are both present. The normal interval is approximate. The conservative bound uses the bounded score range and can remain wide even after a perfect small sample.
+
+The field-only check removes the configurations’ direct meetings, then refits and tests finite connectivity again. It does not predict a historical match independently if the remaining evidence was selected using the observed outcomes. This diagnostic is unavailable when an opponent-range filter would have used the direct meetings to determine inclusion. Common-opponent scores give each shared opponent equal weight after calculating that engine’s mean sample score against the opponent. They do not guarantee identical openings, conditions or exposure counts.
+
+Field coverage uses the current tournament’s active participant slots, independently of the rating pool. Its connected groups describe paths through completed matchups. A connected group does not guarantee a finite rating estimate or a small interval. Version aliases, incomplete opening pairs, retained games and source filters can make rating counts differ from the tournament screen.
+
 ## Sequential tests
 
 SPRT uses constrained multinomial maximum likelihood under two logistic expected-score hypotheses, with three categories for unpaired games or five for paired scores. Empty category counts are regularized to 0.001. The log likelihood ratio is compared with Wald thresholds `log(beta/(1-alpha))` and `log((1-beta)/alpha)`. This model is consistent with the established constrained-likelihood approach in [Fastchess](https://github.com/Disservin/fastchess/blob/master/app/src/matchmaking/sprt/sprt.cpp); estimated nuisance probabilities and finite-sample overshoot mean nominal error targets need empirical calibration.

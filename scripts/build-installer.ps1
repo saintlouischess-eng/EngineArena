@@ -53,14 +53,14 @@ foreach ($item in Get-ChildItem -LiteralPath release\EngineArena) {
 foreach ($directory in @('docs','Optional','Source','ThirdParty\PawnIO','ThirdParty\InnoSetup')) {
     New-Item -ItemType Directory -Path (Join-Path $payload $directory) -Force | Out-Null
 }
-Copy-Item -LiteralPath LICENSE,NOTICE,README.md -Destination $payload -Force
+Copy-Item -LiteralPath LICENSE,NOTICE,README.md,CREDITS.md,'installer\Workspace Manager.cmd' -Destination $payload -Force
 foreach ($name in Get-Content installer\public-docs.txt) {
     Copy-Item -LiteralPath (Join-Path docs $name) -Destination (Join-Path $payload 'docs') -Force
 }
 Copy-Item -LiteralPath optional-components\PawnIO\PawnIO_setup.exe -Destination (Join-Path $payload 'Optional') -Force
 Copy-Item -Path vendor\PawnIO\* -Destination (Join-Path $payload 'ThirdParty\PawnIO') -Force
 Copy-Item -LiteralPath vendor\InnoSetup\LICENSE.txt -Destination (Join-Path $payload 'ThirdParty\InnoSetup') -Force
-foreach ($notices in @('Three','PolyHaven','MakeHuman','DotNet','WebView2SDK','Python')) {
+foreach ($notices in @('Three','PolyHaven','MakeHuman','DotNet','WebView2SDK','Python','Zstandard')) {
     Copy-Item -LiteralPath (Join-Path 'vendor' $notices) -Destination (Join-Path $payload 'ThirdParty') -Recurse -Force
 }
 

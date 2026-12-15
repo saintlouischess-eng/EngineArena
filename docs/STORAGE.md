@@ -1,78 +1,109 @@
-# Storage and recovery maintenance
+# Workspace storage and recovery
 
-Engine Arena saves every move and completed result transactionally. Recovery snapshots are additional copies of that shared database; their interval is independent of the move-saving interval.
+## Choose a workspace
 
-## Worker & recovery
+Engine Arena stores the program and its data separately. The default data folder is `%LOCALAPPDATA%\EngineArena\Data`. A workspace contains the game index, engine library, rating lists, settings, records and recovery copies. Launching the same program from another installation folder does not create a separate rating list.
 
-The **Storage & backup settings** panel displays database, transaction journal, recovery-copy, automatic PGN and temporary cleanup sizes, total managed storage, and free drive space.
+Use **Engine Arena Workspace Manager** from the Start menu, **Workspace Manager.cmd** from the portable folder, or `EngineArena.exe --workspaces`. Choose an existing folder or start in an empty one. The manager is useful before opening a large legacy database. In an open workspace, **Worker & recovery → Open workspace** opens another folder in a separate window. Only one writer can own a given workspace.
 
-- **Recovery copies:** 2–10, default **3**. A reduced limit is enforced only after a replacement snapshot has passed its integrity check and disk flush. It never removes the only verified snapshot before publishing its replacement.
-- **Minimum backup interval:** 1–60 minutes, default **5**. Slow backups run less often automatically. Unchanged verified snapshots are reused. Normal application shutdown waits for the final recovery copy.
-- **Reclaim disk space:** stop or pause and drain all tournaments and experiments first. This converts legacy text logs to compressed blocks, compacts the main database, creates a verified snapshot, applies retention, and compresses/compacts the retained older snapshots. Progress remains readable during cleanup. Starting or changing games is blocked until it finishes.
+**Use at startup** saves the current choice for ordinary launches after confirmation. An explicit `--data` folder takes precedence. If the saved folder goes offline, check the drive letter and connection. Choosing the original folder opens that separate workspace for the current session. It does not merge the two.
 
-Saving a smaller copy limit does not immediately delete files. Run Reclaim disk space to apply it now, or let the next verified backup apply it.
+## Convert a large 1.x workspace
 
-## Planning a long tournament
+1. Stop the queue and any linked event. Pause and drain all tournaments and experiments. Finish or pause Player Arena. Close the original workspace before using the standalone manager.
+2. Keep an independent backup of the whole closed workspace. Ensure that the destination drive has room for the new database, history, PGNs and a verified recovery generation. Space estimates are approximate. The original remains in place.
+3. Select the source folder and an unused destination outside it. In the manager choose **Create or resume copy**. From inside Engine Arena the equivalent action is **Worker & recovery → Make compact copy**.
+4. During conversion, **Stop at checkpoint** allows a later restart. Reuse the same source and destination. Keep the original game and roster data unchanged. Never open the staging folder ending in `.ea-building` as a normal workspace.
+5. After validation, open the completed destination. Confirm the official games and pairs, tournament state, standings, rating list, profiles, opening history and representative replays. Run **Verify files** when convenient.
+6. Reconnect any optional automatic PGN outputs deliberately. The converter disconnects active output links, remembered destinations, draft output choices and the external Player Arena folder in the copy. This prevents both workspaces from silently appending to the same export.
+7. Choose which workspace will be authoritative for future play. Select **Use at startup** from that workspace if desired.
 
-Expand **Storage planning estimate** in Worker & recovery. After 100 official
-games, the estimate uses the workspace's occupied database pages and automatic
-PGN size per official game. It projects the remaining scheduled games across
-running and paused tournaments, including the configured number of recovery
-copies. Existing reusable database pages are taken into account. A separate
-temporary-space allowance reserves twice the projected database size for
-compaction and verified replacement; it is not a guaranteed upper bound.
+Completed attempts, move history, saved evaluations, clocks, the original PGNs and captured diagnostics are copied. Where earlier retention settings omitted a line, conversion cannot recreate it. External engine executables, neural networks, tablebases and separately exported files are not bundled into a workspace. Keep those paths available.
 
-The estimate is deliberately approximate. Fixed imported data and retries are
-included in the average; changes in engines, logging or game length can change
-growth. Knockout playoffs and other conditional schedules can change the game
-count. External exports are not included. Before 100 games, projected growth is
-unavailable, but low-space checks include the current database and recovery work.
+The converter creates `copy-report.json` with counts and byte totals. Its working-data comparison excludes separate PGNs, recovery generations and optional external files. After the copy, both workspaces occupy space. The application never deletes the original as the last step of conversion.
 
-The interface checks every 30 seconds outside the storage view and every two
-seconds inside it. A warning appears across views when the estimated requirement
-exceeds available space or free space falls below 256 MiB. Reading small counters
-and page metadata does not scan saved moves or hold the writer connection. A
-forecast never silently stops a tournament; actual saving failures stop scheduling
-and require recovery as described below.
+### Command line
 
-## What is preserved
+Run the following from the installed or extracted program folder. The source must be closed and the destination must be new.
 
-Log compression is lossless: original order, timestamps and diagnostic text are retained. New log blocks commit in the same transaction as the move. Games, original attempts, failures, settings, opening seeds, clocks, engine observations, statistics and PGNs remain intact. Reports and the recent-diagnostic view read both old text rows and compressed blocks. Use the updated build to read compressed diagnostics.
+```powershell
+.\worker\ArenaWorker.exe --data "D:\Arena\Legacy" --compact-copy "D:\Arena\Compact" --copy-workers 4
+.\EngineArena.exe --data "D:\Arena\Compact"
+```
 
-The existing per-line input limit remains unchanged. Compression does not introduce an additional retention limit or discard successful-game diagnostics.
+The CLI accepts one through eight conversion workers and emits progress as JSON. The manager chooses up to eight based on processor count. More workers use more memory during conversion. This is independent of the UCI thread setting.
 
-## Tournament deletion
+## Recording modes
 
-Deleting a tournament removes its records from the main database, automatic PGNs and recovery snapshots. The database and affected snapshots are then compacted, returning freed space to Windows. Other tournaments, library profiles, reusable presets and external exports are preserved. Large deletions can take time and need temporary working space. After verified cleanup, abandoned compaction/deletion images and orphaned recovery-snapshot WAL/shared-memory journals are also removed. Sidecars of an existing recovery snapshot and unrelated files are preserved.
+| Mode | Completed game storage | When to use it |
+| --- | --- | --- |
+| Automatic | Compact for 10,000 or more games at creation, or in a converted workspace. Otherwise classic. | Ordinary setups |
+| Compact archive | Compressed PGN, moves and captured diagnostics in indexed, checked history files | Long tournaments and detailed audits |
+| Competition logs | Same move and PGN history, fewer routine protocol messages for successful original attempts | Long runs where full search chatter is unnecessary |
+| Classic storage | SQLite move and compressed diagnostic tables | Small events or established database-only workflows |
 
-A durable deletion ledger prevents an older recovery snapshot from resurrecting a deleted tournament. An interrupted deletion resumes at startup. Original snapshots remain recoverable until their cleaned, compacted replacements are verified and flushed.
+Automatic mode resolves when the tournament is prepared. Extending the roster later does not silently change its recording policy. An explicit compact copy migrates already saved attempts. A user-selected recording policy still governs future play.
 
-## Interrupted maintenance and saving failures
+Competition logs omit routine position, search and evaluation chatter for successful first attempts. They retain recorded move evaluations, clock measurements and the final PV where provided. Standard fault cases, interruptions and diagnostic or replacement attempts keep the captured messages. The omission counter records policy filtering. This choice is irreversible for discarded messages.
 
-Log conversion uses bounded, atomic batches. SQLite compaction is transactional. A durable maintenance marker permits cleanup to resume after application termination; it does not require restarting a tournament. Backup replacement uses a temporary file, an integrity check, a disk flush and an atomic rename.
+Live capture is bounded independently of recording mode. Per engine, the move buffer retains up to 256 lines, giving priority to protocol replies and diagnostics over routine info messages. The captured copy of each line is limited to 4,096 characters. The protocol parser still processes the original accepted message. A capture notice records clipping and queue loss. The pipe reader separately enforces a 65,536-byte line limit and a bounded queue. No setting promises an unbounded raw pipe transcript.
 
-After interrupted cleanup, the desktop opens the recovery screen while the saved maintenance job continues in the background. Progress and worker status remain available; game starts and other data changes wait until recovery finishes. This avoids treating a lengthy cleanup as a failed application startup.
+## What each file does
 
-Failures are reported in the storage panel and worker status; scheduling stops until saving is repaired. Use Reclaim disk space or Retry saving, or reopen the program, to resume unfinished cleanup. Temporary files are counted in the storage display and cleared when cleanup succeeds. External PGN exports and files retained from an earlier corruption diagnosis are not automatically removed.
+| File or directory | Purpose |
+| --- | --- |
+| `arena.sqlite3` | Authoritative index, active moves, results, clock and rating records |
+| `arena.sqlite3-wal` and `arena.sqlite3-shm` | SQLite journal and coordination files. Leave them with the database. |
+| `records\*.eag` | Compressed history referenced by committed offsets. A new file normally starts after the previous one reaches 64 MiB. |
+| `games.pgn` | Automatic journal of completed attempts, including retries and historical results |
+| `interrupted.pgn` | Automatic journal of incomplete attempts |
+| `backups\recovery-N.sqlite3` | Verified recovery index for one rotating generation |
+| `backups\recovery-N.records` | Independent history files for that recovery index |
+| `backups\recovery-N.session` | Optional checksummed update of activity, display choices and the unsaved setup draft for that exact generation |
+| `deletions.sqlite3` | Durable deletion and rating-cleanup decisions that also apply after restoration |
+| `clean-shutdown.json` | Single-use startup hint after a successful close |
+| `report-cache` | Disposable completed reports and technical summaries |
 
-## Fast reopening of completed workspaces (September 26)
+Keep these files together. Close the app before moving or backing up a workspace. Copy the entire folder to another location. Separate storage on another physical device protects against losing the original drive.
 
-Engine Arena saves a small `clean-shutdown.json` receipt after closing SQLite. It identifies the database and transaction journal, the time of the last successful database check, and the current verified backup when available. Engine Arena consumes this receipt before it changes the workspace on its next launch. If it matches, the app reuses a successful check from the past 24 hours. Once the check is due, select **Check later** on the startup screen to skip it for this launch. The saved time stays at the last successful check, so the next clean launch offers the check again.
+## What happens on a move
 
-If the receipt is missing, the database or transaction journal changed after shutdown, or the app closed unexpectedly, Engine Arena runs the required startup check. Recovery backups have their own integrity checks. Engine Arena reuses a current verified backup if its file signature still matches.
+The worker records a move before starting the next search on that board. Independent boards may share a transaction. Engine thinking time stops at the captured reply timestamp. Waiting for the move to commit happens outside that search.
 
-Old deletion-ledger entries previously made temporary lookup-table changes count as database changes on every launch. The lookup now occurs outside the durable mutation transaction unless a tournament actually needs removal. This prevents pointless full backups of a completed archive at each close.
+When a compact attempt ends, the worker appends checked blocks and flushes the record file before committing its offsets, result, official pointer and output journal in SQLite. Only committed offsets are readable. Uncommitted tails cannot appear as games. The next writer avoids reusing a failed partial record. Making a new compact copy copies committed history.
 
-The real 76,500-game database contains 9,741,800 saved moves and is approximately 28.5 GB. Its initial check took about 30–32 seconds; making and verifying a new full backup took about 86 seconds. After the fix, an unchanged Store reopened in 0.076 seconds and closed in 0.004 seconds with no new backup. These are database-worker measurements, not complete desktop startup times. The storage footprint is unchanged: the main archive and three recovery copies are retained. Both automatic PGNs were SHA-256 identical before and after the upgrade.
+The automatic PGN writer flushes bytes before advancing its saved cursor. A partial append can be replayed after restart. A missing or shorter-than-committed PGN is rebuilt into a sibling temporary file and replaced only when complete. The automatic files are application-owned journals. Do not edit them or choose them as manual export targets.
 
-Completed-report caches are disposable, excluded from recovery copies, and removed during tournament deletion. They retain at most four HTML reports and four numerical summaries, each capped at 16 MiB; oversized reports can still be generated but are not cached.
+## Backup cadence and drive limits
 
-## Validation
+**Worker & recovery** shows working data, history, recovery files, PGNs, the journal, free drive space and the worker’s resident memory. Engine processes, the window and WebView2 use additional memory.
 
-The September 21 checks cover exact diagnostic order/timestamps, result and PGN preservation, actual file-size reduction after optimization and deletion, interrupted conversion rollback, forced application-process termination during cleanup, failed replacement with the verified backup retained, cleanup restart, retention bounds, and readable progress while mutations are blocked. The full regression suite also covers tournament recovery, failed-result replacement, PGN integrity, large schedules, node-only play and resource admission.
+The default is three rotating backups. You may retain two through ten and choose a minimum interval from one through sixty minutes. The default minimum is five minutes. Long backups increase the effective interval, capped at one hour. Measurements are taken from completion of the previous copy. Changes committed during a copy remain pending for another backup.
 
-## Actual stress-tournament deletion (September 26)
+A full recovery generation uses a private SQLite copy, full integrity checking, checked history files, disk flushes and atomic publication. Unchanged history files already verified in that slot can be reused. A new slot requires its own physical copies. This costs space but keeps one missing or damaged history file from destroying every generation.
 
-At the owner's request, the completed 76,500-game tournament and 76,584 attempts were removed through the normal deletion ledger and cleanup. The main database, three recovery copies, automatic PGNs and report caches fell from 114.35 GB to 1.55 MB in about 11 minutes. Exact managed-file reduction: 114,347,097,765 bytes (106.49 GiB). All tournament-linked tables are empty; every cleaned database passed integrity checks and had zero free pages. The engine library (11 profiles), preset and preferences match the cleaned historical snapshots; external exports were kept. A current verified small recovery copy was published, and clean reopening took 0.099 seconds without making another backup.
+When only activity, display preferences or an unsaved draft changed, the worker can save a small compressed update against the verified database generation. Its identifier and SHA-256 must match. Missing or unreadable updates cannot overwrite game results. A changed profile, game, tournament condition or rating still requires the full backup path. Closing after play can therefore take longer than closing after browsing.
 
-This is a real-data result, not an estimate based on deleted rows. Current-drive free space also increased; its exact change includes unrelated system activity. Evidence is in `test-output/deleted-76500-space.json`.
+The storage forecast uses recorded bytes and game counters after 100 official games. Engine mix, game length, log verbosity, invalidated results and conditional schedules can change actual usage. External exports and files retained for damage diagnosis require additional space.
+
+**Pause tournaments below (GiB)** defaults to 0, which disables the limit. When enabled, the worker periodically checks free space on the workspace volume. At low space or if it cannot measure the drive, it holds the queue and events, stops new tournament assignments and lets active games finish. Allow enough room for those games, the next recovery copy and other writers. This is a soft threshold. It cannot reserve space against other applications or protect external PGNs on another drive. Resolve the cause, then resume manually.
+
+## Reopening and failure recovery
+
+After a clean close the worker compares database and WAL signatures and checks the history against its committed manifest. A matching receipt allows a recent successful database check to be reused. After 24 hours, **Check later** can defer a routine check for one launch. A missing or stale receipt after unexpected termination requires verification.
+
+If a primary history file is damaged, a recovery file with a matching committed checksum can repair it. If the database itself is missing or damaged, the worker looks for a verified recovery generation. Inspect the recovery notice before resuming. Results newer than a restored backup may be absent. Damaged originals are retained for diagnosis. A records folder with no usable database must never be treated as an empty workspace.
+
+Interrupted games are retained as attempts. The next run starts those games from their recorded openings. Completed results stay committed. The queue, linked events and recovered tournaments require an explicit resume.
+
+**Verify files** performs a read-only audit of the database, archived attempt references, roster history, recovery generations and file checksums. It is an integrity check. It does not independently replay the chess rules for every game or validate engine strength.
+
+If a write fails, scheduling stops. Free disk space or restore access, then use **Retry saving**. Do not discard the WAL, records or backups. For an interrupted conversion, resume from the original folder.
+
+## Deletion and storage maintenance
+
+Deleting a tournament applies the requested removal to its game records, managed PGNs and recovery generations. Choose the desired rating retention policy at confirmation. Unrelated tournaments and external PGNs remain separate. The durable deletion ledger prevents an old backup from bringing deleted records back.
+
+Freed SQLite pages can be reused. **Reclaim disk space** compacts database files and packs older logs. It can take time and requires free scratch space. If your goal is to move game history out of a large classic database, use **Make compact copy**.
+
+[Return to the guide](USER_GUIDE.md) · [Validation procedure](SCALE_TESTING.md)

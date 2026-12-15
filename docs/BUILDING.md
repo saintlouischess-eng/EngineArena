@@ -1,5 +1,11 @@
 # Building Engine Arena
 
+## Version 2.0
+
+The development environment uses the locked Python dependencies, including Zstandard. An x64 MinGW-w64 GCC compiler builds the optional rating kernel from `native/arena_numeric.c`. The build looks on PATH and in the standard MSYS2 UCRT64 folder. Without GCC a source build can use the Python reference path. Use `scripts/build-numeric.ps1 -Required` when preparing a release with native acceleration.
+
+The generated user guide is offline. After editing its Markdown source run `.venv\Scripts\python.exe scripts\render_user_guide.py`. Run `.venv\Scripts\python.exe scripts\check_locales.py` to validate the shipped catalogs. [Large tournament checks](SCALE_TESTING.md) describes the isolated UCI fixture and safety checks. Do not use a production workspace as a test destination.
+
 Build on Windows 11 x64 with Python 3.12, .NET SDK 10, ripgrep (`rg` on PATH) and Inno Setup 6.7.3. Node.js is needed for JavaScript checks. The application bundles runtimes; these development tools are only needed to build it.
 
 ```powershell
@@ -9,6 +15,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1
 ```
 
 The ordinary build runs backend tests, freezes the worker and publishes a self-contained desktop app in `release\EngineArena`. Run JavaScript checks with `node --test tests/*.cjs`. Statistical-reference tools additionally use `requirements-statistics.txt`.
+
+## Prepare a smaller ZIP
+
+After building the full installer, run the following from the project root. Use a fresh output name. The script checks the installer payload manifest, creates the ZIP and reads it back for verification.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\package-runtime-zip.py --payload build\installer-payload --public-source . --version 2.0.0 --output release\EngineArena-2.0.0-win-x64.zip
+git archive --format=zip --prefix=EngineArena-2.0.0-source/ -o release\EngineArena-2.0.0-source.zip HEAD
+```
+
+Use a clean source checkout with all changes committed when creating the companion source ZIP. Keep both archives together. The smaller ZIP requires the WebView2 runtime. The installer carries its own offline prerequisite.
 
 ## Review current development changes
 

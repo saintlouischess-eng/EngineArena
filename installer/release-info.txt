@@ -1,12 +1,19 @@
-Engine Arena 2.0.0
+Engine Arena 2.0.0 for Windows 11 x64
 
-Recorded opening moves now count toward staged time controls. With 12
-recorded moves per side, a 40-move stage has 28 moves left for each player.
-Started tournaments keep their original clock convention.
+To upgrade a large workspace, pause and drain play in the old version,
+then close all Engine Arena windows. Install in the current program folder.
+Your tournament data lives separately.
 
-After a clean shutdown, you can choose Check later for a routine database
-check. Engine Arena still checks the database after an unexpected shutdown.
+For a compact copy of an existing marathon, clear Launch Engine Arena at
+the end of setup. Open Engine Arena Workspace Manager from the Start menu.
+Choose the original workspace and a new destination, then select Create
+or resume copy. The converter preserves the original folder.
 
-Pause and drain games, close Engine Arena, then install in your existing
-application folder. Saved tournaments and ratings use a separate data folder.
-See docs/RELEASE_1_12_11.md for details.
+Open the copy and check your official games, completed pairs and ratings.
+Use Worker & recovery to choose which workspace opens at startup. Reconnect
+external PGN destinations in the copy only when you are ready to use them.
+
+Keep the whole workspace together, including records and backups.
+Compact workspaces require Engine Arena 2 or later.
+
+Designed by Mark Young. Coding and implementation by OpenAI Codex.

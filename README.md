@@ -1,64 +1,58 @@
-# Engine Arena
+# Engine Arena 2.0.0
 
-**Engine Arena 1.12.11** is a Windows desktop application for chess-engine testing, automated tournaments and seasons, live analysis, playing against engines, and configurable OBS broadcasts.
+Engine Arena runs chess-engine matches and tournaments on Windows 11 x64. It records clocks, opening pairs, engine settings and game results so you can examine individual decisions and compare engines across a field.
 
-**Designed by Mark Young. Coding and implementation by OpenAI Codex**, under Mark Young's direction.
+Designed by Mark Young. Coding and implementation by OpenAI Codex, under Mark Young’s direction.
 
-[Download installer or ZIP](https://github.com/saintlouischess-eng/EngineArena/releases/tag/v1.12.11) · [User guide](docs/USER_GUIDE.md) · [Release notes](docs/RELEASE_1_12_11.md) · [Report an issue](https://github.com/saintlouischess-eng/EngineArena/issues)
+[User guide](docs/USER_GUIDE.md) · [Changes in 2.0](docs/RELEASE_2_0_0.md) · [Storage and recovery](docs/STORAGE.md) · [Build from source](docs/BUILDING.md) · [Report an issue](https://github.com/saintlouischess-eng/EngineArena/issues)
 
-## Install or update
+## Start with an existing marathon
 
-**Windows 11 x64 (Intel/AMD).** Choose the complete **EngineArenaSetup-1.12.11-win-x64.exe**, or the smaller **EngineArena-1.12.11-win-x64.zip** extract-and-run download. Both have the same features and graphics. The ZIP requires an existing Microsoft WebView2 Runtime; the installer includes its offline setup. Python and .NET are included in both.
+1. In your current version, pause and drain play, then close every Engine Arena window. Keep the entire original workspace.
+2. Run `EngineArenaSetup-2.0.0-win-x64.exe` in the existing program folder, or extract `EngineArena-2.0.0-win-x64.zip` to a new program folder. The installer includes the WebView2 prerequisite and matching source. The portable ZIP uses an existing WebView2 runtime.
+3. For a large workspace, open **Engine Arena Workspace Manager** from the Start menu before launching the main application. With the ZIP, start **Workspace Manager.cmd**. You can also run `EngineArena.exe --workspaces`.
+4. Choose the original workspace and a new destination on a drive with enough room. Select **Create or resume copy**. You can stop at a checkpoint and use the same destination later. Keep games and the roster unchanged until you finish the copy.
+5. Open the copy. Check the official game count, completed pairs, standings, Rating Center and a few replays. In **Worker & recovery**, select **Use at startup** if you want this copy to be your usual workspace. Reconnect any external PGN output you want to continue.
 
-Pause and drain games, then close Engine Arena. Run setup in your existing installation folder, or extract the entire ZIP into a fresh folder and launch `EngineArena.exe`. You can update directly from an earlier release; intermediate updates are not needed. Saved profiles, tournaments, events and ratings are stored separately and retained. The ZIP creates no Start menu shortcuts or uninstaller. Engine Arena itself is unsigned.
+Keep databases, record files and backups together. Use Engine Arena 2 or later for compact workspaces. The converter leaves the original directory in place for comparison and rollback. Games played in different workspaces stay separate.
 
-Both packages use `%LOCALAPPDATA%\EngineArena\Data` by default. Only one copy can open that workspace at a time. Use `EngineArena.exe --data "D:\Engine Tests\Arena"` for another local workspace. Add your own chess engines and opening books; engine executables are not bundled. Supported CPU temperature/core-clock readings use an optional signed PawnIO driver and elevated sensor reader. Leave optional WebView2 repair unchecked when your runtime works.
+The default workspace is `%LOCALAPPDATA%\EngineArena\Data`. To start with an empty rating list, use the manager or supply a fresh folder.
 
-## New in this release
+```powershell
+.\EngineArena.exe --data "D:\Engine Tests\New list"
+```
 
-Recorded opening moves now count toward the first time control. In a 40-move
-stage, a 12-move opening leaves each side 28 moves until the refill. Started
-tournaments keep their original clock convention.
+## Run a test
 
-When a routine database check comes due after a clean shutdown, choose **Check
-later** to defer it for one launch. Engine Arena still checks a workspace after
-an unexpected shutdown. The title bar now uses the application version.
+Add trusted UCI executables in **Engine library**. Inspect the reported engine identity and supported options. Engines, networks, opening books and tablebases are supplied by the tester.
 
-See the [release notes](docs/RELEASE_1_12_11.md) for clock examples, the update
-procedure and details on saved tournaments.
+Choose **Quick match** for a pair of engines or **New tournament** for a larger field. Review the clock, opening set, color reversal, resource limits, adjudication, retry policy and recording mode. Save the setup paused. Start it when the conditions are right.
 
-## Testing and tournament features
+For new events with at least 10,000 scheduled games, automatic recording moves completed history into checked, compressed files. Smaller new events also use compact recording in converted workspaces. A separate competition setting can discard routine search messages from successful first attempts. The default keeps the recorded diagnostics.
 
-- **Formats:** match, round robin, gauntlet, Swiss, knockout, double elimination, ladder, self-play, custom matchups and two-engine SPRT. Linked events support qualifying stages and finals; leagues support divisions, promotion and relegation.
-- **Tournament manager:** prepare tournaments in advance, edit them before their first start, queue them, or run independent tournaments together. Shared CPU, memory, GPU and game limits control admission. Individual priorities, pause/drain controls and live concurrency changes help manage a busy machine. Participant counts are independent of the number of running engine processes.
-- **Engine profiles:** discover UCI options, clone configurations, import compatible Cute Chess/Banksia profiles, and set independent threads, memory, GPU groups and time controls. Participants retain their recorded settings and discoverable engine/network fingerprints.
-- **Time controls:** sudden death, Fischer increment, simple/Bronstein delay, staged and repeating controls, fixed move time, depth, and pure `go nodes N` without a chess-clock limit. Readiness and hang watchdogs are separate.
-- **Openings:** shared PGN/EPD/FEN/Polyglot starting positions, paired or unpaired games, seeded selection, capacity previews, and optional per-profile PGN/Polyglot move books. Two copies of the same engine can play moves from different books.
-- **Live results:** sortable standings, W-D-L, score/draw percentages, head-to-head, completed opening pairs, Elo estimates, configurable confidence intervals, LOS and anchored pool ratings. Visible time-forfeit counters lead to the original failure attempts.
-- **Recovery and review:** transactional move/result saving, rotating verified backups, preserved interrupted attempts, automatic retries, diagnostic replays and explicit official replacements. Later-round dependencies are handled explicitly. Deletion preserves recovery safeguards; explicit storage maintenance can reclaim disk space.
-- **Experiments:** EPD suites, fixed-node/depth/time benchmarks and thread-scaling comparisons with saved conditions and readable results.
+## Explore the results
 
-## Viewing and exports
+- In the tournament workspace, switch between standings, games, boards, search information and moves. **Custom layout** keeps the configurable panels, graphs and saved layouts. Use **Ctrl+K** to find screens or jump to a game.
+- **Ctrl+G** opens Game Finder. Filter by opponent, color, result, termination, game number, opening pair or saved note. Inspect the two legs side by side or export the pair.
+- **Results & exports → Field coverage** shows which engines have met, whether completed pairs connect the field, newcomer catch-up targets and failures. Open the games behind any matchup.
+- **Rating Center → Compare engines** estimates the difference between two configurations, then refits the remaining field without their direct meetings. Check common opponents, eligible samples and uncertainty. The saved anchor stays in place.
+- **Export PGN → As recorded** streams the original score sheets for the current official games. Use **Engine testing** for customized tagged measurements. You can also save `.pgn.gz`.
+- **Worker & recovery** shows the database, archive, backup and PGN sizes separately. Verify the files, review activity and set an optional free-space reserve for tournament play.
 
-The configurable workspace offers up to 128 live board cards, focused-game clocks and move scoresheets, engine search and best-move history, evaluation bars, graphs, replay, font sizes, themes and saved layouts. Optional wooden 3D viewing includes detailed 1849-style Staunton pieces, lighting, zoom, vertical framing and traditional kingside crown marks. Hover help and the 3D controls can be hidden.
+## Features and reference
 
-Hardware displays offer selectable CPU, memory, storage and supported NVIDIA GPU readings. Supported CPU temperature/core-clock sensors use a separately elevated reader and the optional driver. Missing readings are shown as unavailable.
+Matches, round robins, gauntlets, Swiss, knockouts, double elimination, ladders, self-play, custom matchups and SPRT are available. The tournament manager supports sequential and simultaneous events with shared CPU, memory and GPU limits. Linked stages support qualifications and continuing league seasons.
 
-Interface languages: **English, Spanish, French, German, Portuguese, Italian, Dutch and Polish**.
+Use staged and repeating clocks, increments, delay, Bronstein, fixed move time, node or depth limits and per-engine handicaps. Reversed opening pairs, opening inventories and per-engine move books support reproducible tests. Started tournaments retain their recorded clock convention.
 
-Automatic PGNs preserve completed attempts. Export presets range from clean games to annotated engine testing and full archives, with header/annotation controls and a destination picker. Reports, standings and other applicable views offer readable text, CSV, JSON or standalone HTML; graphs offer SVG/CSV. Original attempts remain available when an official result is replaced.
+Player Arena supports games against installed engines, sounds and clock controls. Follow tournaments on 2D or 3D boards. The broadcast designer supplies a separate viewer-facing output for OBS. Hardware readings depend on the machine and available drivers. The elevated CPU reader is optional.
 
-Useful guides: [Tournament manager](docs/SIMULTANEOUS_TOURNAMENTS.md), [knockout](docs/KNOCKOUT.md), [events and leagues](docs/EVENTS.md), [SPRT](docs/SPRT.md), [opening books and TF counters](docs/ENGINE_BOOKS_AND_TF.md), [PGN exports](docs/PGN_EXPORTS.md), [statistics](docs/STATISTICS.md), [hardware](docs/HARDWARE.md), [storage](docs/STORAGE.md).
+The interface includes English, Spanish, French, German, Portuguese, Italian, Dutch and Polish.
 
-## Release checks
+[Tournament manager](docs/SIMULTANEOUS_TOURNAMENTS.md) · [Knockouts](docs/KNOCKOUT.md) · [Events](docs/EVENTS.md) · [SPRT](docs/SPRT.md) · [Engine books and time forfeits](docs/ENGINE_BOOKS_AND_TF.md) · [PGN exports](docs/PGN_EXPORTS.md) · [Statistics](docs/STATISTICS.md) · [Hardware](docs/HARDWARE.md)
 
-Use the SHA-256 checksums on the [release page](https://github.com/saintlouischess-eng/EngineArena/releases/tag/v1.12.11)
-to verify the download. The installer and portable ZIP use the same runtime.
+## Verification and source
 
-## Build and source
+Use the SHA-256 list supplied with the build to check the files. Engine Arena itself is unsigned. The desktop uses WPF, .NET 10 and WebView2. A Python 3.12 worker handles UCI communication and durable recording. The optional native rating kernel includes a Python fallback.
 
-The Windows shell is C#/.NET 10 WPF with WebView2; the interface uses HTML/CSS/JavaScript. A separate Python 3.12 worker uses asynchronous engine communication and transactional SQLite storage. Chess engines execute as separate native processes.
-
-See [build instructions](docs/BUILDING.md). Matching source is in this repository/tag and GitHub's **Source code** downloads. The full installer also includes it in `Source`; the smaller application ZIP omits that duplicate folder. Both retain third-party notices and applicable dependency-source archives.
-
-Engine Arena application source and original artwork are **GPL-3.0-or-later**. Bundled components retain their own licenses. See [LICENSE](LICENSE), [NOTICE](NOTICE), [third-party notices](docs/THIRD_PARTY.md) and [credits](CREDITS.md).
+Application source and original artwork use GPL-3.0-or-later. Bundled components retain their respective licenses. See [LICENSE](LICENSE), [NOTICE](NOTICE), [third-party notices](docs/THIRD_PARTY.md) and [credits](CREDITS.md).

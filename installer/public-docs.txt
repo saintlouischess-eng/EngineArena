@@ -2,6 +2,12 @@ BETA_TESTING.html
 BETA_TESTING.md
 USER_GUIDE.html
 USER_GUIDE.md
+USER_GUIDE_1_12_11.md
+RELEASE_2_0_0.md
+SCALE_TESTING.md
+arena-workspace.png
+arena-pair.png
+arena-coverage.png
 RELEASE_1_12_11.md
 V1_REVIEW.md
 BETA_VALIDATION.md

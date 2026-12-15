@@ -1,5 +1,11 @@
 # Component notices
 
+## Version 2.0 additions
+
+The worker uses [python-zstandard](https://github.com/indygreg/python-zstandard) 0.25.0 by Gregory Szorc and contributors, distributed under BSD-3-Clause. Its package metadata and license are included in `ThirdParty/PythonPackages/zstandard-0.25.0.dist-info`. Its bundled [Zstandard](https://github.com/facebook/zstd/tree/v1.5.7) 1.5.7 library uses the BSD license in `ThirdParty/Zstandard/LICENSE.txt`. The Microsoft C runtime supplies system functions on Windows. The optional rating accelerator is original Engine Arena C source in `native/arena_numeric.c`.
+
+## Core components
+
 Engine Arena application source is GPL-3.0-or-later; see LICENSE and NOTICE. Third-party packages retain the terms listed in their supplied licenses. No engine binaries, private game histories or opening books are redistributed.
 
 - python-chess 1.11.2, by Niklas Fiekas and contributors: GPL-3.0-or-later. The portable distribution includes the installed Python source and license in `ThirdParty/python-chess`.

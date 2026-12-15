@@ -3,7 +3,7 @@ $taskSourceRoot = Split-Path -Parent $PSScriptRoot
 Set-Location -LiteralPath $taskSourceRoot
 New-Item -ItemType Directory -Path release\EngineArena\worker -Force | Out-Null
 Copy-Item -Path dist\ArenaWorker\* -Destination release\EngineArena\worker -Recurse -Force
-Copy-Item -LiteralPath LICENSE,NOTICE,README.md,requirements.txt -Destination release\EngineArena -Force
+Copy-Item -LiteralPath LICENSE,NOTICE,README.md,CREDITS.md,requirements.txt,'installer\Workspace Manager.cmd' -Destination release\EngineArena -Force
 New-Item -ItemType Directory -Path release\EngineArena\docs -Force | Out-Null
 foreach ($name in Get-Content installer\public-docs.txt) {
     Copy-Item -LiteralPath (Join-Path docs $name) -Destination release\EngineArena\docs -Force
@@ -31,7 +31,7 @@ foreach ($metadata in Get-ChildItem -Path .venv\Lib\site-packages\*.dist-info -D
 }
 New-Item -ItemType Directory -Path release\EngineArena\ThirdParty\LibreHardwareMonitor -Force | Out-Null
 Copy-Item -Path vendor\LibreHardwareMonitor\* -Destination release\EngineArena\ThirdParty\LibreHardwareMonitor -Force
-foreach ($notices in @('Three','PolyHaven','MakeHuman','DotNet','WebView2SDK','Python','PawnIO','InnoSetup')) {
+foreach ($notices in @('Three','PolyHaven','MakeHuman','DotNet','WebView2SDK','Python','PawnIO','InnoSetup','Zstandard')) {
     Copy-Item -LiteralPath (Join-Path 'vendor' $notices) -Destination release\EngineArena\ThirdParty -Recurse -Force
 }
 $sourceFiles = @(& rg --files arena desktop sensors ui tests installer vendor locales native)
@@ -40,7 +40,7 @@ $sourceFiles += @('prototypes/tal1962/build.py')
 $sourceFiles += @('prototypes/live-club/art/guest-face-atlas.png','prototypes/live-club/art/levy-face.png','prototypes/live-club/art/younger-player-reference.png')
 $sourceFiles += @(& rg --files prototypes/live-club/art -g '*-shirt.svg' -g '*-shirt.png')
 $sourceFiles += @(Get-Content installer\source-scripts.txt | ForEach-Object { Join-Path scripts $_ })
-$sourceFiles += @('worker.py','README.md','LICENSE','NOTICE','pytest.ini','requirements.txt','requirements-dev.txt','requirements.lock.txt','requirements-statistics.txt')
+$sourceFiles += @('worker.py','README.md','LICENSE','NOTICE','CREDITS.md','.gitignore','.gitattributes','pytest.ini','requirements.txt','requirements-dev.txt','requirements.lock.txt','requirements-statistics.txt')
 foreach ($source in $sourceFiles) {
     $sourceTarget = Join-Path 'release\EngineArena\Source' $source
     New-Item -ItemType Directory -Path (Split-Path -Parent $sourceTarget) -Force | Out-Null

@@ -1,7 +1,7 @@
 """Create a smaller extract-and-run ZIP from a verified installer payload.
 
-No runtime files are rebuilt or altered. Matching application source must be
-offered at the same public release tag; dependency notices/sources stay bundled.
+No runtime files are rebuilt or altered. Distribute the matching application
+source ZIP alongside the program. Dependency notices and sources stay bundled.
 """
 import argparse
 import hashlib
@@ -26,7 +26,7 @@ def main():
     manifest=json.loads((payload/'package-manifest.json').read_text(encoding='utf-8-sig'))
     assert not args.output.exists(),'Choose a new output file; do not replace a published ZIP'
     prefix='EngineArena-'+args.version
-    source_url=f'https://github.com/saintlouischess-eng/EngineArena/tree/v{args.version}'
+    companion=f'EngineArena-{args.version}-source.zip'
     release_notes='docs/RELEASE_'+args.version.replace('.','_')+'.md'
     entries=[];runtime_count=0
     args.output.parent.mkdir(parents=True,exist_ok=True)
@@ -46,7 +46,7 @@ def main():
             elif relative=='NOTICE':
                 data=data.decode('utf-8').replace('\r\n','\n').replace(
                     'Application source is included in the installed Source directory and the\nEngineArena GitHub repository.',
-                    'Application source is included in the full installer Source directory and\nthe EngineArena GitHub repository. This smaller ZIP omits that duplicate\nfolder; matching source is available at '+source_url+'.').encode('utf-8')
+                    'Application source is included in the full installer Source directory.\nThis smaller ZIP omits that duplicate folder. Matching source accompanies\nthis package in '+companion+'.').encode('utf-8')
                 assert b'This smaller ZIP' in data,'Missing ZIP source instructions'
             else:runtime_count+=1
             add(relative,data)
@@ -58,7 +58,8 @@ Designed by Mark Young. Coding and implementation by OpenAI Codex.
 
 1. Extract the ENTIRE archive into a new folder. Do not launch inside the ZIP.
 2. Close any other Engine Arena copy using your saved data.
-3. Open EngineArena.exe.
+3. For a large existing workspace, open Workspace Manager.cmd first and make
+   a separate compact copy. Start EngineArena.exe for ordinary use.
 
 Windows 11 x64 (Intel/AMD). Python and .NET are included. Microsoft WebView2
 Runtime must already be installed. If the app reports it missing, use the full
@@ -74,13 +75,12 @@ different local workspace:
   EngineArena.exe --data "D:\\Engine Tests\\Arena"
 Do not delete your data folder when removing the application folder.
 
-For updates, pause/drain games and close the old app, then extract into a fresh
-folder. Keep the old folder until the new copy works. Intermediate updates are
-not required. Existing games, profiles, events and ratings are retained.
+Pause and drain play before updating. Keep the whole original data folder.
+Always move the entire compact workspace, including the records and backups
+folders. Use Engine Arena 2 or later for a compact workspace.
 
-Application source: GPL-3.0-or-later. Corresponding source for this exact release:
-  {source_url}
-  https://github.com/saintlouischess-eng/EngineArena/archive/refs/tags/v{args.version}.zip
+The application source uses GPL-3.0-or-later. This build is accompanied by
+{companion}.
 Dependency notices and applicable dependency-source archives remain in ThirdParty.
 The full installer includes application source locally in its Source directory.
 

@@ -1,269 +1,194 @@
-# Engine Arena 1.12.11 user guide
+# Engine Arena 2.0.0 user guide
 
-See the [1.12.11 release notes](RELEASE_1_12_11.md) for the staged clock correction and the Check later option during startup.
+Build a reproducible test, follow it live and go from a rating difference to the games that produced it. Engine Arena keeps the tournament, its attempts and the rating records together in a local workspace.
 
-## Extend a completed round robin
+Designed by Mark Young. Coding and implementation by OpenAI Codex, under Mark Young’s direction.
 
-Select a completed standalone round robin in Tournament workspace and choose
-**Add engines…**. Search and select new profiles across pages, preview the added
-and total game counts, then **Save extension paused**. Start/resume when ready.
-Earlier games, attempts, engine snapshots and ratings are retained. Only new
-versus existing and new versus new matchups are added. Tournament conditions and
-cycles stay fixed; new profiles keep their own resource/time overrides. Existing
-profiles cannot be selected twice. Event stages, Swiss and knockout are excluded.
+## Install or upgrade
 
-**Focused game → Board & clocks → Show draw-rule counter** toggles the new
-counter (on by default). It counts half-moves since the last pawn move or capture;
-two half-moves equal one full move. Claims enabled: 100 plies (50 moves). Claims
-disabled: the automatic 150-ply (75-move) limit. It follows the displayed position,
-including move review. It is not a time estimate or a guarantee of the ending.
+Engine Arena runs on Windows 11 x64. The Windows desktop and local worker are included. Bring your own trusted UCI engines, neural networks, books and tablebases.
 
-See [1.9.4 notes](V1_9_4_TOURNAMENT_EXTENSIONS.md) for opening and recovery details.
+| What you have | What to open |
+| --- | --- |
+| A full installation or an older version | `EngineArenaSetup-2.0.0-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
+| An extract-and-run ZIP | Extract the entire ZIP into a new program folder. Launch `EngineArena.exe`. Microsoft WebView2 must be available. |
+| An existing large tournament | Open **Engine Arena Workspace Manager** from Start or **Workspace Manager.cmd** from the portable folder. Convert a copy before regular use. |
+| A new independent rating list | Choose **Start in an empty folder** in Workspace Manager. Select an empty local directory. |
 
+Pause and drain any active games, close Engine Arena and let saving finish before updating. Keep a separate backup of the entire closed workspace. Setup detects an installed WebView2 runtime and includes the offline runtime if needed. The optional CPU sensor driver is separate. The program itself is unsigned. Verify the supplied SHA-256 list before use.
 
-## Mouse camera controls
+> The installed application and portable ZIP normally open the same data folder. Starting a second program copy alone does not isolate its ratings.
 
-Right-drag up, down, left or right to look around. Continue dragging upward
-past the table-level view to look above the board; no extra key is required.
-Drag downward to return to the board. The camera stays above the table and
-does not flip upside down. Alt + left-drag offers the same control. Shift +
-right-drag still adjusts height, and the wheel zooms. Both workspaces share
-these controls and remember the view. See [1.9.2 notes](V1_9_2_MOUSE_CAMERA.md).
+## Keep a marathon intact
 
-## Room, camera and library update
+1. In the old version, pause play and drain active boards. Pause linked events and the queue. Close the workspace. If it was interrupted, complete recovery first.
+2. After installation, launch **Engine Arena Workspace Manager**. If setup offers to open Engine Arena, leave that option off for now.
+3. Check **Original workspace**. Select the folder containing `arena.sqlite3`. Choose an unused destination outside that folder, preferably on a fast local drive with room for the copy and its backups.
+4. Select **Create or resume copy**. The manager builds a separate workspace, checks its data and creates a verified recovery copy. **Stop at checkpoint** lets you resume with the same destination. Changes to the source games or roster require a fresh destination.
+5. Select **Open copy**. Compare the official game count, completed opening pairs, standings and Rating Center. Inspect sample games, a diagnostic attempt and a roster revision if available.
+6. Reconnect any desired external PGN outputs. The copy deliberately starts with those destinations disconnected.
+7. When satisfied, select **Worker & recovery → Use at startup** and confirm. Resume play only in the workspace you intend to keep using.
 
-**Room motion** in Appearance offers **Follow Windows**, **Animate** and **Still**.
-Choose Animate to keep the room moving even when Windows Animation effects are
-off. Follow Windows respects that preference and explains a pause on screen.
-Still freezes room activity deliberately; clocks and actual games continue.
-Animation limits are now **15 or 30 FPS**. Older 60 FPS preferences load as 30.
+An alternative route is **Worker & recovery → Make compact copy** inside an already open, idle workspace. Both routes preserve the original folder.
 
-**Tilt** aims the camera up or down without changing zoom or vertical framing.
-Use Appearance → Camera views → **Low angle** for a table-level starting view.
-Positive tilt looks upward; negative tilt looks down. Sliders are available in
-both board workspaces and numeric tilt in both photo dialogs. Photo adjustments
-do not change the saved watching view. Home / Reset camera restores all axes.
+Keep the original if you need to return to 1.x. **A compact workspace requires version 2 or later.** Changes made in separate workspaces do not automatically merge. Always move the whole closed workspace, including records and backups.
 
-Engine-library checkbox choices take priority over old draft participants while
-keeping the other draft conditions. **Delete selected (count)…** is beside the
-selection count and works across pages. Deleting keeps the current filter, page
-and scroll; an emptied final page moves to the previous valid page. Engine files
-and recorded tournament snapshots remain intact.
+The default program folder is `%LOCALAPPDATA%\Programs\Engine Arena`. The default workspace is `%LOCALAPPDATA%\EngineArena\Data`. An explicit data folder overrides the selected startup workspace.
 
-See [1.9.1 notes](V1_9_1_ROOM_LIBRARY.md) for testing and limitations.
+```powershell
+.\EngineArena.exe --workspaces
+.\EngineArena.exe --data "D:\Chess tests\New rating list"
+```
 
+## Run your first match
 
-New: [Custom competitions](V1_9_CUSTOM_COMPETITIONS.md) lets you arrange stages, choose advancement, review the complete schedule, save templates and edit future stages. Open **Events & leagues → Custom competition…**.
+1. In **Engine library**, add executable files or scan a folder. Check the discovered names and UCI options. Save a separate profile for each version or configuration you want to compare.
+2. Use **Quick match** to start from two profiles. Use **New tournament** for full controls. You can choose profiles and gauntlet candidates inside the editor.
+3. Review the time control, opening policy, color reversal, resource limits, rules for adjudication, retry settings and game recording. Confirm the scheduled game count.
+4. Save paused and check the setup. **Edit setup** is available until the first start. Starting freezes the tournament’s recorded engine and playing conditions.
+5. Select **Start / resume**. If you change the concurrent-game limit, the worker applies it as boards become available. A lower limit lets existing games finish.
 
-Ratings Center now has **Version display → Best version per engine family**, retaining separate thread/GPU configurations and every version’s underlying rating evidence.
+Name a test so the clock, field and book can be identified later. Keep different engine binaries and networks in separate folders. Replacing an engine file in place can prevent the worker from matching a recorded identity.
 
-Also included: [Adjudication controls](V1_8_9_ADJUDICATION.md) expose resignation and draw windows and the minimum played plies before a draw. Open **New tournament → Adjudication & SPRT**, or **Edit setup…** before the first start. Defaults are 6 / 12 / 80 plies. Two plies equal one full move; the minimum draw length excludes the imported opening history.
+![The tournament workspace showing standings, clocks, the focused board and 28 active games. The example uses scripted test engines.](arena-workspace.png)
 
-Previously added: [Live environment](V1_7_1_LIVE_ENVIRONMENT.md) adds optional background players, chess-club furnishings, animated games and quiet room sounds to both 3D boards.
+## Navigate the desktop
 
-Also included: [Player Arena, sounds and photo folders](V1_7_PLAYER_ARENA.md) lets you play your installed engines in 2D or 3D with clocks, saved PGNs and separate personal ratings.
+The tournament header shows the active setup and state. The summary shows official games, active boards, opening pairs, White wins, draws and Black wins. The board count is a display choice. The concurrent-game setting controls how many games can actually run.
 
-Engine Arena includes a live Game moves scoresheet, optional wooden 3D board,
-Quick match, Cute Chess/Banksia UCI imports and a tournament completion summary.
-See [the new workflow guide](V1_2_WORKFLOWS.md) for controls and limitations.
-It also includes the [simultaneous tournament manager](SIMULTANEOUS_TOURNAMENTS.md).
-Designed by Mark Young. Coding and implementation by OpenAI Codex.
+| Control | Action |
+| --- | --- |
+| **Ctrl+K** | Find a screen or jump to a game by number. |
+| **Ctrl+G** | Open Game Finder for the selected tournament. |
+| **Standings** | Sort columns, inspect the uncertainty method and open a head-to-head record. |
+| **Games** | Browse attempts and inspect saved clocks. |
+| **Live boards** | Follow several games at once. Select a board to focus it. |
+| **Engine search** | Examine the current search, best-move changes, PV and reported measurements. |
+| **Game moves** | Follow the live score sheet or step back without pausing play. |
+| **Custom layout** | Arrange, float, hide, expand and resize panels. Add graphs and reload saved layouts. |
+| **Saved** | Game records are committed to the workspace. Recovery copies update separately. |
+| **Protected** | The current game data has a verified recovery generation. |
 
-Version 1.2.14 keeps 3D board letters and rank numbers upright from the current
-viewing direction, including after rotation and board flip. They remain on the
-wooden frame and disappear behind nearer pieces instead of overlapping them.
+Use the sidebar toggle to give the board and tables more room. Appearance controls change theme, text size, boards, pieces, camera and panel preferences. Minimizing the desktop lowers the web interface’s memory target. Games and clocks continue in the worker.
 
-Version 1.2.11 keeps the KO results compact. Expand **How KO standings work**
-for the complete explanation; it stays open during live updates. Exported reports
-retain the full wording. Pairings & tiebreaks now omits the unused Round 1 heading
-for fixed schedules such as round robin. Actual game rounds remain unchanged.
+## Configure engines and clocks
 
-Version 1.2.10 added two saved visibility preferences:
-- **Display & layout → Hover help** (beside Apply appearance) turns explanatory
-  control pop-ups on or off for both mouse hover and keyboard navigation.
-  Apply appearance saves the choice. Native control tooltips are also suppressed
-  when disabled; accessible labels and descriptions remain available.
-- **Focused game → Hide 3D controls / Show 3D controls** hides or restores the
-  zoom and height sliders without changing your camera. The **2D / 3D** dialog
-  also has **Show 3D controls**. Dragging, scrolling and keyboard camera controls
-  remain available while the overlay is hidden.
+Use explicit positive thread counts. A profile clone keeps its own UCI options, resource allocation and time-control overrides. Bulk settings apply only supported choices. Review the preview, especially for profiles without a Threads or Hash option. An override on one profile can produce a time handicap.
 
-Both preferences survive restarting the app.
+Open **Time controls & presets** to create a reusable clock or save a starting position. **Use in setup** applies the selected preset or position to the tournament editor. Check any restored draft and the final resource preview before saving.
 
-The 3D board includes vertical framing: use the Height slider, down/up buttons,
-or the center button beneath Zoom. Shift-drag or Shift+Up/Down also moves the
-board without changing its viewing angle or zoom. The 2D / 3D dialog accepts a
-signed vertical position percentage. Positive values raise the board.
+| Clock | Interpretation |
+| --- | --- |
+| `1s + 0s` | One second for the game per side, with no increment. |
+| `3m + 2s` | Three minutes per side, with two seconds credited after each completed move. |
+| `40 / 8:11 · repeat` | Forty moves in eight minutes and eleven seconds. The last stage repeats. |
+| Staged or repeating | Each stage has its own moves, time and increment. Newer setups count verified opening moves toward the first stage. |
+| Delay or Bronstein | The referee applies the selected delay. UCI has no separate delay command. |
+| Nodes or depth | The engine receives a search limit. These modes do not have a chess clock. The hang watchdog still applies. |
 
-Traditional red crown marks identify the original kingside rook and knight of
-each color. They follow moves, castling and recorded replay; captures remove the
-mark and promotions do not acquire it. Turn them off in 2D / 3D if preferred.
-Marks require verified history from the standard initial position. Arbitrary
-FEN-only openings and nonstandard Chess960 starts remain unmarked; no origins
-are guessed. The accepted sculptures and wood maps are unchanged.
+A verified opening with twelve moves for each side leaves twenty-eight moves to the refill in a forty-move stage. An opening supplied only as a FEN has no verified move sequence. Started tournaments retain their original convention. See [staged clock details](RELEASE_1_12_11.md).
 
-The focused board retains direct 3D zoom controls. Use the minus/plus
-buttons or slider, scroll over the board, or focus it and press +/−. Zoom ranges
-from 60% to 240%. Click the percentage to restore 100%, or press Home to reset
-the complete camera. The view is saved across restarts and works in docked,
-floating and expanded windows. The 2D / 3D dialog also accepts a zoom percentage.
-Select **3D board**, then choose **1849 Staunton** or **Tal 1962 · Soviet
-Championship** under **3D piece set**. The set is saved for both Focused Game
-and Player Arena. In Player Arena, use **Appearance…** while in 3D mode to
-change it. Red kingside crown marks apply only to 1849 Staunton.
+The engine receives integer milliseconds. The referee uses its own high-resolution elapsed time. Tolerance bounds cumulative overrun. It does not replenish at every move. A new increment or stage can replenish the actual clock. Move overhead is separate. The time spent saving the previous move is outside the next search.
 
-## Install or update
+For a terminal timeout, inspect **Clock audit** in replay. A late reply has a receipt timestamp. A deadline with no reply records how long the worker waited. Handling after receipt is shown separately where available. Older attempts may have only the rounded termination text.
 
-1. Copy `EngineArenaSetup-1.12.11-win-x64.exe` to your Windows 11 x64 PC.
-2. Close every Engine Arena window, letting saving finish. Run the installer and
-   keep the existing installation folder to upgrade. Saved tournaments, profiles,
-   settings and PGNs are preserved outside the program folder.
-3. Leave **Run Microsoft WebView2 setup again** unchecked for a normal update.
-   Setup detects an existing runtime and installs its bundled offline runtime when
-   needed. Python and .NET are also included.
-4. Launch Engine Arena from the Start menu. Check the **1.12.11** version in the
-   sidebar. Add your own UCI engines, networks, books and tablebases; these are not
-   included.
+## Plan large or fast tournaments
 
-The program normally lives in `%LOCALAPPDATA%\Programs\Engine Arena`; saved data
-normally lives in `%LOCALAPPDATA%\EngineArena\Data`. A separate workspace can use
-`EngineArena.exe --data "D:\Arena tests"`. Open each workspace in one window.
-Uninstall preserves saved data and shared WebView2/PawnIO components.
+Use **New tournament → Resources & recording**. The number of entrants, the number of boards shown and the concurrent-game limit are independent. A paired round robin with 450 entrants and five cycles schedules 1,010,250 games.
 
-## Your first comparison
+A game normally launches two engines. At 28 games with 1 GiB of hash per engine, the requested hash alone can reach 56 GiB. Leave room for networks, executable memory, the desktop, Windows and backups. With pondering enabled both engines can search at once. Give GPU engines a shared GPU group and a realistic limit.
 
-1. In **Engine library**, add executables, test connections, and save profiles.
-   Select the profiles to compare. Cloning makes an independently configurable
-   profile, including engine options, Threads, Hash and optional per-engine controls.
-2. Create a **New tournament**. Review format, scheduled game count, opening source
-   and policy, time control, retry settings, concurrency and CPU/memory/GPU budgets.
-   The number of participants is independent of simultaneous games.
-3. Save the tournament paused. **Edit setup…** remains available until its first
-   start. Choose **Start / resume**, or add saved tournaments to the automatic queue.
-4. Review standings, time-forfeit counters, head-to-head, focused game, search
-   history and graphs. Change **Concurrent games** while running to raise the limit
-   or let excess games finish. Resource budgets still apply.
-5. Use **Results & exports** for reports and PGNs. **Clean games** is a concise PGN;
-   **Complete archive** includes diagnostic and configuration headers. Text exports
-   provide aligned plain text, forum code blocks and Markdown for sharing.
+| Recording mode | Behavior |
+| --- | --- |
+| **Automatic** | Selects compact history for new schedules of at least 10,000 games and in a converted workspace. |
+| **Compact archive** | Keeps the captured diagnostics, moves, scores, clocks and PGNs in checked history blocks. |
+| **Competition logs** | Reduces routine protocol chatter from successful first attempts. Discarded messages cannot be recovered. Fault evidence and recorded move measurements are retained. |
+| **Classic storage** | Keeps move history and captured diagnostic data in SQLite. |
 
-**Pause & drain** lets active games finish. **Stop active games** archives unfinished
-attempts and requeues those games from their recorded openings. Reopening after a
-crash retains committed results; resume the recovered tournament when ready.
+Fresh processes are the default. For two-engine CPU matches, **Reuse engine processes between games** is available with pondering off. Both engines must support Clear Hash to reuse the pair. The worker clears the hash, starts a new game and checks readiness. It can fall back to a fresh process. Reuse is identified in reports and testing PGNs, and has its own rating configuration. For comparable measurements keep the policy consistent.
 
-## Running several tournaments
+**Worker & recovery → Storage planning estimate** uses saved history to estimate growth. The forecast can change with the engines, time control, books and log settings. Configure **Pause tournaments below (GiB)** to stop assigning new games if available space on the workspace drive falls below a reserve. The default is 0, which disables it. Leave room for active games, the next backup and unrelated writes. Resume manually.
 
-Open **Tournament manager**, add saved tournaments, and click the **Run together**
-card to review and save shared limits. Both execution choices are visible at the top. **One at a time** preserves the existing sequential queue; **Run
-together** shares a CPU thread budget, memory allowance, game limit and GPU groups
-across tournaments in this workspace. For one Lc0 instance across all tournaments,
-assign every GPU profile to **gpu0** and use **gpu0:1**. Individual tournament
-limits still apply.
+## Manage a field
 
-Search, filter or sort the manager list. Start and pause entries individually or
-select several for bulk actions. **Options…** changes priority and each tournament's
-game limit. Lowering limits drains existing games; it does not abort them.
-**Pause all & drain** pauses every running tournament. In Live boards, choose
-**All running tournaments** to view combined cards with tournament names.
+For an eligible standalone round robin, open **Tournament actions** beside **Results & exports**. Review the roster, additions, withdrawals and the effect on existing results. Newly admitted engines can catch up against the original field. Keep backups before a large roster change and review the recorded revisions afterward.
 
-Upgrades retain **One at a time** mode. Restart preserves results and settings and
-requires explicit resume. Separate application workspaces do not share budgets.
-Linked events and leagues keep their ordered stage controller; suites and benchmarks
-wait until the tournament worker is idle.
+To extend a completed standalone round robin, choose **Add engines…** and review the number of additional games. **Save extension paused** keeps earlier results and adds games for the newcomers. Existing conditions and cycles remain in force. This action is unavailable for event stages, Swiss or knockout tournaments.
 
-## Continuing seasons and fresh starts
+In **Results & exports → Field coverage**, the map shows a window of entrants ordered by tournament points. In a paired event, a matchup counts as covered once a reversed opening pair is complete. In an unpaired event, one official game suffices. Select a square to see the games between those two profiles.
 
-In **Events & leagues**, choose **Create season competition…**. Start from a saved
-tournament's engine list and conditions, then choose qualification, independent
-divisions or a progressive championship. Division sizes, promotion/relegation,
-clocks, books, paired cycles and the final are configurable. Preview the schedule,
-save, review the roster and choose **Run event**. Individual stages appear in
-Tournament manager. Independent divisions share one event resource budget;
-progressive divisions wait for their qualifying engines.
+![Coverage of 101,025 possible matchups in a synthetic 450-entry test. Each square shows the number of complete pairs in the selected window.](arena-coverage.png)
 
-Choose review windows between seasons or stages to approve registered engine
-upgrades. Keep new binaries in separate version folders. Earlier results retain
-their original engine snapshots. At a season boundary, add or withdraw entrants,
-and review division assignments. Championship ties continue in opening pairs.
-See [the season-manager guide](V1_4_SEASONS.md) for policies and limits.
+**Engine coverage** shows games, W/D/L, opponents and connected group size. **Catch-up** lists newcomer scheduling and the moving average used for each earlier group. Active games count toward the scheduling target. A shortfall is a current estimate, not a fixed number of additional games. The **Failures** tab separates official losses from all failed competitive attempts.
 
-**Fresh copy** starts an empty competition from its saved setup. **Delete event…**,
-**Delete selected…**, and **Delete all events…** preview the complete record set
-before confirmation. Pause and drain first. Cleanup includes linked stages,
-attempts, managed PGNs and recovery backups, then returns database space to disk.
-Engine installations, books, source templates and separately exported files remain.
+The possible matchup count includes all pairs of active engines. Some formats intentionally play only a subset. Coverage does not determine schedule completion or imply that a rating is precise.
 
-## Season overview, careers and sharing
+## Find and replay a game
 
-Open a competition in **Events & leagues**. The new **Season overview** follows
-live division races, championship scores and recorded promotion/relegation.
-Choose **Latest** to follow the current season or select an earlier season.
-**Engine careers** follows entrant identities across approved version upgrades,
-showing titles, stage conditions and rivalry results without combining Elo across
-incompatible conditions. **Season summary** produces a short forum recap or full
-season tables, with plain-text, forum-code and Markdown copying and Save TXT as.
-Existing records remain accessible under **Stages & records**. See the
-[competition desk guide](V1_4_2_COMPETITION_DESK.md) for scope and interpretation.
+Use **Ctrl+G** to filter by engine, opponent, color, result, termination or number. For an exact participant slot enter `#` followed by the slot number in the name filter. The list shows the highest game numbers first. If engines play concurrently, a higher number does not necessarily mean a later finish.
 
-## Books, clocks and results
+Select a game number to inspect the official attempt. Use the attempt selector to open an older result, diagnostic or replacement. Private bookmarks and notes stay with the selected attempt. A replacement does not move your note to the new game.
 
-The tournament's shared opening book supplies starting positions for both sides.
-Optional per-profile move books choose moves on each engine's own turns. For
-engine-plus-book comparisons, clone the engine, assign different profile books,
-and leave the shared starting position at the initial position. Disable profile
-books when only the shared tournament opening suite should apply.
+| Replay control | Action |
+| --- | --- |
+| **←** and **→** | Step one half-move. |
+| **Home** and **End** | Jump to the first or last position. |
+| **Play** and the speed selector | Play the recorded moves at a chosen viewing speed. |
+| Move slider or graph | Seek to a position. The graph selector changes the measurement. |
+| **Engine line** | When a PV was recorded, examine it on a second board from the position before the move. Only legal moves are shown. |
+| **Copy FEN** | Copy the current game position. |
+| **Export attempt PGN** | Export only the selected finished attempt. Check `OfficialAtExport` before including it in a rating study. |
 
-Pure nodes sends `go nodes N` with no chess-clock limit. Startup, readiness and hang
-watchdogs are separate. Fractional seconds are supported. Per-profile controls
-override tournament controls, including in handicap comparisons.
+Recorded opening moves appear before the engine’s moves when they lead to the saved starting FEN. Otherwise replay begins at the FEN. The score display is in pawns from White’s perspective. The evaluation graph uses centipawns. A score of −0.07 pawns equals −7 cp.
 
-W–D–L and points include official games. With color reversal enabled, Elo, confidence
-intervals and LOS use completed opening pairs. Unpaired tournaments use individual
-games. LOS is relative to the sampled opposition or selected head-to-head opponent;
-it is not the probability of winning the tournament. Pool ratings are a separate
-opponent-adjusted estimate anchored to a reference. Read [statistical methods](STATISTICS.md).
+Click the opening pair number to see the two final diagrams with colors reversed. The pair score is from the first game’s White engine’s perspective. **Export both games** writes a testing PGN when both legs have official results.
 
-To replay a failure, pause and drain, select games in **Games & attempt history**,
-then choose **Diagnostic replay** or **Replace official result**. Original attempts
-remain. A replacement changes official statistics once; later Swiss/KO dependencies
-must be resolved explicitly. Time-forfeit counters retain the original failures.
+![A reversed opening pair with the two final positions, scores and separate replay controls. The example uses scripted test games.](arena-pair.png)
 
-## Workspace and hardware
+## Judge ratings and uncertainty
 
-**Display & layout** controls theme, font size, board materials, SVG pieces and saved
-panel layout. Drag, resize, float or hide panels. **Boards across** sizes live boards
-to their docked width independently of the number displayed. **Board & clocks**
-controls focused-game clock placement and sizing. Language choices include English,
-Spanish, French, German, Portuguese, Italian, Dutch and Polish.
+Tournament standings describe the opposition each engine actually faced. Pool ratings adjust for the field and the selected reference. Choose a time category in **Rating Center**. Review the list, source tournaments, hardware, clock and conditions before comparing estimates. A common time category can contain different clocks or books.
 
-**Hardware display…** selects readings and refresh rate. GPU telemetry supports
-NVIDIA. CPU temperature and live fastest-core readings use the optional signed
-PawnIO driver and bundled sensor reader. Choose **CPU sensor setup**, install the
-signed driver if needed, then **Enable CPU readings for this session** and approve
-Windows permission. Enable the reader again after reopening. Games work without it;
-unsupported sensors show Unavailable.
+Use **Compare engines** to see a rating difference with uncertainty, raw direct W/D/L, the independent direct samples and shared opponents. Each completed opening pair counts as one sample. A separate unpaired game also counts as one. An incomplete pair can already contribute to the standings while its sample is still unavailable for a paired estimate.
 
-**Worker & recovery** controls backup count, interval, storage estimates and
-optimization. Deleting a tournament removes its records from recovery copies and
-makes deleted database space reusable. Use **Reclaim disk space** to shrink files separately. Export anything you want to keep before deletion.
+**Without direct games** refits after excluding meetings between the selected engines. If the remaining field does not connect them in a finite estimate, the comparison is unavailable. The saved anchor stays unchanged. Common opponents receive equal weight in the descriptive comparison, regardless of how often each opponent was played. See [the statistical methods](STATISTICS.md).
 
-## Final laptop check and feedback
+A narrow interval depends on the model assumptions. Repeated positions, related engine versions, hardware changes or adaptive scheduling may affect interpretation. LOS compares against the specified reference. It is not the probability of winning the tournament.
 
-Confirm that the update preserved your profiles and settings. Run a small match,
-an automatic queue and your preferred tournament format. Resize boards, switch
-themes, inspect clocks and hardware, export a report and PGN to a chosen folder,
-then close/reopen and confirm the results remain. Report any unexpected behavior
-before public release.
+## Export results
 
-Include version, Windows version, engine versions, time control, opening policy,
-concurrency and exact steps. Screenshots or a small PGN help. Review shared files for
-private paths or settings. The app sends no feedback automatically.
+Open **Results & exports** for tournament reports, openings, comparison tables and PGNs. Technical reports may take longer because they inspect recorded measurements. Text exports are available for sharing. Check for private paths and launch arguments before distributing files.
 
-### Explicit engine CPU budgets
+**As recorded · fast export** streams the original saved score sheets for current official games in order. Choose **Engine testing** for detailed tagged moves, measurements and identifiers. **Save .pgn.gz…** compresses the export as it is written. A cancelled desktop export leaves the previous destination intact.
 
-Engine profiles use explicit positive thread counts. Importing an automatic thread setting (zero) proposes one thread and explains the change in the preview before you import. Review the proposed setting and assign the GPU group for GPU engines. Saved option names are matched without regard to capitalization. Old automatic-count tournament snapshots conservatively reserve all logical CPUs; their original settings are preserved.
+The workspace file `games.pgn` can include earlier attempts and multiple tournaments. Use an official export to prepare a rating dataset. The **Complete archive** preset can contain local paths and encoded settings. Base64 is not encryption. See [PGN options](PGN_EXPORTS.md).
 
+## Pause, resume and recover
 
-## Setup and bulk editing (1.4.1)
+**Pause & drain** allows games already in play to finish. **Stop active games** archives interrupted attempts and puts those games back into the queue from their recorded openings. A diagnostic replay is separate from official scoring. Replacing an official result changes the standings. Later Swiss, knockout or event dependencies may need explicit review.
 
-See [Setup and bulk engine settings](V1_4_1_SETUP.md) for named gauntlet candidates, durable unsaved setups, bulk UCI/book options, clock tolerance and tablebase configuration.
+A normal close lets the worker finish durable saving. New games, a first recovery generation or a full integrity check can take longer. A clean reopening can reuse a recent successful check. **Check later** applies only to a routine check. After an unexpected shutdown, let recovery finish before resuming.
+
+Use **Worker & recovery → Verify files** to check stored references, game history and recovery copies. If a save fails, restore free space and drive access before **Retry saving**. If the worker restores an older generation, inspect the message and game counts before resuming. Recent results beyond that backup may be absent. Do not remove journal files manually.
+
+After deletion SQLite can reuse released pages. **Reclaim disk space** shrinks database files. It is separate from making a compact copy. Keep external exports you wish to retain. See [storage and recovery](STORAGE.md).
+
+## Other workspaces
+
+- **Tournament manager** can run events one at a time or together. Shared CPU, memory, GPU and board limits apply within that workspace. Other workspaces do not share those budgets.
+- **Events & leagues** creates qualifying groups, divisions, seasons and custom stages. Use a saved tournament for the field and conditions. Review the advancement policy, roster and schedule before running. See [events](EVENTS.md) and [seasons](V1_4_SEASONS.md).
+- **Suites & benchmarks** runs EPD best- and avoid-move cases or repeated thread-scaling tests with the selected profiles. They wait for the tournament worker.
+- **Player Arena** lets you play a registered engine in a single game or a series. Configure clocks, analysis, sound and personal ratings. Check the casual or rated setting before play.
+- **Broadcast** opens a separate designer with a private preview. Select a scene and apply it when the viewer-facing output is ready. Use the output in OBS.
+- **Appearance** controls boards, pieces and graphics. Use the wheel to zoom and right-drag to look around a 3D board. Shift and right-drag change camera height. Photos use their own view. Lower the animation budget or select a still room when testing under load.
+- **Hardware** offers CPU, memory, storage and supported GPU readings. Supported CPU temperatures and core clocks require the optional elevated reader and driver. A missing reading is shown as unavailable.
+
+## Troubleshooting
+
+If the selected workspace appears empty, check the full path in **Worker & recovery** and return to the original or converted folder. Confirm the correct rating list, time category, filters and version display. If a game cannot start, check its immutable executable, network and book paths, supported UCI options and available resources.
+
+For a reproducible issue, record the application version, Windows version, engine identities, time control, opening policy, concurrency and exact steps. Check any shared screenshot or sample PGN for personal paths. Engine Arena sends no feedback automatically.
+
+For the previous interface, see the [archived 1.12.11 guide](USER_GUIDE_1_12_11.md). It covers earlier controls for cameras, seasons, hardware and bulk editing. Use the current guide for storage and upgrades.
+
+[Release notes](RELEASE_2_0_0.md) · [Large tournament checks](SCALE_TESTING.md) · [Engine books and time forfeits](ENGINE_BOOKS_AND_TF.md) · [Hardware](HARDWARE.md) · [Build instructions](BUILDING.md)

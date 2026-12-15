@@ -1,6 +1,10 @@
 # PGN export choices
 
-The development build's **Export PGN…** dialog offers four starting points:
+Open **Results & exports → Export PGN…** for a tournament. Select **As recorded · fast export** to reuse the exact saved score sheets in game-number order. The reader follows the current official attempt of each valid game. It does not concatenate the raw automatic journal, which can also contain earlier attempts and other tournaments.
+
+Use **Save .pgn.gz…** to compress the export while writing it. Extract it with a gzip-compatible tool if your reader requires plain PGN. The Windows desktop shows bytes written and offers **Cancel export**. An incomplete download or a cancellation leaves the original destination in place.
+
+As recorded preserves the names, labels, evaluation perspective, measurements and opening information available at the time of play. Old records can contain local paths. Inspect the file before sharing it. Choose one of the four presentation presets below to generate fresh headers or change annotations. Player Arena has its own four-preset export.
 
 | Preset | Headers | Move comments |
 | --- | --- | --- |
@@ -19,6 +23,8 @@ The preview renders the first current official saved game using exactly the sele
 
 ## Game integrity and interpretation
 
+The following header and formatting rules apply to regenerated exports. The recorded option retains the original text. No export changes how a game was played or scored. Private attempt bookmarks are excluded.
+
 - Event, Site, Date, Round, White, Black and Result remain present and ordered first. Other tags are alphabetically ordered. Header quotes/backslashes are escaped and embedded control characters removed. PGN tag names and chess notation remain unchanged when the interface language changes.
 - FEN/SetUp/Variant and any recorded opening-history warning remain when needed. Verified recorded opening moves are included; an unknown route to a FEN is never invented.
 - Special or unequal controls retain the side-specific time/search controls even when optional headers are cleared. Node-only controls explicitly say there is no chess clock. KO games use their recorded playoff controls.
@@ -34,6 +40,26 @@ Readers use a consistent read-only SQLite snapshot and bounded chunks (16 games 
 
 Header ordering and escaping follow the [PGN specification](https://www.saremba.de/chessgml/standards/pgn/pgn-complete.htm). Annotation handling uses [python-chess PGN support](https://python-chess.readthedocs.io/en/latest/pgn.html); importing software may display only a subset of optional measurement tags.
 
+## Selected games, pairs and failed searches
+
+**Export both games** in the pair viewer requires two current official legs with reversed colors and a common starting diagram. The games use the testing preset. **Export attempt PGN** in replay is different. It lets you examine a diagnostic, superseded or interrupted attempt as a separate file. Check `OfficialAtExport`, `AttemptMode`, `GameId` and `AttemptId` before using that file elsewhere. A private bookmark is never a PGN comment.
+
+For new timed-out or hung searches with a structured record, the testing and complete archive presets can include additional clock evidence.
+
+| Tag | Meaning |
+| --- | --- |
+| `SearchFailureSide` | Side whose search ended the attempt |
+| `SearchEnd` | `late_reply`, `deadline` or `before_search` |
+| `ClockBeforeSeconds` | Recorded clock before the search, including any previously incurred debt |
+| `TimeToleranceSeconds` | Time-control tolerance, when applicable |
+| `MoveOverheadSeconds` | Configured overhead, when applicable |
+| `SearchAllowanceSeconds` | Time available for that particular search |
+| `SearchElapsedSeconds` | Elapsed to receipt, elapsed waiting at expiry, or zero before search |
+| `SearchLateSeconds` | Measured overrun only when a reply was actually received late |
+| `SearchHandlingSeconds` | Processing after a late receipt, excluded from the chess clock |
+
+An expired search without a reply has no measured arrival time. For old games, replay can label timing extracted from the original rounded termination message. Export does not manufacture precise audit tags from that text. No historical result changes.
+
 ## September 26 validation
 
 - Actual completed tournament `54680c1e358646c98069c7034d1ac470`: all **76,500** official games exported using Clean games. Every exported White/Black/result was reconciled with the ordered official records. Output: `exports/Engine comparison - 76500 games - clean.pgn`, **88,499,141 bytes**. Export plus header reconciliation took **393.54 seconds** on this workstation. SHA-256: `ddb0704c191cac6e6326f813175558d043d97a988b09664d37188939e0bd16e2`.
@@ -43,7 +69,7 @@ Header ordering and escaping follow the [PGN specification](https://www.saremba.
 - Isolated browser checks cover all presets, custom headers, remembered choices, save/cancel bridge requests and actual HTTP export bytes. All eight languages were checked at 900 px window width with 24 px UI text: no dialog overflow or missing captured translations. The native file picker was simulated in this automated browser check; the desktop and sensor projects were separately rebuilt successfully. NuGet's vulnerability feed was unavailable (NU1900); no dependency was changed.
 - Reproducible scripts: `scripts/validate_pgn_presets.py`, `scripts/export_clean_completed_pgn.py`, `scripts/validate_pgn_dialog.cjs`. Evidence: `test-output/pgn-presets-real.json`, `pgn-clean-full.json`, `pgn-dialog-ui.json`, `pgn-presets-focused.xml`, `pgn-polish-full.xml`.
 
-All work is local development. The installer and GitHub release remain unchanged.
+The preceding acceptance results describe earlier builds. See [large tournament checks](SCALE_TESTING.md) for the 2.0 validation procedure.
 
 ## Automatic shared output (1.5.12)
 

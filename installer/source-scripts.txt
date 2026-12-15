@@ -2,8 +2,10 @@ build.ps1
 build-numeric.ps1
 scale_fixture.c
 scale_proof.py
+prove_package.py
 verify_rating_math.py
 render_arena_welcome.py
+render_user_guide.py
 package.ps1
 build-installer.ps1
 package-runtime-zip.py
