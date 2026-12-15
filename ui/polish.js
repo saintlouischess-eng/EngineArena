@@ -70,7 +70,23 @@ displayDialog=async function(){
  const swatch=key=>{const wood=ArenaMaterials.woods[key];return key==='solid'?'background-color:#8a9b88':`background-color:${wood.color};background-image:url(/textures/${key}.png)`};
  const materialFields=ArenaI18n.h`<h3>Board finish</h3><p class="wood-note">Original wood textures, built in and available offline. Choose each side independently or use a matching pair.</p><div class="wood-presets" role="group" aria-label="Board finish presets">${Object.entries(ArenaMaterials.presets).map(([key,p])=>ArenaI18n.h`<button data-wood-preset="${key}" data-help="Preview ${p.name}. Apply appearance saves your choices."><span class="wood-swatch" aria-hidden="true"><span style="${swatch(p.light)}"></span><span style="${swatch(p.dark)}"></span></span>${p.name}</button>`).join('')}</div><div class="fields"><div class="field"><label for="lightMaterial">Light-square finish</label><select id="lightMaterial">${materialOptions('light')}</select></div><div class="field"><label for="darkMaterial">Dark-square finish</label><select id="darkMaterial">${materialOptions('dark')}</select></div></div><p class="wood-note">Wood uses its natural colors. Choose Solid color to use the color pickers below.</p>`;
 
- modal(ArenaI18n.t('Appearance & workspace'),ArenaI18n.h`<section class="appearance-section"><div class="section-intro"><h3>Choose your pieces</h3><p>New raised Classic designs: Refined, Bold and Heritage. Choose from twenty-one built-in SVG designs, or import your own.</p></div><label class="sr-only" for="pieceChoice">Chess piece design</label><select id="pieceChoice">${sets.map(s=>ArenaI18n.h`<option value="${s.id}" ${s.id===displayPrefs.pieceSet?'selected':''}>${esc(s.name)}</option>`).join('')}</select><div class="piece-gallery" role="group" aria-label="Chess piece designs">${sets.map(s=>ArenaI18n.h`<button type="button" class="piece-choice" data-piece-choice="${s.id}" aria-label="${esc(s.name)} pieces" aria-pressed="${s.id===displayPrefs.pieceSet}" data-help="Preview ${esc(s.name)} pieces. Choose Apply appearance to save this design."><span class="piece-sample">${['wK','wQ','wN','bK','bQ','bN'].map(p=>ArenaI18n.h`<img alt="${p[0]==='w'?ArenaI18n.t('White'):ArenaI18n.t('Black')} ${{K:'king',Q:'queen',N:'knight'}[p[1]]}" src="/pieces/${s.id}/${p}.svg">`).join('')}</span><strong>${esc(s.name)}</strong><span class="piece-selected" aria-hidden="true">Selected</span></button>`).join('')}</div></section><section class="appearance-section appearance-preview"><div><h3>Board preview</h3><div id="appearanceBoard"></div></div><div>${materialFields}<h3>Colors & text</h3><div class="fields"><div class="field"><label for="displayTheme">Theme</label><select id="displayTheme"><option value="dark" ${displayPrefs.theme==='dark'?'selected':''}>Midnight</option><option value="light" ${displayPrefs.theme==='light'?'selected':''}>Daylight</option></select></div>${field('displayFontSize',ArenaI18n.t('Font size'),displayPrefs.fontSize,'number','required min="12" max="24" step="1" aria-describedby="fontSizeHelp"')}${field('squareLight',ArenaI18n.t('Light squares'),displayPrefs.light,'color')}${field('squareDark',ArenaI18n.t('Dark squares'),displayPrefs.dark,'color')}</div><p class="caption" id="fontSizeHelp">12–24 px. Text and controls scale together and are saved with this workspace.</p><button id="importPieces">Import custom SVG pieces…</button></div></section><section class="appearance-section"><div class="section-intro"><h3>Your workspace</h3><p>Show the panels you need. Drag their handles to move them, or their lower-right edges to resize.</p></div><div class="panel-choices">${Object.entries(panelNames).map(([id,name])=>ArenaI18n.h`<label><input type="checkbox" data-showpanel="${id}" ${!panels[id].hidden?'checked':''}> ${esc(name)}</label>`).join('')}</div><div class="layout-tools"><label>Save current arrangement<input id="layoutName" placeholder="Layout name"></label><button id="saveLayout">Save layout</button><label>Saved layouts<select id="layoutChoice"><option value="">Choose a layout</option>${Object.keys(displayPrefs.layouts).map(n=>ArenaI18n.h`<option>${esc(n)}</option>`).join('')}</select></label><button id="loadLayout">Load</button><button id="resetLayout">Reset sizes</button></div></section>`,ArenaI18n.h`<label class="hover-help-setting" data-help="Show control descriptions on mouse hover and keyboard navigation. Turn off for a quieter workspace."><input id="displayHoverHelp" type="checkbox" ${displayPrefs.hoverHelp!==false?'checked':''}> Hover help</label><button class="primary" id="applyDisplay">Apply appearance</button>`);
+ modal(ArenaI18n.t('Appearance & workspace'),ArenaI18n.h`<section class="appearance-section"><div class="section-intro"><h3>Choose your pieces</h3><p>New raised Classic designs: Refined, Bold and Heritage. Choose from twenty-one built-in SVG designs, or import your own.</p></div><label class="sr-only" for="pieceChoice">Chess piece design</label><select id="pieceChoice">${sets.map(s=>ArenaI18n.h`<option value="${s.id}" ${s.id===displayPrefs.pieceSet?'selected':''}>${esc(s.name)}</option>`).join('')}</select><div class="piece-gallery" role="group" aria-label="Chess piece designs">${sets.map(s=>ArenaI18n.h`<button type="button" class="piece-choice" data-piece-choice="${s.id}" aria-label="${esc(s.name)} pieces" aria-pressed="${s.id===displayPrefs.pieceSet}" data-help="Preview ${esc(s.name)} pieces. Choose Apply appearance to save this design."><span class="piece-sample">${['wK','wQ','wN','bK','bQ','bN'].map(p=>ArenaI18n.h`<img alt="${p[0]==='w'?ArenaI18n.t('White'):ArenaI18n.t('Black')} ${{K:'king',Q:'queen',N:'knight'}[p[1]]}" src="/pieces/${s.id}/${p}.svg">`).join('')}</span><strong>${esc(s.name)}</strong><span class="piece-selected" aria-hidden="true">Selected</span></button>`).join('')}</div></section><section class="appearance-section appearance-preview"><div><h3>Board preview</h3><div id="appearanceBoard"></div></div><div>${materialFields}<h3>Colors & text</h3><div class="fields"><div class="field"><label for="displayTheme">Theme</label><select id="displayTheme"><option value="dark" ${displayPrefs.theme==='dark'?'selected':''}>Midnight</option><option value="light" ${displayPrefs.theme==='light'?'selected':''}>Daylight</option></select></div>${field('displayFontSize',ArenaI18n.t('Font size'),displayPrefs.fontSize,'number','required min="12" max="24" step="1" aria-describedby="fontSizeHelp"')}${field('squareLight',ArenaI18n.t('Light squares'),displayPrefs.light,'color')}${field('squareDark',ArenaI18n.t('Dark squares'),displayPrefs.dark,'color')}</div><p class="caption" id="fontSizeHelp">12–24 px. Text and controls scale together and are saved with this workspace.</p><button id="importPieces">Import custom SVG pieces…</button></div></section><section class="appearance-section"><div class="section-intro"><h3>Your workspace</h3><p>Show the panels you need. Drag their handles to move them, or their lower-right edges to resize.</p></div><div class="panel-choices">${Object.entries(panelNames).map(([id,name])=>ArenaI18n.h`<label><input type="checkbox" data-showpanel="${id}" ${!panels[id].hidden?'checked':''}> ${esc(name)}</label>`).join('')}</div><button id="resetLayout">Reset sizes</button></section><section class="appearance-section layout-library">
+  <div class="section-intro"><h3>Saved layouts</h3><p>Save this tournament view and its panels for this workspace. Changes during play leave saved layouts intact.</p></div>
+  <div class="layout-tools">
+   <label>Save current arrangement<input id="layoutName" maxlength="80" placeholder="Layout name" autocomplete="off"></label>
+   <label class="layout-check"><input id="pinOnSave" type="checkbox"> Use at startup</label>
+   <button id="saveLayout" class="primary" type="button">Save layout</button>
+  </div>
+  <div class="layout-tools">
+   <label>Saved layouts<select id="layoutChoice"></select></label>
+   <button id="loadLayout" type="button">Load</button>
+   <button id="deleteLayout" class="subtle" type="button">Delete layout</button>
+  </div>
+  <div class="layout-tools startup-choice">
+   <label>Startup layout<select id="startupLayout"></select></label>
+   <label class="layout-check"><input id="startupMaximized" type="checkbox"> Open maximized</label>
+  </div>
+  <p id="layoutNotice" class="caption" role="status" aria-live="polite">Startup choices are saved immediately.</p></section>`,ArenaI18n.h`<label class="hover-help-setting" data-help="Show control descriptions on mouse hover and keyboard navigation. Turn off for a quieter workspace."><input id="displayHoverHelp" type="checkbox" ${displayPrefs.hoverHelp!==false?'checked':''}> Hover help</label><button class="primary" id="applyDisplay">Apply appearance</button>`);
  // Shortcuts keep text, board finish and layout controls reachable past the gallery.
  const appearanceIndex=document.createElement('nav');appearanceIndex.className='dialog-index';appearanceIndex.setAttribute('aria-label',ArenaI18n.t('Settings sections'));
  for(const target of $$('.appearance-section h3')){const button=document.createElement('button');button.type='button';button.textContent=target.textContent;button.onclick=()=>{target.scrollIntoView({block:'start',behavior:'auto'});appearanceIndex.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b===button))};appearanceIndex.append(button)}
@@ -78,8 +94,7 @@ displayDialog=async function(){
  const preview=()=>{const selected=$('#pieceChoice').value;$$('[data-piece-choice]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pieceChoice===selected)));const host=$('#appearanceBoard');host.innerHTML=boardHtml('r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3','',false).replaceAll('/pieces/'+(state.pieceSet||'classic')+'/', '/pieces/'+selected+'/');host.style.setProperty('--board-light',$('#squareLight').value);host.style.setProperty('--board-dark',$('#squareDark').value);const finish={light:$('#lightMaterial').value,dark:$('#darkMaterial').value};ArenaMaterials.apply(host,finish,{light:$('#squareLight').value,dark:$('#squareDark').value});$('#squareLight').disabled=finish.light!=='solid';$('#squareDark').disabled=finish.dark!=='solid';$$('[data-wood-preset]').forEach(b=>{const preset=ArenaMaterials.presets[b.dataset.woodPreset];b.setAttribute('aria-pressed',String(preset.light===finish.light&&preset.dark===finish.dark))})};
  $('#pieceChoice').onchange=preview;for(const b of $$('[data-piece-choice]'))b.onclick=()=>{$('#pieceChoice').value=b.dataset.pieceChoice;preview()};$('#squareLight').oninput=preview;$('#squareDark').oninput=preview;$('#lightMaterial').onchange=preview;$('#darkMaterial').onchange=preview;for(const b of $$('[data-wood-preset]'))b.onclick=()=>{const p=ArenaMaterials.presets[b.dataset.woodPreset];$('#lightMaterial').value=p.light;$('#darkMaterial').value=p.dark;preview()};$('#lightMaterial').dataset.help=ArenaI18n.t('Choose a built-in finish for light squares. Solid color uses your color picker.');$('#darkMaterial').dataset.help=ArenaI18n.t('Choose a built-in finish for dark squares. All textures work on live, focused and replay boards.');preview();
  $('#applyDisplay').onclick=safely(async()=>{if(!$('#displayFontSize').reportValidity())return;Object.assign(displayPrefs,{hoverHelp:$('#displayHoverHelp').checked,fontSize:Number($('#displayFontSize').value),pieceSet:$('#pieceChoice').value,theme:$('#displayTheme').value,light:$('#squareLight').value,dark:$('#squareDark').value,boardMaterials:{light:$('#lightMaterial').value,dark:$('#darkMaterial').value}});$$('[data-showpanel]').forEach(c=>displayPrefs.panels[c.dataset.showpanel]={...displayPrefs.panels[c.dataset.showpanel],visible:c.checked});applyDisplay();await persistDisplay();$('#modal').close();notify(ArenaI18n.t('Appearance and workspace saved.'))});
- $('#saveLayout').onclick=safely(async()=>{const name=$('#layoutName').value.trim();if(!name)throw Error(ArenaI18n.t('Enter a name for this layout.'));displayPrefs.layouts[name]={theme:displayPrefs.theme,themeSystem:!!displayPrefs.themeSystem,accent:displayPrefs.accent,textSizes:structuredClone(displayPrefs.textSizes||{}),pieceSet:displayPrefs.pieceSet,light:displayPrefs.light,dark:displayPrefs.dark,boardMaterials:structuredClone(displayPrefs.boardMaterials||{}),split:displayPrefs.split,panels:structuredClone(displayPrefs.panels),boardCount:displayPrefs.boardCount,graphs:structuredClone(displayPrefs.graphs||[]),evaluation:structuredClone(displayPrefs.evaluation||{})};await persistDisplay();await displayDialog();notify(ArenaI18n.t('Layout saved.'))});
- $('#loadLayout').onclick=safely(async()=>{const layout=displayPrefs.layouts[$('#layoutChoice').value];if(!layout)throw Error(ArenaI18n.t('Choose a saved layout first.'));Object.assign(displayPrefs,structuredClone(layout));applyDisplay();await persistDisplay();$('#modal').close()});
+ wireSavedLayouts();
  $('#resetLayout').onclick=safely(async()=>{displayPrefs.panels={focus:{visible:true,order:0},search:{visible:true,order:1},live:{order:2}};displayPrefs.split=58;applyDisplay();await persistDisplay();$('#modal').close()});
  $('#importPieces').onclick=safely(async()=>{const paths=await browse(true);if(paths[0]){const set=await api('pieces',{folder:paths[0]});displayPrefs.pieceSet=set.id;applyDisplay();await persistDisplay();await displayDialog()}});
 };
@@ -151,3 +166,78 @@ function renderWorkerHealth(s){
  stableHtml('#healthContent',ArenaI18n.h`<div class="health-banner ${s.error?'health-problem':''}"><span class="status-orb"></span><div><strong>${s.error?ArenaI18n.t('Storage or worker needs attention'):s.maintenance?ArenaI18n.t('Cleaning tournament data'):ArenaI18n.t('Worker connected')}</strong><p>${s.error?esc(s.error):ArenaI18n.t('Moves and results are saved automatically. Recovery preserves committed results.')}</p></div></div><div class="health-grid">${statTile(ArenaI18n.t('Active games'),s.active_games,ArenaI18n.t('up to ')+s.engine_process_bound+ArenaI18n.t(' engine processes'))}${statTile(ArenaI18n.t('Peak concurrency'),s.max_active_games,ArenaI18n.t('games this session'))}${statTile(ArenaI18n.t('Available memory'),fmt(s.memory_available_gb)+ArenaI18n.t(' GiB'),ArenaI18n.t('system memory'))}${statTile(ArenaI18n.t('Worker uptime'),ArenaClocks.format(s.uptime),ArenaI18n.t('this session'))}</div><div class="storage-location"><span class="section-eyebrow">Tournament data folder</span><code>${esc(s.data_folder)}</code></div>${backupHealth(s.backup)}${s.warning?ArenaI18n.h`<p class="recovery-notice">${esc(s.warning)}</p>`:''}`);
 }
 renderBoards();updateRunControls();
+
+
+function wireSavedLayouts(){
+ const entry=$('#layoutName'),choice=$('#layoutChoice'),startup=$('#startupLayout');
+ const maximize=$('#startupMaximized'),pin=$('#pinOnSave'),notice=$('#layoutNotice');
+ const controls=$$('.layout-library :is(input,select,button)');
+ const controlsState=()=>{
+  $('#loadLayout').disabled=$('#deleteLayout').disabled=!choice.value;
+  maximize.disabled=!startup.value&&!pin.checked;
+ };
+ function refresh(selected){
+  const names=Object.keys(displayPrefs.layouts).filter(n=>n&&ArenaLayouts.valid(displayPrefs.layouts[n])).sort((a,b)=>a.localeCompare(b));
+  choice.replaceChildren(new Option(ArenaI18n.t('Choose a layout'),''),...names.map(n=>new Option(n,n)));
+  startup.replaceChildren(new Option(ArenaI18n.t('Last used layout'),''),...names.map(n=>new Option(n,n)));
+  choice.value=names.includes(selected)?selected:'';
+  startup.value=names.includes(displayPrefs.startupLayout)?displayPrefs.startupLayout:'';
+  maximize.checked=displayPrefs.startupMaximized!==false;
+  controlsState();
+ }
+ // Persist the library separately from the user's current arrangement. A failed
+ // write must not show a success notice or leave an unsaved choice selected.
+ async function commit(change,selected,message){
+  const previous=displayPrefs;
+  controls.forEach(c=>c.disabled=true);
+  try{
+   displayPrefs={...previous,...change};
+   await persistDisplay();
+   notice.textContent=message;
+  }catch(error){
+   displayPrefs=previous;notice.textContent=ArenaI18n.t('Could not save the layout.');throw error;
+  }finally{
+   controls.forEach(c=>c.disabled=false);refresh(selected);
+  }
+ }
+ refresh(displayPrefs.startupLayout);
+ choice.onchange=controlsState;pin.onchange=controlsState;
+ $('#saveLayout').onclick=safely(async()=>{
+  const name=entry.value.trim();
+  if(!name){entry.focus();throw Error(ArenaI18n.t('Enter a name for this layout.'))}
+  if(Object.hasOwn(displayPrefs.layouts,name)&&!confirm(ArenaI18n.m`Replace the saved layout “${name}”?`))return;
+  if(!$('#displayFontSize').reportValidity())return;
+  const layout=ArenaLayouts.snapshot(displayPrefs,window.ArenaDesk?.tab());
+  // Include changes in this dialog even if the user has not clicked Apply yet.
+  Object.assign(layout,{fontSize:Number($('#displayFontSize').value),theme:$('#displayTheme').value,
+   pieceSet:$('#pieceChoice').value,light:$('#squareLight').value,dark:$('#squareDark').value,
+   boardMaterials:{light:$('#lightMaterial').value,dark:$('#darkMaterial').value}});
+  if($('#themeAccent'))layout.accent=$('#themeAccent').value;
+  if($('#themeSystem'))layout.themeSystem=$('#themeSystem').checked;
+  for(const c of $$('[data-showpanel]')){
+   const key=c.dataset.showpanel;layout.panels[key]={...layout.panels[key],visible:c.checked};
+  }
+  const change={layouts:{...displayPrefs.layouts,[name]:layout}};
+  if(pin.checked)Object.assign(change,{startupLayout:name,startupMaximized:maximize.checked});
+  await commit(change,name,ArenaI18n.t('Layout saved.'));
+  entry.value='';pin.checked=false;controlsState();
+ });
+ $('#loadLayout').onclick=safely(async()=>{
+  if(!choice.value)throw Error(ArenaI18n.t('Choose a saved layout first.'));
+  displayPrefs=ArenaLayouts.restore(displayPrefs,choice.value);
+  applyDisplay();await persistDisplay();$('#modal').close();
+  if(state.tid&&window.ArenaDesk?.wantsGames())await refreshGames();
+ });
+ const deleteSelected=safely(async()=>{
+  const name=choice.value;
+  if(!name||!confirm(ArenaI18n.m`Delete the saved layout “${name}”?`))return;
+  const layouts={...displayPrefs.layouts};delete layouts[name];
+  await commit({layouts,...(displayPrefs.startupLayout===name?{startupLayout:''}:{})},'',ArenaI18n.t('Layout deleted.'));
+ });
+ $('#deleteLayout').onclick=async e=>{await deleteSelected(e);controlsState()};
+ const saveStartup=safely(async()=>{
+  await commit({startupLayout:startup.value,startupMaximized:maximize.checked},choice.value,ArenaI18n.t('Startup choice saved.'));
+ });
+ startup.onchange=saveStartup;
+ maximize.onchange=()=>{if(startup.value)saveStartup()};
+}

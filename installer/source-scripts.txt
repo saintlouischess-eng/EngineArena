@@ -7,6 +7,8 @@ verify_scale_records.py
 verify_rating_math.py
 render_arena_welcome.py
 render_user_guide.py
+validate_startup_layout.py
+validate_startup_layout.cjs
 package.ps1
 build-installer.ps1
 package-runtime-zip.py

@@ -426,7 +426,6 @@ window.ArenaDesk=(()=>{
  document.addEventListener('click',e=>{
   if(!e.target.closest)return;
   if(e.target.closest('#addGraph')&&currentTab!=='studio')select('studio',true);
-  if(e.target.closest('#loadLayout')){displayPrefs.workspaceMode='studio';select('studio')}
   if(e.target.closest('aside [data-view=overview]'))scheduleMeasure();
   if(e.target.closest('[data-focus-flip],#flipBoards')&&state.snapshot)requestAnimationFrame(()=>preview(state.snapshot));
  },true);

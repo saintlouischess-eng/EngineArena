@@ -80,3 +80,12 @@ dialog::backdrop{background:#061019bd;backdrop-filter:blur(5px)}.modal-head{padd
 #sprtPanel>p:not(.caption),#sprtPanel>details{margin:1rem 1.15rem} #sprtPanel .panel-title{flex-wrap:wrap;gap:.5rem} #sprtPanel[hidden],#sprtSetup[hidden]{display:none!important}
 
 .modal-foot .hover-help-setting{display:flex;align-items:center;gap:6px;margin:0;font-size:.85rem}
+
+/* Named tournament layouts */
+.layout-library .layout-tools {align-items:end;gap:.7rem;padding:.75rem}
+.layout-library .layout-tools>label:not(.layout-check) {min-width:min(14rem,100%);flex:1 1 16rem}
+.layout-library .layout-check {display:flex;flex:0 1 auto;min-width:0;align-items:center;gap:.45rem;color:var(--text);min-height:2.3rem}
+.layout-library .layout-check input {width:1rem;height:1rem;flex:none;margin:0;accent-color:var(--accent)}
+.layout-library .layout-tools button {min-height:2.3rem;white-space:normal;overflow-wrap:anywhere}
+.layout-library .startup-choice {border:1px solid var(--border);box-shadow:inset 3px 0 var(--accent)}
+.layout-library #layoutNotice {margin:.6rem .2rem 0;min-height:1.5em}

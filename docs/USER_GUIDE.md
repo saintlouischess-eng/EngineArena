@@ -1,4 +1,4 @@
-# Engine Arena 2.0.0 user guide
+# Engine Arena 2.0.1 user guide
 
 Build a reproducible test, follow it live and go from a rating difference to the games that produced it. Engine Arena keeps the tournament, its attempts and the rating records together in a local workspace.
 
@@ -10,7 +10,7 @@ Engine Arena runs on Windows 11 x64. The Windows desktop and local worker are in
 
 | What you have | What to open |
 | --- | --- |
-| A full installation or an older version | `EngineArenaSetup-2.0.0-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
+| A full installation or an older version | `EngineArenaSetup-2.0.1-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
 | An extract-and-run ZIP | Extract the entire ZIP into a new program folder. Launch `EngineArena.exe`. Microsoft WebView2 must be available. |
 | An existing large tournament | Open **Engine Arena Workspace Manager** from Start or **Workspace Manager.cmd** from the portable folder. Convert a copy before regular use. |
 | A new independent rating list | Choose **Start in an empty folder** in Workspace Manager. Select an empty local directory. |
@@ -68,6 +68,16 @@ The tournament header shows the active setup and state. The summary shows offici
 | **Custom layout** | Arrange, float, hide, expand and resize panels. Add graphs and reload saved layouts. |
 | **Saved** | Game records are committed to the workspace. Recovery copies update separately. |
 | **Protected** | The current game data has a verified recovery generation. |
+
+### Open a favorite layout every time
+
+1. Arrange the tournament view. Use any tab, including **Custom layout**, and adjust the panels, clocks, live boards and search statistics.
+2. Open **Display & layout** and select **Saved layouts**. Enter a name, check **Use at startup** and choose whether to **Open maximized**.
+3. Click **Save layout**. You can switch tabs or move panels during play. Next time you open this workspace, the saved arrangement returns.
+
+Choose a different **Startup layout** to switch presets, or choose **Last used layout** to stop restoring a fixed view. These choices save immediately. **Load** applies a layout once. Reusing a name asks before replacing it. Deleting the startup layout returns to the last used view.
+
+Each workspace has its own layouts. Opening a layout does not start a tournament or change engine settings, ratings or clocks. The desk adjusts to the available screen space. The live board grid appears during play.
 
 Use the sidebar toggle to give the board and tables more room. Appearance controls change theme, text size, boards, pieces, camera and panel preferences. Minimizing the desktop lowers the web interface’s memory target. Games and clocks continue in the worker.
 
@@ -191,4 +201,4 @@ For a reproducible issue, record the application version, Windows version, engin
 
 For the previous interface, see the [archived 1.12.11 guide](USER_GUIDE_1_12_11.md). It covers earlier controls for cameras, seasons, hardware and bulk editing. Use the current guide for storage and upgrades.
 
-[Release notes](RELEASE_2_0_0.md) · [Large tournament checks](SCALE_TESTING.md) · [Engine books and time forfeits](ENGINE_BOOKS_AND_TF.md) · [Hardware](HARDWARE.md) · [Build instructions](BUILDING.md)
+[Release notes](RELEASE_2_0_1.md) · [Large tournament checks](SCALE_TESTING.md) · [Engine books and time forfeits](ENGINE_BOOKS_AND_TF.md) · [Hardware](HARDWARE.md) · [Build instructions](BUILDING.md)

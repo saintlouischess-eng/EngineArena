@@ -218,6 +218,8 @@ public sealed class ArenaWindow : Window
         var cancellation = startupCancellation.Token;
         connection = await WorkerStartup.WaitAsync(worker, ready, token, errors, cancellation);
         token = connection.Token; origin = connection.Origin;
+        if (connection.Maximize && WindowState == WindowState.Normal)
+            WindowState = WindowState.Maximized;
         LogStartup("Worker connected. Initializing WebView2.");
         checkLater.Visibility = Visibility.Collapsed;
         startupMessage.Text = L.T("Loading the interface…");

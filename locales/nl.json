@@ -4957,10 +4957,17 @@
     "Checking playing conditions and saved engine settings…": "Speelomstandigheden en opgeslagen engine-instellingen controleren…",
     "Engine process": "Engineproces",
     "Reused process": "Hergebruikt proces",
-    "New process": "Nieuw proces"
-  },
-  "TF counts": "TF-telling",
-  "Official results": "Officiële resultaten",
-  "All attempts": "Alle pogingen",
-  "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts.": "TF telt de huidige officiële nederlagen door tijdsoverschrijding. Vervangen en uitgesloten resultaten tellen niet mee. Klik om alle eerdere pogingen te bekijken."
+    "New process": "Nieuw proces",
+    "Save this tournament view and its panels for this workspace. Changes during play leave saved layouts intact.": "Bewaar deze toernooiweergave en de panelen in deze werkruimte. Wijzigingen tijdens het spelen hebben geen invloed op opgeslagen indelingen.",
+    "Delete layout": "Indeling verwijderen",
+    "Startup layout": "Indeling bij opstarten",
+    "Open maximized": "Gemaximaliseerd openen",
+    "Startup choices are saved immediately.": "Opstartkeuzes worden direct opgeslagen.",
+    "Last used layout": "Laatst gebruikte indeling",
+    "Could not save the layout.": "De indeling kon niet worden opgeslagen.",
+    "Replace the saved layout “{0}”?": "Opgeslagen indeling ‘{0}’ vervangen?",
+    "Delete the saved layout “{0}”?": "Opgeslagen indeling ‘{0}’ verwijderen?",
+    "Layout deleted.": "Indeling verwijderd.",
+    "Startup choice saved.": "Opstartkeuze opgeslagen."
+  }
 }

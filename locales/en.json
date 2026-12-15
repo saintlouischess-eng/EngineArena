@@ -4956,10 +4956,17 @@
     "Checking playing conditions and saved engine settings…": "Checking playing conditions and saved engine settings…",
     "Engine process": "Engine process",
     "Reused process": "Reused process",
-    "New process": "New process"
-  },
-  "TF counts": "TF counts",
-  "Official results": "Official results",
-  "All attempts": "All attempts",
-  "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts.": "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts."
+    "New process": "New process",
+    "Save this tournament view and its panels for this workspace. Changes during play leave saved layouts intact.": "Save this tournament view and its panels for this workspace. Changes during play leave saved layouts intact.",
+    "Delete layout": "Delete layout",
+    "Startup layout": "Startup layout",
+    "Open maximized": "Open maximized",
+    "Startup choices are saved immediately.": "Startup choices are saved immediately.",
+    "Last used layout": "Last used layout",
+    "Could not save the layout.": "Could not save the layout.",
+    "Replace the saved layout “{0}”?": "Replace the saved layout “{0}”?",
+    "Delete the saved layout “{0}”?": "Delete the saved layout “{0}”?",
+    "Layout deleted.": "Layout deleted.",
+    "Startup choice saved.": "Startup choice saved."
+  }
 }

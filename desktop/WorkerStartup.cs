@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace EngineArena;
 
-internal sealed record WorkerConnection(int Port, string Token)
+internal sealed record WorkerConnection(int Port, string Token, bool Maximize = false)
 {
     public string Origin => "http://127.0.0.1:" + Port;
 }
@@ -41,7 +41,8 @@ internal static class WorkerStartup
                 !root.TryGetProperty("port", out var port) || !port.TryGetInt32(out var n) || n is < 1 or > 65535 ||
                 !root.TryGetProperty("token", out var token) || token.ValueKind != JsonValueKind.String ||
                 string.IsNullOrWhiteSpace(expectedToken) || token.GetString() != expectedToken) return null;
-            return new(n, token.GetString()!);
+            return new(n, token.GetString()!, root.TryGetProperty("maximize", out var maximize) &&
+                maximize.ValueKind == JsonValueKind.True);
         }
         catch (IOException) { return null; }
         catch (JsonException) { return null; } // Also tolerates readiness from older, non-atomic writers.

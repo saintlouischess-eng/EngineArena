@@ -4957,10 +4957,17 @@
     "Checking playing conditions and saved engine settings…": "Verificando as condições de jogo e as configurações salvas dos motores…",
     "Engine process": "Processo do motor",
     "Reused process": "Processo reutilizado",
-    "New process": "Novo processo"
-  },
-  "TF counts": "Contagem TF",
-  "Official results": "Resultados oficiais",
-  "All attempts": "Todas as tentativas",
-  "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts.": "TF conta as derrotas oficiais atuais por tempo. Resultados substituídos e excluídos não contam. Clique para consultar todas as tentativas anteriores."
+    "New process": "Novo processo",
+    "Save this tournament view and its panels for this workspace. Changes during play leave saved layouts intact.": "Salve esta vista do torneio e seus painéis neste espaço de trabalho. As alterações durante as partidas não afetam os layouts salvos.",
+    "Delete layout": "Excluir layout",
+    "Startup layout": "Layout inicial",
+    "Open maximized": "Abrir maximizado",
+    "Startup choices are saved immediately.": "As opções de inicialização são salvas imediatamente.",
+    "Last used layout": "Último layout usado",
+    "Could not save the layout.": "Não foi possível salvar o layout.",
+    "Replace the saved layout “{0}”?": "Substituir o layout salvo “{0}”?",
+    "Delete the saved layout “{0}”?": "Excluir o layout salvo “{0}”?",
+    "Layout deleted.": "Layout excluído.",
+    "Startup choice saved.": "Opção de inicialização salva."
+  }
 }

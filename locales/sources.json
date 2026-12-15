@@ -18293,5 +18293,38 @@
   ],
   "New process": [
     "arena/engine_readout.py"
+  ],
+  "Save this tournament view and its panels for this workspace. Changes during play leave saved layouts intact.": [
+    "ui/polish.js"
+  ],
+  "Delete layout": [
+    "ui/polish.js"
+  ],
+  "Startup layout": [
+    "ui/polish.js"
+  ],
+  "Open maximized": [
+    "ui/polish.js"
+  ],
+  "Startup choices are saved immediately.": [
+    "ui/polish.js"
+  ],
+  "Last used layout": [
+    "ui/polish.js"
+  ],
+  "Could not save the layout.": [
+    "ui/polish.js"
+  ],
+  "Replace the saved layout “{0}”?": [
+    "ui/polish.js"
+  ],
+  "Delete the saved layout “{0}”?": [
+    "ui/polish.js"
+  ],
+  "Layout deleted.": [
+    "ui/polish.js"
+  ],
+  "Startup choice saved.": [
+    "ui/polish.js"
   ]
 }

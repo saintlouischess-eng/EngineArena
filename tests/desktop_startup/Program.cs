@@ -22,6 +22,14 @@ if (args.Length > 0 && args[0] == "child")
 
 var root = Path.GetFullPath(args[0]); Directory.CreateDirectory(root);
 var results = new List<object>();
+var testFile = Path.Combine(root, "layout-ready.json");
+foreach (object value in new object[] { true, false, "yes", 1 })
+{
+    await File.WriteAllTextAsync(testFile, JsonSerializer.Serialize(new { port = 12345, token = "test-only", pid = 7, maximize = value }));
+    var startup = await WorkerStartup.ReadAsync(testFile, "test-only");
+    if (startup is null || startup.Maximize != (value is true)) throw new Exception("Window startup preference mismatch");
+}
+results.Add(new { name = "startup-layout-maximize", passed = true });
 async Task Run(string name, int delay, Func<Process, string, Task<string>, Handler, Task> body)
 {
     var folder = Path.Combine(root, name + "-" + Guid.NewGuid().ToString("N")); Directory.CreateDirectory(folder);
