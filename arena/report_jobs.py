@@ -55,7 +55,10 @@ class ReportJobs:
                 # recv can be large for all-engine HTML; keep it off the clocks.
                 if await asyncio.to_thread(pipe.poll, .15):
                     message = await asyncio.to_thread(pipe.recv)
-                    job.update(message)
+                    # A cancellation can arrive while the worker's final
+                    # message is in transit. It must remain terminal.
+                    if job['state'] == 'running':
+                        job.update(message)
                 elif not process.is_alive():
                     raise RuntimeError('Report process ended before returning a report')
         except asyncio.CancelledError:raise

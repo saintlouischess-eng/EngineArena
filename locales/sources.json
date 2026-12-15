@@ -18245,5 +18245,17 @@
   ],
   "Saved move not found.": [
     "arena/replay.py"
+  ],
+  "Rating configuration references": [
+    "arena/pgn_options.py"
+  ],
+  "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts.": [
+    "ui/standings-plus.js"
+  ],
+  "Explain rank": [
+    "ui/standings-plus.js"
+  ],
+  "Panel text size": [
+    "ui/appearance-plus.js"
   ]
 }

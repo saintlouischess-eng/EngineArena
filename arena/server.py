@@ -381,7 +381,8 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
                 report_cache.clear()
         return web.json_response(result)
     async def engine_failures(request):
-        return web.json_response(await db.call('engine_failures',request.match_info['tid'],int(request.match_info['slot']),request.query.get('reason','timeout'),int(request.query.get('offset',0))))
+        from .reliability import read_page
+        return web.json_response(await asyncio.to_thread(read_page,db.store.path,request.match_info['tid'],int(request.match_info['slot']),request.query.get('reason','timeout'),int(request.query.get('offset',0))))
 
     async def games(request):
         from .history import read_game_page
@@ -429,7 +430,9 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
         row=await db.call('one','SELECT id FROM games WHERE tid=? AND number=?',(request.match_info['tid'],number-1))
         if not row:raise ValueError('This game has not been scheduled yet')
         return web.json_response({'id':row['id']})
-    async def h2h(request):return web.json_response(await db.call('h2h_page',request.match_info['tid'],int(request.match_info['slot']),int(request.query.get('offset',0)),request.query.get('q',''),confidence(request)))
+    async def h2h(request):
+        from .standings import read_opponents
+        return web.json_response(await asyncio.to_thread(read_opponents,db.store.path,request.match_info['tid'],int(request.match_info['slot']),int(request.query.get('offset',0)),request.query.get('q',''),confidence(request)))
     async def crosstable(request):
         from .reports import crosstable as calculate
         return web.json_response(await asyncio.to_thread(calculate,db.store.path,request.match_info['tid'],int(request.query.get('row',0)),int(request.query.get('column',0)),request.query.get('q',''),confidence(request)))
@@ -465,7 +468,10 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
         q=dict(request.query)
         if q.get('view')=='lists':return web.json_response(await db.call('rating_center_call','listing'))
         if q.get('view')=='exclusions':return web.json_response(await db.call('rating_center_call','exclusions',q.get('pool','main'),int(q.get('offset',0))))
-        if q.get('view')=='sources':return web.json_response(await db.call('rating_center_call','sources',q.get('pool','main'),q.get('q',''),int(q.get('offset',0))))
+        if q.get('view')=='sources':
+            from .rating_center import sources
+            from .standings import read_committed
+            return web.json_response(await asyncio.to_thread(read_committed,db.store.path,sources,q.get('pool','main'),q.get('q',''),int(q.get('offset',0))))
         from .rating_center_report import report,history
         result=await calculate_in_background(history if q.get('view')=='history' else report,str(db.store.path),q)
         if q.get('export') in ('txt','csv'):
@@ -505,16 +511,20 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
         if request.method=='DELETE':await report_jobs.cancel(ident)
         return web.json_response(report_jobs.status(ident))
     async def opening_report(request):
-        from .reports import opening_report as calculate
+        from .reports import opening_report as calculate, opening_csv
         tid=request.match_info['tid'];slot=int(request.query.get('slot',-1));offset=int(request.query.get('offset',0));export=request.query.get('export','')
         if export not in ('','csv','json'):raise ValueError('Unknown opening export')
         async with report_lock:
             rev=await db.call('one','SELECT revision FROM report_revisions WHERE tid=?',(tid,));key=(tid,slot,offset,rev['revision'] if rev else 0)
-            if not export and key in report_cache:
-                result=report_cache[key];report_cache.move_to_end(key)
+            cached=report_cache.get(key)
+            # An export may reuse a complete first page of this exact official
+            # revision. Never turn a partial page into a truncated export.
+            if cached is not None and (not export or (offset==0 and len(cached['openings'])==cached['total_openings'])):
+                result=opening_csv(cached) if export=='csv' else cached
+                report_cache.move_to_end(key)
             else:
                 result=await asyncio.to_thread(calculate,db.store.path,tid,slot,offset,50,export)
-                if not export:
+                if not export or (export=='json' and not offset and result['total_openings']<=50):
                     key=(tid,slot,offset,result['revision']);report_cache[key]=result;report_cache.move_to_end(key)
                     while len(report_cache)>8:report_cache.popitem(last=False)
         if export=='csv':return web.Response(text=result,content_type='text/csv',headers={'Content-Disposition':'attachment; filename="opening-results.csv"'})

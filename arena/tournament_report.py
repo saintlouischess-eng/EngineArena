@@ -63,7 +63,8 @@ def render(path,tid,confidence=95,all_engines=False,technical=True):
         from .opening_catalog import expand
         settings=expand(db,tid,json.loads(t['settings']));participants=view.one('SELECT count(*) n FROM participants WHERE tid=?',(tid,))['n']
         from .rr_roster import standing_slots
-        participants=len(standing_slots(settings,participants))
+        all_slots=standing_slots(settings,participants)
+        participants=len(all_slots)
         event_context=settings.get('event_context')
         event_member=view.one('SELECT valid FROM event_children WHERE tid=?',(tid,)) if event_context else None
         custom_rows=[]
@@ -110,8 +111,17 @@ def render(path,tid,confidence=95,all_engines=False,technical=True):
             from .engine_readout import collect as technical_readouts
             # Numerical measurements do not depend on language or confidence.
             # Reuse the expensive scan when only report presentation changes.
-            technical_key=report_cache.snapshot_key(view,['technical',tid,sorted(x['rank']['slot'] for x in standings)]) if t['state']=='completed' else None
+            selected=sorted(x['rank']['slot'] for x in standings)
+            technical_key=report_cache.snapshot_key(view,['technical',tid,selected]) if t['state']=='completed' else None
             data=report_cache.read_technical(path,technical_key)
+            # A full field is also sufficient for a first-50 report. Index by
+            # the actual participating slots, including retained withdrawals.
+            if data is None and technical_key and len(selected)<participants:
+                full_key=report_cache.snapshot_key(view,['technical',tid,all_slots])
+                full=report_cache.read_technical(path,full_key)
+                if full is not None and all(slot in full for slot in selected):
+                    data={slot:full[slot] for slot in selected}
+                del full
             if data is None:
                 data=technical_readouts(view,tid,settings,standings,evidence['sessions'])
                 report_cache.write_technical(path,technical_key,data)

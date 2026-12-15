@@ -10,9 +10,10 @@ from pathlib import Path
 import uuid
 
 # Numerical-summary version. Bump when measurements or their structure change.
-VERSION = 3
+VERSION = 4
 # Presentation changes must refresh HTML without forcing another move scan.
 RENDER_VERSION = 17
+MAX_FILE = 16 * 1024 * 1024
 
 
 def key(view, tid, confidence, all_engines, technical):
@@ -27,10 +28,28 @@ def snapshot_key(view, options):
     return hashlib.sha256(json.dumps([VERSION,version,options],sort_keys=True).encode()).hexdigest()
 
 
+def _fingerprint(cache_key, value):
+    """Catch partial writes, copied entries and disk corruption before reuse."""
+    digest = hashlib.sha256(cache_key.encode('ascii'))
+    digest.update(value.encode('utf-8'))
+    return digest.hexdigest()
+
+
+def _load(path, cache_key, suffix):
+    file = Path(path).parent / 'report-cache' / (cache_key + suffix)
+    if file.stat().st_size > MAX_FILE:
+        return None
+    text = file.read_bytes().decode('utf-8')
+    header, separator, payload = text.partition('\n')
+    if not separator or header != '<!-- ' + _fingerprint(cache_key, payload) + ' -->':
+        return None
+    return payload
+
+
 def read_technical(path, cache_key):
     if not cache_key:return None
     try:
-        value=json.loads((Path(path).parent/'report-cache'/(cache_key+'.json')).read_text(encoding='utf-8'))
+        value=json.loads(_load(path, cache_key, '.metrics'))
         return {int(k):v for k,v in value.items()}
     except (OSError,ValueError,TypeError,AttributeError):return None
 
@@ -38,27 +57,27 @@ def read_technical(path, cache_key):
 def write_technical(path, cache_key, value):
     try:encoded=json.dumps(value,ensure_ascii=False,allow_nan=False)
     except (ValueError,TypeError):return
-    write(path,cache_key,encoded,suffix='.json')
+    write(path,cache_key,encoded,suffix='.metrics')
 
 
 def read(path, cache_key):
     if not cache_key:
         return None
     try:
-        value = (Path(path).parent / 'report-cache' / (cache_key + '.html')).read_text(encoding='utf-8')
-        return value if value.endswith('</body></html>') else None
+        value = _load(path, cache_key, '.html')
+        return value if value and value.endswith('</body></html>') else None
     except (OSError, UnicodeError):
         return None
 
 
 def write(path, cache_key, value, suffix='.html'):
-    if not cache_key or len(value.encode('utf-8')) > 16 * 1024 * 1024:
+    if not cache_key or len(value.encode('utf-8')) + 74 > MAX_FILE:
         return
     folder = Path(path).parent / 'report-cache'
     temporary = folder / (uuid.uuid4().hex + '.tmp')
     try:
         folder.mkdir(exist_ok=True)
-        temporary.write_text(value, encoding='utf-8')
+        temporary.write_bytes(('<!-- ' + _fingerprint(cache_key, value) + ' -->\n' + value).encode('utf-8'))
         os.replace(temporary, folder / (cache_key + suffix))
         for old in sorted(folder.glob('*'+suffix), key=lambda p: p.stat().st_mtime_ns, reverse=True)[4:]:
             old.unlink(missing_ok=True)
@@ -70,5 +89,5 @@ def write(path, cache_key, value, suffix='.html'):
 
 
 def clear(folder):
-    for suffix in ('.html','.json'):
+    for suffix in ('.html','.json','.metrics'):
         for path in (Path(folder) / 'report-cache').glob('*'+suffix):path.unlink(missing_ok=True)

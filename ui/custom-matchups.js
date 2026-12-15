@@ -15,7 +15,11 @@ function installCustomMatchups(){
  let offset=0;
  const refresh=()=>$('#tname').refreshSetup?.();
  $('#customPairs').oninput=refresh;
- $('#customAdd').onclick=()=>{$('#customPairs').value+=($('#customPairs').value.trim()?'\n':'')+[$('#customA').value,$('#customB').value,$('#customCount').value].join(' ');refresh()};
+ $('#customAdd').onclick=()=>{
+  const pairs=$('#customPairs');
+  pairs.value+=(pairs.value.trim()?'\n':'')+[$('#customA').value,$('#customB').value,$('#customCount').value].join(' ');
+  pairs.dispatchEvent(new Event('input',{bubbles:true}));
+ };
  const names=async()=>{const node=$('#customNames'),rows=await api('selected-participants',{...tournamentParticipantPayload(),offset});if(node!==$('#customNames'))return;node.innerHTML=rows.map(p=>`<div>#${p.slot+1} ${esc(p.name)}</div>`).join('');$('#customPrev').disabled=!offset;$('#customNext').disabled=offset+50>=tournamentParticipantCount()};
  $('#customPrev').onclick=safely(async()=>{offset=Math.max(0,offset-50);await names()});$('#customNext').onclick=safely(async()=>{offset+=50;await names()});
  $('#customNames').closest('details').ontoggle=safely(names);

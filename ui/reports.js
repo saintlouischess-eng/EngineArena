@@ -29,8 +29,35 @@ async function showTournamentReport({all=false,technical=false,performance=false
   finally{$('#modal').removeEventListener('close',closed);await cancel()}
   if(!alive())return;
   $('#cancelReport')?.remove();
-  const frame=document.createElement('iframe');frame.title=ArenaI18n.t('Tournament report preview');frame.className='report-preview';frame.setAttribute('sandbox','');root.replaceWith(frame);
-  let exportHtml=r.html;const refreshView=()=>{const doc=new DOMParser().parseFromString(r.html,'text/html');if(!$('#reportIncludePerformance').checked)doc.querySelectorAll('[data-report-performance]').forEach(e=>e.remove());exportHtml='<!doctype html>\n'+doc.documentElement.outerHTML;frame.srcdoc=exportHtml;delete frame.dataset.fontSize;if(typeof applyTextSizes==='function')applyTextSizes()};$('#reportIncludePerformance').onchange=refreshView;refreshView();
+  // Build the complete sandboxed document before attaching it. In Chromium a
+  // newly attached about:blank iframe immediately navigated twice via srcdoc
+  // can finish with the correct DOM and an empty, zero-height document.
+  let mount=root,exportHtml;
+  const host=root.closest('.modal-body');
+  function refreshView(){
+    const doc=new DOMParser().parseFromString(r.html,'text/html');
+    if(!$('#reportIncludePerformance').checked){
+      doc.querySelectorAll('[data-report-performance]').forEach(e=>e.remove());
+    }
+    // Save the unmodified document size. The text control only affects previews.
+    exportHtml='<!doctype html>\n'+doc.documentElement.outerHTML;
+    const size=Math.max(11,Math.min(28,parseInt(host?.style.getPropertyValue('--panel-text-size'),10)||14));
+    const style=doc.createElement('style');
+    style.id='panelFontOverride';
+    style.textContent='body,table{font-size:'+size+'px!important}';
+    doc.head.append(style);
+    const frame=document.createElement('iframe');
+    frame.title=ArenaI18n.t('Tournament report preview');
+    frame.className='report-preview';
+    frame.setAttribute('sandbox','');
+    frame.dataset.fontSize=String(size);
+    frame.addEventListener('arena-report-resize',refreshView);
+    frame.srcdoc='<!doctype html>\n'+doc.documentElement.outerHTML;
+    mount.replaceWith(frame);
+    mount=frame;
+  }
+  $('#reportIncludePerformance').onchange=refreshView;
+  refreshView();
   $('#tournamentReportText').disabled=false;$('#tournamentReportText').onclick=()=>textExport(ArenaI18n.t('Tournament report'),()=>htmlReportText(exportHtml),{name:'tournament-report-'+tid});
   $('#saveTournamentReport').disabled=false;$('#saveTournamentReport').onclick=()=>download('engine-arena-report-'+tid+'.html',exportHtml,'text/html');
 }

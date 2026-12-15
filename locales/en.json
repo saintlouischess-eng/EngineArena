@@ -4940,7 +4940,11 @@
     "Start": "Start",
     "Choose a saved attempt.": "Choose a saved attempt.",
     "The selected game is still in progress.": "The selected game is still in progress.",
-    "Saved move not found.": "Saved move not found."
+    "Saved move not found.": "Saved move not found.",
+    "Rating configuration references": "Rating configuration references",
+    "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts.": "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts.",
+    "Explain rank": "Explain rank",
+    "Panel text size": "Panel text size"
   },
   "TF counts": "TF counts",
   "Official results": "Official results",

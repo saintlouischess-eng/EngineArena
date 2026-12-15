@@ -29,7 +29,16 @@ function textSize(host,key,heading){
  }
  applyTextSize(host,key);
 }
-function applyTextSize(host,key){const value=Math.max(11,Math.min(28,Number(displayPrefs.textSizes?.[key])||14));host.style.setProperty('--panel-text-size',value+'px');document.querySelectorAll(`[data-text-control="${key}"] input`).forEach(el=>{if(el!==document.activeElement)el.value=value});for(const frame of host.querySelectorAll('iframe')){if(frame.srcdoc&&frame.dataset.fontSize!==String(value)){const doc=new DOMParser().parseFromString(frame.srcdoc,'text/html');let style=doc.querySelector('#panelFontOverride');if(!style){style=doc.createElement('style');style.id='panelFontOverride';doc.head.append(style)}style.textContent=`body,table{font-size:${value}px!important}`;frame.dataset.fontSize=String(value);frame.srcdoc='<!doctype html>'+doc.documentElement.outerHTML}}}
+function applyTextSize(host,key){
+ const value=Math.max(11,Math.min(28,Number(displayPrefs.textSizes?.[key])||14));
+ host.style.setProperty('--panel-text-size',value+'px');
+ document.querySelectorAll('[data-text-control="'+key+'"] input').forEach(el=>{
+  if(el!==document.activeElement)el.value=value;
+ });
+ for(const frame of host.querySelectorAll('iframe.report-preview')){
+  if(frame.dataset.fontSize!==String(value))frame.dispatchEvent(new Event('arena-report-resize'));
+ }
+}
 
 function applyTextSizes(){$$('[data-text-panel]').forEach(host=>applyTextSize(host,host.dataset.textPanel))}
 for(const key of ['standings','games'])textSize(panels[key],key,panels[key].querySelector('.panel-title'));

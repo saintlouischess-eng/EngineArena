@@ -32,15 +32,25 @@ def tf_source(db):
 
 def page(store,tid,slot,reason='timeout',offset=0,limit=50):
     if reason not in REASONS or offset<0:raise ValueError('Invalid engine failure filter')
-    profile=store.participant(tid,slot)
+    profile=store.one("SELECT json_extract(profile,'$.name') name FROM participants WHERE tid=? AND slot=?",(tid,slot))
+    if not profile:raise ValueError('Tournament participant not found')
     rows=store.rows('SELECT reason,attempts,official FROM engine_failures WHERE tid=? AND slot=?',(tid,slot))
-    items=store.rows('''SELECT g.id game,g.number,a.id attempt,a.seq,a.mode,a.result,a.reason,a.detail,a.ended,
+    total=next((r['attempts'] for r in rows if r['reason']==reason),0)
+    # A zero count needs no attempt reads. The explicit IN predicate also
+    # lets SQLite use attempts_failures for a non-empty, parameterized filter.
+    items=[] if offset>=total else store.rows(f'''SELECT g.id game,g.number,a.id attempt,a.seq,a.mode,a.result,a.reason,a.detail,a.ended,
         (g.official=a.id AND g.invalid=0) official,g.invalid,
         json_extract(w.profile,'$.name') white,json_extract(b.profile,'$.name') black
-        FROM attempts a JOIN games g ON g.id=a.gid
+        FROM attempts a CROSS JOIN games g ON g.id=a.gid
         JOIN participants w ON w.tid=g.tid AND w.slot=g.white JOIN participants b ON b.tid=g.tid AND b.slot=g.black
-        WHERE g.tid=? AND a.reason=? AND a.mode!='diagnostic' AND a.result IN ('1-0','0-1')
+        WHERE g.tid=? AND a.reason IN ({LABELS}) AND a.reason=? AND a.mode!='diagnostic' AND a.result IN ('1-0','0-1')
         AND CASE a.result WHEN '0-1' THEN g.white ELSE g.black END=?
         ORDER BY a.ended DESC,a.id LIMIT ? OFFSET ?''',(tid,reason,slot,min(100,max(1,limit)),offset))
     return {'name':profile['name'],'slot':slot,'reason':reason,'counts':rows,'items':items,
-        'total':next((r['attempts'] for r in rows if r['reason']==reason),0),'offset':offset}
+        'total':total,'offset':offset}
+
+
+def read_page(path,tid,slot,reason='timeout',offset=0,limit=50):
+    """Read counts and details together, without occupying the game writer."""
+    from .standings import read_committed
+    return read_committed(path, page, tid,slot,reason,offset,limit)

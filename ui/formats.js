@@ -15,6 +15,7 @@ function participantPrompt(n,format,candidates){
  if(['match','sprt'].includes(format)&&n!==2)return ArenaI18n.t('Select exactly two engines for this format.');
  if(format!=='self_play'&&n<2)return ArenaI18n.t('Select at least two engines.');
  if(format==='gauntlet'&&!(candidates>0&&candidates<n))return ArenaI18n.t('Mark at least one candidate and one opponent.');
+ if(format==='custom'&&!$('#customPairs')?.value.trim())return ArenaI18n.t('Add at least one custom matchup.');
  return '';
 }
 newTournament=async function(draft=null){

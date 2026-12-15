@@ -7,7 +7,7 @@ body.ea-suite:has(#overview:not([hidden],[data-desk=studio])) main {padding-bott
  border:1px solid var(--border);border-radius:var(--radius);
  box-shadow:var(--shadow);overflow:visible;flex-wrap:wrap;
 }
-#overview .tournament-selection {display:flex;align-items:center;gap:.83rem;min-width:0;flex:1 1 340px;flex-wrap:nowrap}
+#overview .tournament-selection {display:flex;align-items:center;gap:.83rem;min-width:0;flex:1 1 max(20rem,340px);flex-wrap:nowrap;container:ea-selection / inline-size}
 #overview #tournamentPicker {
  height:2.7rem;min-height:2.7rem;min-width:9rem;max-width:min(31vw,44rem);width:auto;flex:1 1 19rem;
  padding:.44rem 2.1rem .53rem .8rem;font-size:1.06rem;line-height:1.4;font-weight:640;letter-spacing:-.014em;
@@ -24,7 +24,13 @@ body.ea-suite:has(#overview:not([hidden],[data-desk=studio])) main {padding-bott
 #overview #pause {background:var(--accent);border-color:transparent;font-weight:650;color:var(--dark)}
 body.light #overview #pause {color:white}
 #overview .tournament-run button,#overview .reports-menu>summary,#overview .ea-actions>summary {min-height:2.56rem;font-size:.9rem;display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.35;padding:.52rem .95rem;border-radius:8px}
-#overview .ea-conditions {display:flex;align-items:center;gap:.48rem;color:var(--muted);font-size:var(--ea-small);white-space:nowrap}
+#overview .ea-conditions {display:flex;align-items:center;gap:.48rem;color:var(--muted);font-size:var(--ea-small);white-space:nowrap;min-width:0}
+#overview .ea-conditions span {overflow:hidden;text-overflow:ellipsis}
+@container ea-selection (max-width:30rem) {
+ #overview .ea-conditions {display:none}
+ #overview #tournamentPicker {min-width:min(9rem,50%)}
+ #overview #tournamentState {overflow-wrap:anywhere;white-space:normal;flex-shrink:1;min-width:0}
+}
 #overview .ea-conditions .ea-icon {width:1.08rem}
 #overview button.ea-safe {border-color:transparent;background:transparent;box-shadow:none;padding:.36rem .48rem;color:var(--ea-good);font-size:.84rem;white-space:nowrap}
 #overview button.ea-safe:hover {background:var(--ea-glow)}
@@ -48,6 +54,16 @@ body.light #overview #pause {color:white}
  flex:none;margin:0;max-width:none;width:100%;box-shadow:none;justify-content:flex-start;padding:.55rem .8rem;overflow-wrap:anywhere;
 }
 #overview :is(.ea-actions-menu,.reports-menu-items) button:not(:disabled):hover {background:var(--raised);color:var(--accent)}
+#overview .reports-menu-items .ea-standing-files {
+ display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.35rem;
+ margin-top:.2rem;padding:.35rem .3rem .25rem;border-top:1px solid var(--border)
+}
+#overview .reports-menu-items .ea-standing-files .ea-menu-label {grid-column:1/-1;padding:.25rem .2rem}
+#overview .reports-menu-items .ea-standing-files button {
+ min-width:0;justify-content:center;text-align:center;padding:.35rem .22rem;font-size:.88rem;
+ border:1px solid var(--border);background:var(--raised);border-radius:7px
+}
+#overview .reports-menu-items .ea-standing-files button:hover {border-color:var(--accent)}
 #overview .ea-actions-menu :is(#cancel,#deleteTournament):not(:disabled) {color:var(--danger)}
 #overview .ea-actions-menu #formatStatus {white-space:normal;padding:.61rem .78rem;color:var(--muted);font-size:.84rem;margin:0;border-bottom:1px solid var(--border)}
 .ea-menu-label {font-size:.77rem;color:var(--muted);font-weight:650;padding:7px 11px}
@@ -57,7 +73,7 @@ body.light #overview #pause {color:white}
 #overview #tournamentNote:not(.ea-has-warning) {display:none}
 #overview #tournamentNote.ea-has-warning {background:color-mix(in srgb,var(--ea-honey) 7%,var(--panel));border:1px solid color-mix(in srgb,var(--ea-honey) 28%,var(--border));color:var(--text);border-radius:8px;padding:8px 14px;margin-top:10px;line-height:1.5}
 #overview .ea-race {
- display:flex;flex-direction:column;position:relative;gap:0;overflow:visible;
+ display:flex;flex-direction:column;position:relative;gap:0;overflow:visible;container:ea-score / inline-size;
  border:1px solid var(--border);border-radius:var(--radius);background:var(--panel);
 }
 #overview .ea-race .metrics {
@@ -77,6 +93,7 @@ body.light #overview #pause {color:white}
 #overview .ea-race .metrics article>.ea-limit {display:inline-block;margin:0 0 0 .25rem;font-size:.98rem;color:var(--muted);font-weight:450}
 #overview .ea-race .metrics article>small {display:none}
 #overview .ea-race .metrics .ea-capacity {display:block;position:absolute;top:50%;right:1rem;transform:translateY(-50%);z-index:9}
+#overview .ea-race .metrics article:has(.ea-capacity) {padding-right:3.45rem}
 #overview .ea-capacity>summary {height:2.04rem;min-height:0;width:2.04rem;border-radius:7px;background:var(--surface-soft)}
 #overview .ea-capacity>summary svg {width:1.02rem;height:1.02rem}
 #overview .ea-capacity-popup {right:-8px;min-width:18rem;padding:.95rem}
@@ -234,8 +251,9 @@ body.light #overview .ea-balance {--white-result:#c0d0e4;--black-result:#233550}
  display:grid;flex:1 1 0;grid-template-rows:auto auto minmax(180px,1fr) auto;align-items:center;
  padding:11px 16px 14px;gap:.55rem;min-height:310px;
 }
-.ea-finish-title {display:flex;align-items:center;gap:.8rem;color:var(--muted);font-size:.89rem}
-.ea-finish-title .ea-finish-score {margin-left:auto;color:var(--text);font-size:1.04rem;letter-spacing:.045em}
+.ea-finish-title {display:flex;align-items:center;flex-wrap:wrap;gap:.35rem .72rem;color:var(--muted);font-size:.89rem;min-width:0}
+.ea-finish-title span {overflow-wrap:anywhere}
+.ea-finish-title .ea-finish-score {margin-left:auto;white-space:nowrap;color:var(--text);font-size:1.04rem;letter-spacing:.045em}
 .ea-finish-title .subtle {color:var(--accent);font-size:.88rem;min-height:0;padding:.28rem .46rem}
 .ea-frozen-board {container-type:size;width:100%;height:100%;min-height:0;display:grid;place-items:center}
 .ea-frozen-board .board {width:min(100cqw,100cqh);height:min(100cqw,100cqh);max-width:100%;border-radius:6px;overflow:hidden}
@@ -296,6 +314,22 @@ body.light #overview .ea-balance {--white-result:#c0d0e4;--black-result:#233550}
  #overview .tournament-progress {flex-wrap:wrap}
  #overview .tournament-selection {flex-basis:100%}
  #overview .tournament-toolbar {gap:5px}
+}
+/* Respond to the workspace width in the player's chosen text size. Display
+   scaling and the sidebar can change it without changing the outer window. */
+@container ea-score (max-width:62rem) {
+ #overview .ea-race .metrics {grid-template-columns:minmax(0,1.25fr) minmax(0,1.12fr) minmax(0,1fr)}
+ #overview .ea-race .metrics article.ea-rate {display:none}
+ #overview .ea-race .metrics article.ea-balance {grid-column:1/-1;border:0;margin-top:.8rem}
+ #overview .ea-result-bar {margin-top:.46rem}
+ #overview .ea-race .metrics article>label {overflow-wrap:anywhere}
+ #overview .ea-progress,.ea-suite #overview .tournament-progress {flex-wrap:wrap}
+}
+@container ea-score (max-width:32rem) {
+ #overview .ea-race .metrics {grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #overview .ea-race .metrics .ea-counter:nth-child(3) {display:none}
+ #overview .ea-race .metrics article {padding-inline:.64rem}
+ #overview .ea-balance .ea-wdl {flex-wrap:wrap}
 }
 /* Dense history still exposes actual post-move clocks. Move-specific
    explanations and the full rules remain available in the replay sheet. */

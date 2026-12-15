@@ -16,7 +16,7 @@ newTournament=async function(draft=null){
   const shared=$('#openingPreset option[value=round]'),suite=$('#openingPreset option[value=cycle]');
   shared.textContent=ko?ArenaI18n.t('KO: shared sequence; new opening each ')+(paired?'pair':'game'):ArenaI18n.t('One shared position per round');
   shared.disabled=$('#tformat').value==='custom';
-  if(shared.disabled&&$('#openingPreset').value==='round')$('#openingPreset').value='pair';
+  if(shared.disabled&&$('#openingPreset').value==='round')$('#openingPreset').value=paired?'pair':'game';
   const recordedCycle=ko&&tournamentDraft?.settings.opening_policy==='cycle';
   suite.hidden=suite.disabled=ko&&!recordedCycle;
   if(ko&&!recordedCycle&&$('#openingPreset').value==='cycle')$('#openingPreset').value='round';
@@ -44,10 +44,14 @@ newTournament=async function(draft=null){
  const schedule=()=>{explain();++revision;clearTimeout(timer);node.textContent=ArenaI18n.t('Updating opening capacity…');timer=setTimeout(analyze,300)};
  $('#analyzeOpenings').reschedule=schedule;
  $('#openingPreset').onchange=()=>{const p=$('#openingPreset').value;if(p==='game')$('#tpaired').checked=false;else if(p==='pair')$('#tpaired').checked=true;$('#tpaired').dispatchEvent(new Event('change',{bubbles:true}));explain();schedule()};
- $('#tpaired').addEventListener('change',()=>{if($('#openingPreset').value==='game'&&$('#tpaired').checked){$('#openingPreset').value='pair';explain()}});
- for(const id of ['topeningSource','tsavedPosition','tfile960','topening','tdepth','tseed','torder','tpaired','tformat','tcycles','trounds','tcandidates','tpreset','fknockout','fplayoffLimit','fplayoffCycles','fdistance']){
+ $('#tpaired').addEventListener('change',()=>{
+  const preset=$('#openingPreset');
+  if(['game','pair'].includes(preset.value))preset.value=$('#tpaired').checked?'pair':'game';
+ });
+ for(const id of ['topeningSource','tsavedPosition','tfile960','topening','tdepth','tseed','torder','tpaired','tformat','tcycles','trounds','tcandidates','tpreset','fknockout','fplayoffLimit','fplayoffCycles','fdistance','customPairs']){
   $('#'+id)?.addEventListener('change',schedule);if($('#'+id)?.matches('input'))$('#'+id).addEventListener('input',schedule);
  }
+ $('#customPairs')?.addEventListener('input',schedule);
  const browseButton=$('[data-browse=topening]'),oldBrowse=browseButton.onclick;
  browseButton.onclick=async e=>{await oldBrowse(e);schedule()};
  $('#koConfig')?.addEventListener('ko-settings-change',schedule);

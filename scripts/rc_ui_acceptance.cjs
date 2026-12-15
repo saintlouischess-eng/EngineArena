@@ -31,9 +31,27 @@ const {chromium}=require(path.join(process.env.USERPROFILE,'.cache/codex-runtime
    assert.equal(await page.locator('#modal').evaluate(e=>e.scrollWidth>e.clientWidth+2),false);
    await page.locator('#modal [data-close]').first().click();
    await page.evaluate(()=>showTournamentReport({technical:true}));await page.waitForSelector('iframe.report-preview');
-   const frame=page.frames().find(f=>f.parentFrame());await frame.waitForSelector('h1');
-   assert.equal(await frame.locator('html').getAttribute('lang'),language);
-   assert.ok(await frame.locator('table').count()>5);
+   async function checkPreview(){
+    const element=await page.locator('iframe.report-preview').elementHandle();
+    const frame=await element.contentFrame();
+    await frame.waitForSelector('h1',{state:'visible'});
+    assert.equal(await frame.locator('html').getAttribute('lang'),language);
+    assert.ok(await frame.locator('table').count()>5);
+    assert.ok(await frame.evaluate(()=>innerHeight>0&&document.documentElement.scrollHeight>100&&document.querySelector('h1').offsetHeight>0));
+    assert.equal(await element.getAttribute('sandbox'),'');
+    return frame;
+   }
+   await checkPreview();
+   for(const size of [21,14]){
+    const field=page.locator('#modal .panel-text-size input');
+    await field.fill(String(size));await field.press('Tab');
+    const frame=await checkPreview();
+    assert.equal(await frame.evaluate(()=>getComputedStyle(document.body).fontSize),size+'px');
+   }
+   await page.locator('#reportIncludePerformance').check();
+   assert.ok(await (await checkPreview()).locator('[data-report-performance]').count());
+   await page.locator('#reportIncludePerformance').uncheck();
+   assert.equal(await (await checkPreview()).locator('[data-report-performance]').count(),0);
    await page.locator('#tournamentReportText').click();await page.waitForSelector('#textExportPreview');
    const txt=await page.locator('#textExportPreview').inputValue();assert.ok(txt.length>1000);
    await page.locator('#modal [data-close]').first().click();

@@ -4941,7 +4941,11 @@
     "Start": "Début",
     "Choose a saved attempt.": "Choisissez un essai enregistré.",
     "The selected game is still in progress.": "La partie sélectionnée est en cours.",
-    "Saved move not found.": "Coup enregistré introuvable."
+    "Saved move not found.": "Coup enregistré introuvable.",
+    "Rating configuration references": "Références de configuration du classement",
+    "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts.": "TF compte les pertes au temps officiellement retenues. Les résultats remplacés ou exclus sont ignorés. Cliquez pour examiner toutes les tentatives passées.",
+    "Explain rank": "Expliquer le rang",
+    "Panel text size": "Taille du texte du panneau"
   },
   "TF counts": "Comptage TF",
   "Official results": "Résultats officiels",

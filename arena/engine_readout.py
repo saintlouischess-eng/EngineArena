@@ -63,13 +63,20 @@ def _collect(view,tid,settings,displayed,sessions,streams):
     defaults={slot:standard(profile) for slot,profile in profiles.items()}
     query = '''SELECT g.white,g.black,g.opening,a.id aid,a.result,a.reason,'''+fields+'''
         FROM games g JOIN attempts a ON a.id=g.official '''+joins+'''
-        WHERE g.tid=? AND g.invalid=0 AND
+        WHERE g.tid=? AND g.invalid=0 AND g.official IS NOT NULL AND
         (g.white IN (SELECT value FROM json_each(?)) OR g.black IN (SELECT value FROM json_each(?)))
         ORDER BY g.number'''
     slots = json.dumps(list(profiles))
     grouped = {}
     session_map = {s['id']: i for i, s in enumerate(sessions, 1)}
-    total=view.one('SELECT coalesce(sum(n),0) n FROM game_counts WHERE tid=? AND invalid=0 AND has_official=1',(tid,))['n']
+    # The first-50 option can touch a small fraction of the event. Count a
+    # game between two displayed engines once, just like the loop below.
+    if len(profiles) < view.one('SELECT count(*) n FROM participants WHERE tid=?',(tid,))['n']:
+        total=view.one('''SELECT count(*) n FROM games WHERE tid=? AND invalid=0 AND official IS NOT NULL AND
+            (white IN (SELECT value FROM json_each(?)) OR black IN (SELECT value FROM json_each(?)))''',
+            (tid,slots,slots))['n']
+    else:
+        total=view.one('SELECT coalesce(sum(n),0) n FROM game_counts WHERE tid=? AND invalid=0 AND has_official=1',(tid,))['n']
     done=0
     progress(done,total)
     for row in view.db.execute(query, (tid, slots, slots)):

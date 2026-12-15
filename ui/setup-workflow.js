@@ -89,7 +89,9 @@
    $('#tcontrol').innerHTML=tcEditor('ttc',value.control);wireTc('ttc');
    $$('[data-tiebreak]').forEach((e,i)=>e.value=value.ties?.[i]||'');
    await name.refreshSetup();$('#koConfig').loadSetup(value.ko);
-   for(const id of ['topeningSource','openingPreset','scheduleOrder','koControlMode','autoPgnEnabled'])document.getElementById(id)?.dispatchEvent(new Event('change',{bubbles:true}));
+   // Restoring a form is not the same as choosing a new preset. The stored
+   // paired flag takes precedence, including in older 'pair' + unpaired drafts.
+   for(const id of ['topeningSource','tpaired','tScheduleOrder','koControlMode','autoPgnEnabled'])document.getElementById(id)?.dispatchEvent(new Event('change',{bubbles:true}));
   }else if(draft?.id&&draft.settings.format==='gauntlet'){
    for(let start=0;start<draft.settings.candidates;start+=50){const rows=await api('selected-participants',{...oldPayload(),offset:start});for(const p of rows)if(p.slot<draft.settings.candidates)session.candidates.add(p.id)}
   }

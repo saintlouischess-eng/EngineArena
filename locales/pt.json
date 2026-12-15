@@ -4941,7 +4941,11 @@
     "Start": "Início",
     "Choose a saved attempt.": "Escolha uma tentativa salva.",
     "The selected game is still in progress.": "A partida ainda está em andamento.",
-    "Saved move not found.": "Lance salvo não encontrado."
+    "Saved move not found.": "Lance salvo não encontrado.",
+    "Rating configuration references": "Referências de configuração da classificação",
+    "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts.": "TF conta as derrotas por tempo oficialmente válidas. Os resultados substituídos e excluídos não contam. Clique para consultar todas as tentativas anteriores.",
+    "Explain rank": "Explicar posição",
+    "Panel text size": "Tamanho do texto do painel"
   },
   "TF counts": "Contagem TF",
   "Official results": "Resultados oficiais",

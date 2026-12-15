@@ -15,6 +15,25 @@ window.ArenaDesk=(()=>{
  const tools=el('details','ea-actions');
  const more=el('summary');more.append(icon('more'));labelButton(more,t('Tournament actions'));
  const menu=el('div','ea-actions-menu');
+ // Keep the same export actions in Table options and the main Results menu.
+ // The latter stays reachable while watching games, moves or engine output.
+ if(results){
+  const downloads=el('div','ea-standing-files');
+  downloads.setAttribute('role','group');
+  downloads.setAttribute('aria-label',t('Standings'));
+  downloads.append(el('div','ea-menu-label',t('Standings')));
+  for(const [suffix,target,title] of [
+   ['Text','exportStatsText',t('Text…')],['Csv','exportStats',t('CSV')],['Json','exportStatsJson',t('JSON')]
+  ]){
+   const item=el('button','subtle',title);
+   item.type='button';
+   item.id='eaStandings'+suffix;
+   item.setAttribute('aria-label',t('Standings')+' · '+title);
+   item.onclick=()=>document.getElementById(target).click();
+   downloads.append(item);
+  }
+  results.querySelector('.reports-menu-items').append(downloads);
+ }
  const manage=el('div','ea-menu-label',t('Tournament actions'));
  menu.append(manage,$('#editTournament'),$('#extendTournament'));
  if(queue){
@@ -356,6 +375,7 @@ window.ArenaDesk=(()=>{
   if(selected&&selected.value===s.id)set(selected,s.name);
   const tc=tcText(s.settings.time_control);
   set(conditionsText,tc+' · '+n(s.participants)+' '+t('participants'));
+  if(conditions.title!==conditionsText.textContent)conditions.title=conditionsText.textContent;
   const text=s.settings.format.replaceAll('_',' ');
   set(format,ArenaI18n.message(text.charAt(0).toUpperCase()+text.slice(1)));
   set(estimate,s.settings.recording_mode==='lean'?t('Competition logs'):

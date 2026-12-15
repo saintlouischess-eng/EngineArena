@@ -4941,7 +4941,11 @@
     "Start": "Begin",
     "Choose a saved attempt.": "Kies een opgeslagen poging.",
     "The selected game is still in progress.": "De geselecteerde partij loopt nog.",
-    "Saved move not found.": "Opgeslagen zet niet gevonden."
+    "Saved move not found.": "Opgeslagen zet niet gevonden.",
+    "Rating configuration references": "Verwijzingen naar ratingconfiguraties",
+    "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts.": "TF telt de officiële nederlagen door tijdsoverschrijding die nu meetellen. Vervangen en uitgesloten uitslagen tellen niet mee. Klik voor alle eerdere pogingen.",
+    "Explain rank": "Rang uitleggen",
+    "Panel text size": "Tekstgrootte in paneel"
   },
   "TF counts": "TF-telling",
   "Official results": "Officiële resultaten",

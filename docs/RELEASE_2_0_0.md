@@ -47,6 +47,15 @@ The live clock uses the captured UCI reply timestamp. The previous staged-clock 
 - **As recorded** streams current official score sheets in game-number order. The existing clean, annotated, engine-testing and complete archive presets remain available. Save compressed PGNs directly with **Save .pgn.gz…**. Cancelling an export leaves a pre-existing destination intact.
 - Engine profiles, time presets, saved positions, events, experiments and the broadcast entry screen have updated controls. All eight language catalogs include the new screens.
 
+## Reports and saved settings
+
+- Results & exports now offers full standings in text, CSV and JSON. The tournament preview renders immediately when its report arrives, including after text-size and performance changes.
+- Opening and color reports group official games in one pass. If the whole opening list is already on screen, exports can reuse it at the same results revision. A partial page always triggers a complete export.
+- The first-50 technical report counts only games in its scope. A completed full-field scan can supply those measurements without a second pass. The program checks cached reports before reuse and rebuilds damaged entries.
+- Head-to-head, failure details and rating source counts run on separate read-only database connections. Failure details use the issue index and skip the game scan when the count is zero.
+- Drafts retain unpaired play and the selected shuffle seed. Custom matchups refresh their opening count when edited. Reopening an engine profile preserves saved UCI button selections such as Clear Hash.
+- The large-text layout makes room for time controls, game counts, the concurrency control and final scores.
+
 ## Limits and validation
 
 Storage depends on move count, diagnostic volume, opening data, the number of independent backups and optional external PGNs. A first conversion and the first snapshot in a new recovery slot need temporary free space. A full verification after interrupted work can take considerably longer than a clean reopen.

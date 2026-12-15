@@ -157,7 +157,7 @@ A narrow interval depends on the model assumptions. Repeated positions, related 
 
 ## Export results
 
-Open **Results & exports** for tournament reports, openings, comparison tables and PGNs. Technical reports may take longer because they inspect recorded measurements. Text exports are available for sharing. Check for private paths and launch arguments before distributing files.
+Open **Results & exports** for tournament reports, openings, comparison tables and PGNs. Its **Standings** group saves the full field as text, CSV or JSON from any tournament tab. Technical reports may take longer because they inspect recorded measurements. Text exports are available for sharing. Check for private paths and launch arguments before distributing files.
 
 **As recorded · fast export** streams the original saved score sheets for current official games in order. Choose **Engine testing** for detailed tagged moves, measurements and identifiers. **Save .pgn.gz…** compresses the export as it is written. A cancelled desktop export leaves the previous destination intact.
 

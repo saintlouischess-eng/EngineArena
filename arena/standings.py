@@ -80,12 +80,23 @@ def page(store,tid,settings,offset=0,limit=100,sort='rank',direction='asc',confi
         store.db.create_function('arena_sort_stat',8,None)
         if competition:store.db.create_function('arena_ko_order',1,None)
 
-def read_snapshot(path,tid,offset=0,limit=100,sort='rank',direction='asc',confidence=95,method='normal',compact=False):
+def read_committed(path, read, *args, **kwargs):
+    """Read one coherent projection on its own connection, off the writer."""
     from .store import Store
     view=Store.__new__(Store)
     view.db=sqlite3.connect(Path(path).as_uri()+'?mode=ro',uri=True,timeout=30)
     view.db.row_factory=sqlite3.Row;view.revision=0;view.failure='';view.warning=''
     try:
         view.db.execute('BEGIN')
-        return view.snapshot(tid,offset,limit,sort,direction,confidence,method,compact=compact)
+        return read(view, *args, **kwargs)
     finally:view.db.close()
+
+
+def read_snapshot(path,tid,offset=0,limit=100,sort='rank',direction='asc',confidence=95,method='normal',compact=False):
+    from .store import Store
+    return read_committed(path, Store.snapshot, tid,offset,limit,sort,direction,confidence,method,compact=compact)
+
+
+def read_opponents(path,tid,slot,offset=0,search='',confidence=95):
+    from .store import Store
+    return read_committed(path, Store.h2h_page, tid,slot,offset,search,confidence)

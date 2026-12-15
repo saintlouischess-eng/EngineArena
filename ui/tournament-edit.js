@@ -29,7 +29,7 @@ newTournament=async function(draft=null){
  $$('[data-tiebreak]').forEach((e,i)=>e.value=s.tiebreaks[i]||'');
  $('#tcontrol').innerHTML=tcEditor('ttc',s.time_control);wireTc('ttc');
  if(s.opening_policy==='legacy')$('#openingPreset').add(new Option(ArenaI18n.t('Recorded legacy opening assignment'),'legacy'));
- value('openingPreset',s.opening_policy||'legacy');
+ value('openingPreset',s.opening_policy==='pair'&&!s.paired?'game':s.opening_policy||'legacy');
  $('#topeningSource').add(new Option(ArenaI18n.t('Keep recorded opening positions'),'recorded'));
  value('topeningSource','recorded');value('tdepth',s.opening_source?.depth??16);
  $('#topeningSource').closest('label').insertAdjacentHTML('afterend',ArenaI18n.h`<p class="caption">${ArenaI18n.t('Recorded opening source')}: ${esc(s.opening_source?.name||ArenaI18n.t('Saved positions'))} · ${draft.opening_count.toLocaleString(ArenaI18n.locale)} ${ArenaI18n.t('positions')}. ${ArenaI18n.t('The saved positions remain available even if the original file has moved. Choose another source to replace them.')}</p>`);
