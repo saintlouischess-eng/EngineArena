@@ -30,11 +30,25 @@
  }
  function timeControl(t){
   if(!t)return ArenaI18n.t('Tournament default');
-  if(t.kind==='nodes')return number(t.nodes,0)+ArenaI18n.t(' nodes per move; no chess clock');
-  if(t.kind==='depth')return ArenaI18n.t('Depth ')+t.depth+ArenaI18n.t('; no chess clock');
-  if(t.kind==='movetime')return number(t.seconds,3)+ArenaI18n.t(' seconds per move');
-  if(t.kind==='staged')return (t.stages||[]).map(s=>(s.moves?s.moves+ArenaI18n.t(' moves in '):ArenaI18n.t('Rest of game in '))+s.seconds+ArenaI18n.t(' seconds')+(s.increment?' + '+s.increment+ArenaI18n.t(' seconds/move'):'')).join(ArenaI18n.t('; then '))+(t.repeat?ArenaI18n.t('; repeat final stage'):'');
-  return t.seconds+ArenaI18n.t(' seconds')+(t.kind==='fischer'?' + '+t.increment+ArenaI18n.t(' seconds/move'):t.kind==='delay'||t.kind==='bronstein'?'; '+t.kind+' '+t.delay+ArenaI18n.t(' seconds'):'');
+  // These are the configured budgets. Keep their precision even where a
+  // UCI command has to express the corresponding time in milliseconds.
+  const kind=t.kind??'fischer',budget=t.seconds??180;
+  if(kind==='nodes')return t.nodes===1?ArenaI18n.t('1 node per move, no chess clock'):ArenaI18n.t('{0} nodes per move; no chess clock',number(t.nodes??10000,0));
+  if(kind==='depth')return ArenaI18n.t('Depth {0}; no chess clock',t.depth??12);
+  const decimal=new Intl.NumberFormat(ArenaI18n.locale,{useGrouping:false,maximumSignificantDigits:17});
+  const duration=v=>v===1?ArenaI18n.t('1 second'):ArenaI18n.t('{0} seconds',decimal.format(v));
+  const increment=v=>v===1?ArenaI18n.t('1 second per move'):decimal.format(v)+ArenaI18n.t(' seconds/move');
+  if(kind==='movetime')return budget===1?ArenaI18n.t('1 second per move'):ArenaI18n.t('{0} seconds per move',decimal.format(budget));
+  if(kind==='staged'){
+   const stages=(t.stages||[]).map(s=>{
+    const moves=s.moves===1?ArenaI18n.t('1 move in'):s.moves?ArenaI18n.t('{0} moves in',s.moves):ArenaI18n.t('Rest of game in');
+    return moves+' '+duration(s.seconds)+(s.increment?' + '+increment(s.increment):'');
+   });
+   return stages.join(ArenaI18n.t('; then '))+(t.repeat?ArenaI18n.t('; repeat final stage'):'');
+  }
+  if(kind==='fischer')return duration(budget)+' + '+increment(t.increment??2);
+  if(kind==='delay'||kind==='bronstein')return duration(budget)+'; '+kind+' '+duration(t.delay??0);
+  return duration(budget);
  }
  const modelNote=ArenaI18n.t('N/A = unavailable, not zero. +inf / -inf = an unbounded estimate or interval. Elo is relative to sampled opposition. LOS is an approximate likelihood of superiority. Fixed-sample intervals are not sequential stopping rules. Byes contribute points only; self-play does not infer between-engine strength.');
  function statsTable(rows,confidence=95,method='normal',nameKey='name'){

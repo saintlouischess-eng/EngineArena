@@ -1,5 +1,37 @@
 const test=require('node:test'),assert=require('node:assert/strict');
 const T=require('../ui/text-format.js');
+test('clock labels in standings and profile text preserve exact controls and tournament defaults',()=>{
+ assert.equal(T.timeControl(null),'Tournament default');
+ assert.equal(T.timeControl({kind:'nodes',nodes:1}),'1 node per move, no chess clock');
+ assert.equal(T.timeControl({kind:'depth',depth:25}),'Depth 25; no chess clock');
+ assert.equal(T.timeControl({kind:'sudden_death',seconds:1}),'1 second');
+ assert.equal(T.timeControl({kind:'movetime',seconds:0.00049}),'0.00049 seconds per move');
+ assert.equal(T.timeControl({kind:'movetime',seconds:1.0004}),'1.0004 seconds per move');
+ assert.equal(T.timeControl({kind:'fischer',seconds:1,increment:0}),'1 second + 0 seconds/move');
+ assert.equal(T.timeControl({kind:'fischer',seconds:180}),'180 seconds + 2 seconds/move');
+ assert.equal(T.timeControl({kind:'fischer',seconds:120,increment:1}),'120 seconds + 1 second per move');
+ assert.equal(T.timeControl({kind:'bronstein',seconds:3,delay:1}),'3 seconds; bronstein 1 second');
+ assert.equal(T.timeControl({kind:'delay',seconds:12,delay:0.03}),'12 seconds; delay 0.03 seconds');
+ assert.equal(T.timeControl({kind:'staged',stages:[{moves:1,seconds:1,increment:1},{moves:40,seconds:491}],repeat:true}),
+  '1 move in 1 second + 1 second per move; then 40 moves in 491 seconds; repeat final stage');
+});
+test('exported time controls preserve decimals, singular units and repeat labels in every locale',()=>{
+ const tr=globalThis.ArenaI18n;
+ try{
+  for(const code of Object.keys(tr.languages)){
+   const lang=code==='en'?{}:require('../locales/'+code+'.json').messages;
+   tr.configure(code,lang);
+   const label=k=>lang[k]||k;
+   const dwell=code==='en'?'0.00049':'0,00049';
+   assert.equal(T.timeControl({kind:'movetime',seconds:0.00049}),label('{0} seconds per move').replace('{0}',dwell));
+   assert.equal(T.timeControl({kind:'sudden_death',seconds:1}),label('1 second'));
+   assert.equal(T.timeControl({kind:'nodes',nodes:1}),label('1 node per move, no chess clock'));
+   const s=T.timeControl({kind:'staged',stages:[{moves:1,seconds:1,increment:1}],repeat:true});
+   assert.ok(s.includes(label('1 move in'))&&s.includes(label('1 second per move'))&&s.includes(label('; repeat final stage')),code);
+   assert.doesNotMatch(s,/NaN|undefined|\{\d+\}/);
+  }
+ }finally{tr.configure('en')}
+});
 test('LOS bounds in sharing text do not imply certainty',()=>{
  assert.equal(T.los(100),'>99.9%');assert.equal(T.los(0),'<0.1%');
  assert.equal(T.los(null),'N/A');assert.equal(T.los(50),'50.00%');
