@@ -22,7 +22,7 @@ def main():
         report['imported_profile_discovery']=True
         bookfile=c.folder/'engine-book.pgn';bookfile.write_text('1. e4 e5 2. Nf3 Nc6 *\n\n1. d4 d5 *\n',encoding='utf-8')
         book=c.api('move-books',{'path':str(bookfile)})
-        patch={'threads':1,'hash':32,'move_book':{'id':book['id'],'max_plies':2,'policy':'uniform'},'options':{'SyzygyPath':r'C:\Users\Owner\Desktop\New Tablebase'}}
+        patch={'threads':1,'hash':32,'move_book':{'id':book['id'],'max_plies':2,'policy':'uniform'},'options':{'SyzygyPath':r'C:\Example Chess Tests\New Tablebase'}}
         preview=c.api('profiles/bulk',{'ids':ids,'patch':patch});assert preview['changed']==3 and preview['skipped']==0
         c.api('profiles/bulk',{'ids':ids,'patch':patch,'signature':preview['signature'],'apply':True})
         for p in c.api('profiles?limit=3')['items']:assert p['hash']==32 and p['move_book']['max_plies']==2
