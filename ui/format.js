@@ -47,6 +47,30 @@
   const names=name.toLowerCase()==='threads'?['threads','number of threads','maxthreads','max cpus']:[name.toLowerCase()];
   return names.map(n=>Object.keys(options||{}).find(k=>k.toLowerCase()===n)).find(Boolean);
  };
- const api={number,percent,los,uncertainty,bytes,resourceOption,ratingDisplay,interval};root.ArenaFormat=api;
+ // Show the actual stage, including partial minutes and fractional increments.
+ // Rounding here must never affect the numeric controls sent to the worker.
+ const seconds=(v,minDigits=1)=>Number(v).toLocaleString(ArenaI18n.locale,{
+  minimumIntegerDigits:minDigits,maximumFractionDigits:12,useGrouping:false
+ });
+ const period=v=>{
+  if(v<60||!Number.isFinite(v))return seconds(v)+'s';
+  const mins=Math.floor(v/60),rest=v%60;
+  return rest?mins+':'+seconds(rest,2):mins+'m'
+ };
+ function timeControl(tc){
+  if(!tc)return ArenaI18n.t('Tournament default');
+  switch(tc.kind){
+   case 'nodes':return ArenaI18n.t('{0} nodes / move',Number(tc.nodes).toLocaleString(ArenaI18n.locale));
+   case 'depth':return ArenaI18n.t('Depth {0}',tc.depth);
+   case 'movetime':return ArenaI18n.t('{0}s / move',seconds(tc.seconds));
+   case 'staged':
+    if(!tc.stages?.length)return '—';
+    return tc.stages.map(s=>(s.moves?s.moves+' / ':'')+period(s.seconds)+(s.increment?' + '+seconds(s.increment)+'s':'')).join(' → ')+(tc.repeat?ArenaI18n.t(' · repeat'):'');
+   case 'fischer':return period(tc.seconds)+' + '+seconds(tc.increment??0)+'s';
+   case 'delay':case 'bronstein':return period(tc.seconds)+' · '+(tc.kind==='bronstein'?'Bronstein ':'')+seconds(tc.delay||0)+ArenaI18n.t('s delay');
+   default:return period(tc.seconds);
+  }
+ }
+ const api={number,percent,los,uncertainty,bytes,resourceOption,ratingDisplay,interval,timeControl};root.ArenaFormat=api;
  if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

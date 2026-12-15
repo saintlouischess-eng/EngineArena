@@ -3,7 +3,7 @@ import json
 
 
 def draft(store, body=None):
-    with store.tx(report_change=False):
+    with store.tx(report_change=False,session_only=True):
         row = store.one("SELECT body FROM preferences WHERE name='tournament_draft'")
         current = json.loads(row['body']) if row else {'revision': 0, 'value': None}
         if body is None:return current

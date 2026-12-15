@@ -19,7 +19,7 @@ def observe(store,active=(),stamp=None):
     if time.monotonic()<store.activity_due:return
     store.activity_due=time.monotonic()+10
     active=set(active);sid=store.activity_id
-    with store.tx():
+    with store.tx(report_change=False,session_only=True):
         store.db.execute("UPDATE activity_sessions SET ended=last_seen,outcome='interrupted or unobserved shutdown' WHERE ended IS NULL AND id<>?",(sid,))
         row=store.one('SELECT * FROM activity_sessions WHERE id=?',(sid,))
         if not row:store.db.execute("INSERT INTO activity_sessions VALUES(?,?,?,NULL,'open')",(sid,stamp,stamp))
@@ -44,7 +44,7 @@ def close(store):
     row=store.one('SELECT last_seen FROM activity_sessions WHERE id=?',(store.activity_id,))
     if not row:return
     stamp=time.time()
-    with store.tx():
+    with store.tx(report_change=False,session_only=True):
         end=stamp if 0<=stamp-row['last_seen']<=60 else row['last_seen']
         store.db.execute('UPDATE activity_spans SET last_seen=? WHERE session=? AND last_seen=?',(end,store.activity_id,row['last_seen']))
         store.db.execute("UPDATE activity_sessions SET last_seen=?,ended=?,outcome='closed normally' WHERE id=?",(end,end,store.activity_id))

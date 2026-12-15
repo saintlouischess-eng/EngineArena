@@ -393,3 +393,15 @@ body.light #overview .ea-balance {--white-result:#c0d0e4;--black-result:#233550}
 #overview .ea-fit-grid.ea-tight-cards:not(.ea-side-clocks) .clock-time {line-height:1.18}
 #overview .ea-fit-grid.ea-side-clocks .clock-face.thinking {background:var(--ea-glow)}
 #overview .ea-fit-grid.ea-side-clocks .clock-face {grid-column:2!important}
+/* The selected event and the official totals are already visible in the
+   header. Leave more vertical room to examine the final standings. */
+.ea-suite #overview .completion-card:not([hidden]){padding:.77rem 1.05rem;gap:.72rem 1.2rem;margin:var(--ea-space) 0 0;display:flex;align-items:center;flex-wrap:wrap}
+.ea-suite #overview .completion-card>div:first-child{display:flex;align-items:center;flex-wrap:wrap;gap:.51rem 1.04rem}
+.ea-suite #overview .completion-card>div:first-child>h2,
+.ea-suite #overview .completion-card>div:first-child>p:first-of-type,
+.ea-suite #overview .completion-card>div:first-child>p:last-of-type{display:none}
+.ea-suite #overview .completion-card p{font-size:.92rem;line-height:1.38;color:var(--muted);margin:0}
+.ea-suite #overview .completion-card .section-eyebrow{font-size:.83rem;color:var(--accent);font-weight:680}
+.ea-suite #overview .completion-card .completion-actions{align-items:center;gap:.54rem}
+.ea-suite #overview .completion-card .completion-actions button{min-height:2.34rem;font-size:.92rem;line-height:1.25;padding:.47rem .8rem}
+.ea-suite #overview .completion-card .completion-actions button:first-child{color:var(--accent);background:var(--ea-glow)}

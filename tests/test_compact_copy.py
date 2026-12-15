@@ -122,9 +122,17 @@ def test_resume_and_refuse_mismatched_source(tmp_path):
                 cancel=lambda: max(progress)>=64)
     with (fresh.with_name(fresh.name+'.ea-building')/'games.pgn').open('ab') as f:
         f.write(b'partial')
+    # A restart updates activity and may edit the draft. These are not
+    # changes to any game, profile snapshot or recorded test condition.
+    with closing(Store(src)) as source:
+        source.activity_call('observe')
+        source.save_display('{"fontSize":19}')
+        source.activity_call('close')
     convert(src,fresh,workers=1)
     assert (fresh/'games.pgn').read_bytes()==(src/'games.pgn').read_bytes()
     with closing(Store(fresh)) as s:
+        assert s.activity_call('report')['sessions']==1
+        assert s.one("SELECT body FROM preferences WHERE name='ui'")['body']=='{"fontSize":19}'
         for g,detail in zip(games,expected):
             assert s.game_detail(g['id'])['attempts'][0]['moves']==detail['attempts'][0]['moves']
 

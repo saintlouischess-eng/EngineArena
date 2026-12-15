@@ -3,6 +3,7 @@
 // library never changes an existing tournament or any recorded attempt.
 loadPresets=async function(){
   state.presets=await api('presets');
+  if(globalThis.ArenaSections)return ArenaSections.presets(state.presets);
   $('#presetList').innerHTML=state.presets.map((p,i)=>ArenaI18n.h`<article class="preset"><h3>${esc(p.name)}</h3><p>${esc(tcText(p.settings.time_control))}<br>${p.settings.threads} thread(s) · ${p.settings.hash} MB hash<br>${p.settings.paired?ArenaI18n.t('Paired openings'):ArenaI18n.t('Single games')} · Ponder ${p.settings.ponder?'ON':'OFF'}</p><button data-edit-preset="${i}">Edit</button> <button data-copy-preset="${i}">Save a copy</button> <button class="danger-quiet" data-delete-preset="${i}">Delete…</button></article>`).join('')||ArenaI18n.h('<p class="caption">No saved presets. Use New preset to create one.</p>');
   $$('[data-delete-preset]').forEach(b=>b.onclick=()=>deletePreset(state.presets[Number(b.dataset.deletePreset)]));
   $$('[data-edit-preset]').forEach(b=>b.onclick=()=>editPreset(state.presets[Number(b.dataset.editPreset)]));
@@ -28,6 +29,7 @@ const loadConditionsPresets=loadPresets;
 loadPresets=async function(){await loadConditionsPresets();await loadPositions();};
 async function loadPositions(){
   const items=await api('positions');
+  if(globalThis.ArenaSections)return ArenaSections.positions(items);
   $('#positionList').innerHTML=items.length?items.map((p,i)=>ArenaI18n.h`<article class="preset"><h3>${esc(p.name)}</h3><p>${p.chess960?'Chess960':ArenaI18n.t('Standard chess')}</p><code>${esc(p.fen)}</code><div class="position-actions"><button data-edit-position="${i}">Edit position</button><button data-export-position="${i}">Export FEN</button><button data-text-position="${i}">Text…</button></div></article>`).join(''):ArenaI18n.h('<p class="caption">No saved positions yet.</p>');
   $$('[data-edit-position]').forEach(b=>b.onclick=()=>editPosition(items[Number(b.dataset.editPosition)]));
   $$('[data-text-position]').forEach(b=>b.onclick=()=>{const p=items[Number(b.dataset.textPosition)];textExport(p.name,()=>ArenaText.report(p.name,[ArenaText.fields([[ArenaI18n.t('Variant'),p.chess960?'Chess960':ArenaI18n.t('Standard chess')]]),ArenaI18n.t('FEN: ')+p.fen]))});

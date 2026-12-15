@@ -52,6 +52,8 @@ def render(path,tid,confidence=95,all_engines=False,technical=True):
     confidence=confidence_level(confidence)
     db=sqlite3.connect(Path(path).as_uri()+'?mode=ro',uri=True,timeout=30);db.row_factory=sqlite3.Row;view=Snapshot(db)
     try:
+        db.execute('PRAGMA cache_size=-16384')
+        db.execute('PRAGMA temp_store=FILE')
         db.execute('BEGIN');t=view.one('SELECT * FROM tournaments WHERE id=?',(tid,))
         if not t:raise ValueError(_t('Tournament not found'))
         from . import report_cache
@@ -83,11 +85,11 @@ def render(path,tid,confidence=95,all_engines=False,technical=True):
             if settings['format']=='self_play':summary.update(elo=None,ci=None,ci_conservative=None,ci95=None,ci95_conservative=None,los=None)
             failure=failures.get(rank['slot'],{});summary.update(tf=failure.get('attempts',0),tf_official=failure.get('official',0))
             standings.append({'rank':rank,'profile':profile,'summary':summary})
-        source='FROM games g JOIN attempts a ON a.id=g.official WHERE g.tid=? AND g.invalid=0'
-        results=view.rows('SELECT a.result,count(*) n '+source+' GROUP BY a.result',(tid,));terminations=view.rows('SELECT a.reason,count(*) n '+source+' GROUP BY a.reason ORDER BY n DESC,a.reason',(tid,))
-        attempts=view.rows('SELECT a.mode,count(*) n FROM attempts a JOIN games g ON g.id=a.gid WHERE g.tid=? GROUP BY a.mode',(tid,))
-        interrupted=view.one("SELECT count(*) n FROM attempts a JOIN games g ON g.id=a.gid WHERE g.tid=? AND a.result='*'",(tid,))['n']
-        counts=view.rows('SELECT state,count(*) n FROM games WHERE tid=? AND invalid=0 GROUP BY state',(tid,))
+        from .report_ledger import Ledger
+        view.ledger=Ledger(view,tid,[item['rank']['slot'] for item in standings])
+        results,terminations=view.ledger.results,view.ledger.terminations
+        attempts,interrupted=view.ledger.attempts,view.ledger.interrupted
+        counts=view.rows('SELECT state,sum(n) n FROM game_counts WHERE tid=? AND invalid=0 GROUP BY state HAVING sum(n)>0',(tid,))
         complete_pairs=view.one('SELECT coalesce(sum(p0+p1+p2+p3+p4),0) n FROM aggregates WHERE tid=? AND b=-1',(tid,))['n']//(1 if settings['format']=='self_play' else 2) if settings['paired'] else None
         seq=view.one('SELECT body FROM sequential_state WHERE tid=?',(tid,));anchor=view.one("SELECT a.slot,a.rating,json_extract(p.profile,'$.name') name FROM rating_anchors a JOIN participants p ON p.tid=a.tid AND p.slot=a.slot WHERE a.tid=?",(tid,))
         if settings['format']=='sprt':

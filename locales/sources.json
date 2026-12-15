@@ -1164,11 +1164,13 @@
     "ui/app.js"
   ],
   "Browse…": [
-    "ui\\app.js",
+    "desktop/WorkspaceManager.xaml.cs",
     "ui/app.js",
-    "ui/profile-bulk.js",
+    "ui/arena-storage.js",
     "ui/pgn-output.js",
-    "ui/player.js"
+    "ui/player.js",
+    "ui/profile-bulk.js",
+    "ui\\app.js"
   ],
   "Buchholz": [
     "ui\\formats.js",
@@ -3140,8 +3142,10 @@
     "ui/text-exports.js"
   ],
   "Free drive space": [
-    "ui\\storage.js",
-    "ui/storage.js"
+    "desktop/WorkspaceManager.xaml.cs",
+    "ui/arena-storage.js",
+    "ui/storage.js",
+    "ui\\storage.js"
   ],
   "Free seconds allowed for each move before time is charged to the bank.": [
     "ui\\help.js",
@@ -17865,5 +17869,274 @@
   ],
   "Restoring automatic PGNs": [
     "arena/deletion.py"
+  ],
+  "The saved position has changed. Reopen setup.": [
+    "ui/arena-sections.js"
+  ],
+  "The saved preset changed. Reopen setup.": [
+    "ui/arena-sections.js"
+  ],
+  "Use in setup": [
+    "ui/arena-sections.js"
+  ],
+  "Black to move": [
+    "ui/arena-sections.js"
+  ],
+  "White to move": [
+    "ui/arena-sections.js"
+  ],
+  "On": [
+    "ui/arena-sections.js"
+  ],
+  "No saved presets. Use New preset to create one.": [
+    "ui/arena-sections.js"
+  ],
+  "Choose engines": [
+    "ui/arena-sections.js"
+  ],
+  "Check best moves and avoid moves against a position file.": [
+    "ui/arena-sections.js"
+  ],
+  "Thread scaling": [
+    "ui/arena-sections.js"
+  ],
+  "Compare search speed across repeated runs with different thread counts.": [
+    "ui/arena-sections.js"
+  ],
+  "Choose a format": [
+    "ui/arena-sections.js"
+  ],
+  "Groups and divisions": [
+    "ui/arena-sections.js"
+  ],
+  "Advance qualifiers to a final or set up promotion and relegation.": [
+    "ui/arena-sections.js"
+  ],
+  "Season competition": [
+    "ui/arena-sections.js"
+  ],
+  "Carry division results and qualification into the next season.": [
+    "ui/arena-sections.js"
+  ],
+  "Connect stages with your own tournament formats and qualification rules.": [
+    "ui/arena-sections.js"
+  ],
+  "Saved events": [
+    "ui/arena-sections.js"
+  ],
+  "No saved events yet.": [
+    "ui/arena-sections.js"
+  ],
+  "Broadcast workspace": [
+    "ui/arena-sections.js"
+  ],
+  "Broadcast Designer": [
+    "ui/arena-sections.js"
+  ],
+  "Prepare scenes for OBS or YouTube while your tournaments run.": [
+    "ui/arena-sections.js"
+  ],
+  "Choose boards, graphs and ticker colors in a private preview. You decide when to apply a scene to the output.": [
+    "ui/arena-sections.js"
+  ],
+  "Open Broadcast Designer": [
+    "ui/arena-sections.js"
+  ],
+  "Select an engine from the matching names.": [
+    "ui/game-finder.js"
+  ],
+  "Field coverage": [
+    "ui/field-health.js"
+  ],
+  "Matchup map": [
+    "ui/field-health.js"
+  ],
+  "Engine coverage": [
+    "ui/field-health.js"
+  ],
+  "Catch-up": [
+    "ui/field-health.js"
+  ],
+  "After existing schedule": [
+    "ui/field-health.js"
+  ],
+  "Active engines": [
+    "ui/field-health.js"
+  ],
+  "{0} games per engine · median": [
+    "ui/field-health.js"
+  ],
+  "Matchups covered": [
+    "ui/field-health.js"
+  ],
+  "{0} connected groups": [
+    "ui/field-health.js"
+  ],
+  "All engines connected": [
+    "ui/field-health.js"
+  ],
+  "{0} single legs so far": [
+    "ui/field-health.js"
+  ],
+  "Official failures": [
+    "ui/field-health.js"
+  ],
+  "{0} failed attempts in total": [
+    "ui/field-health.js"
+  ],
+  "{0} of {1} matchups in view": [
+    "ui/field-health.js"
+  ],
+  "Select a square to see the official games for both engines.": [
+    "ui/field-health.js"
+  ],
+  "By tournament points": [
+    "ui/field-health.js"
+  ],
+  "Single leg": [
+    "ui/field-health.js"
+  ],
+  "No games": [
+    "ui/field-health.js"
+  ],
+  "Largest shortfall": [
+    "ui/field-health.js"
+  ],
+  "Fewest games": [
+    "ui/field-health.js"
+  ],
+  "All attempts": [
+    "ui/field-health.js"
+  ],
+  "Fewest opponents": [
+    "ui/field-health.js"
+  ],
+  "Sort by": [
+    "ui/field-health.js"
+  ],
+  "Catch-up uses the earlier entrants’ average, including games in play. It changes as they play.": [
+    "ui/field-health.js"
+  ],
+  "Official losses count once. All attempts include replaced results and retries. Diagnostic games are excluded.": [
+    "ui/field-health.js"
+  ],
+  "Official losses": [
+    "ui/field-health.js"
+  ],
+  "Scheduling": [
+    "ui/field-health.js"
+  ],
+  "Active": [
+    "ui/field-health.js"
+  ],
+  "Current target": [
+    "ui/field-health.js"
+  ],
+  "Shortfall": [
+    "ui/field-health.js"
+  ],
+  "W/D/L": [
+    "ui/field-health.js"
+  ],
+  "Covered opponents": [
+    "ui/field-health.js"
+  ],
+  "Group size": [
+    "ui/field-health.js"
+  ],
+  "Withdrawn": [
+    "ui/field-health.js"
+  ],
+  "No failures recorded.": [
+    "ui/field-health.js"
+  ],
+  "No newcomers recorded.": [
+    "ui/field-health.js"
+  ],
+  "Export CSV": [
+    "ui/field-health.js"
+  ],
+  "A matchup is covered once both colors have an official result in the same opening pair.": [
+    "ui/field-health.js"
+  ],
+  "A matchup is covered after one official game.": [
+    "ui/field-health.js"
+  ],
+  "Coverage counts opponents in the active field. It does not determine Elo or schedule completion.": [
+    "ui/field-health.js"
+  ],
+  "Snapshot": [
+    "ui/field-health.js"
+  ],
+  "Workspace manager": [
+    "desktop/WorkspaceManager.xaml.cs"
+  ],
+  "Default folder": [
+    "desktop/WorkspaceManager.xaml.cs"
+  ],
+  "Close the original workspace first. Your games, ratings and diagnostics stay intact. You can pause and resume using the same destination.": [
+    "desktop/WorkspaceManager.xaml.cs"
+  ],
+  "Start in an empty folder": [
+    "desktop/WorkspaceManager.xaml.cs"
+  ],
+  "Database, game history and PGNs": [
+    "desktop/WorkspaceManager.xaml.cs"
+  ],
+  "A copy already exists.": [
+    "desktop/WorkspaceManager.xaml.cs"
+  ],
+  "Choose a new folder to make another copy, or browse to the existing workspace.": [
+    "desktop/WorkspaceManager.xaml.cs"
+  ],
+  "Your original stays in place.": [
+    "desktop/WorkspaceManager.xaml.cs"
+  ],
+  "To begin a separate rating list, start in an empty folder.": [
+    "desktop/WorkspaceManager.xaml.cs"
+  ],
+  "Choose an empty folder to keep the new workspace separate.": [
+    "desktop/WorkspaceManager.xaml.cs"
+  ],
+  "Saving activity and display settings…": [
+    "desktop/Program.cs"
+  ],
+  "Restoring completed game history": [
+    "arena/startup.py"
+  ],
+  "Indexing saved results": [
+    "arena/store.py"
+  ],
+  "Routine database check deferred": [
+    "arena/store.py"
+  ],
+  "Final standings": [
+    "ui/arena-workspace.js"
+  ],
+  "The direct score uses independent samples. With few pairs or little variation the normal approximation can be too narrow. The conservative bound uses the full range of possible scores.": [
+    "ui/engine-compare.js"
+  ],
+  "Pause tournaments below (GiB)": [
+    "ui/storage.js"
+  ],
+  "0 disables the reserve. Below the limit, active games finish and tournaments pause. Leave space for those games and the next backup. Resume manually.": [
+    "ui/storage.js"
+  ],
+  "Free space fell below the workspace reserve. Review disk space before resuming.": [
+    "ui/arena-storage.js",
+    "arena/space_reserve.py"
+  ],
+  "Free space could not be measured. Check the workspace drive before resuming.": [
+    "ui/arena-storage.js",
+    "arena/space_reserve.py"
+  ],
+  "Enter a free space reserve in whole GiB. Use 0 to turn it off.": [
+    "arena/storage.py"
+  ],
+  "Activity and settings updated {0} · {1}": [
+    "ui/polish.js"
+  ],
+  "Committed to the workspace. Recovery copies update separately.": [
+    "ui/arena-workspace.js"
   ]
 }

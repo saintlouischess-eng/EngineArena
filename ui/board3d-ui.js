@@ -103,5 +103,13 @@ function boardViewDialog(options={}){const player=options?.player===true,p=Arena
 }
 const boardViewButton=document.createElement('button');boardViewButton.className='subtle';boardViewButton.textContent=ArenaI18n.t('2D / 3D');boardViewButton.dataset.help=ArenaI18n.t('Choose the focused board style and camera. The default 2D view uses your selected SVG piece set.');boardViewButton.onclick=boardViewDialog;panels.focus.querySelector('.panel-heading').append(boardViewButton);
 const boardControlsButton=document.createElement('button');boardControlsButton.id='toggleBoard3dControls';boardControlsButton.type='button';boardControlsButton.className='subtle';boardControlsButton.hidden=true;boardControlsButton.setAttribute('aria-controls','board3dControls');boardControlsButton.dataset.help=ArenaI18n.t('Show or hide the zoom and height controls. Your camera position stays the same.');boardControlsButton.onclick=()=>setBoard3dControls(displayPrefs.board3dControls===false);boardViewButton.after(boardControlsButton);
-document.addEventListener('visibilitychange',()=>{board3dSignature='';if(!document.hidden)renderFocus()});
+let hiddenBoardCleanup;
+document.addEventListener('visibilitychange',()=>{
+ clearTimeout(hiddenBoardCleanup);
+ board3dSignature='';
+ if(!document.hidden){renderFocus();return}
+ // Brief task switches keep the current scene. Long periods in the
+ // background should not pin the render targets of an unused 3D board.
+ hiddenBoardCleanup=setTimeout(()=>{if(document.hidden&&board3dInstance)releaseBoard3d()},45000)
+});
 window.addEventListener('pagehide',()=>{board3dRecovery.dispose();releaseBoard3d()});

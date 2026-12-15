@@ -207,6 +207,12 @@ def apply_pending(store):
                     with closing(sqlite3.connect(temporary)) as dest:
                         source.backup(dest)
                         dest.execute('PRAGMA journal_mode=DELETE')
+                        # Preserve unrelated observations, then make any old
+                        # companion ineligible before publishing the cleanup.
+                        from .session_backup import merge,stamp as session_stamp,install_stamp,discard
+                        if session_stamp(dest):
+                            merge(dest,path)
+                            install_stamp(dest)
                         with dest:purge(dest,ids,event_ids,keep_ratings)
                         with dest:dest.execute("DELETE FROM storage_jobs WHERE name='delete'")
                         # The source is an already-verified recovery image;
@@ -215,6 +221,7 @@ def apply_pending(store):
                             raise OSError('Recovery backup still contains deleted records')
                 with temporary.open('r+b') as f:f.flush();os.fsync(f.fileno())
                 os.utime(temporary,ns=(stamp.st_atime_ns,stamp.st_mtime_ns));os.replace(temporary,path)
+                discard(path)
             discard_temporary(store.folder/'backups'/'backup.tmp')
             from .archive_recovery import forget_deleted,snapshot_size
             forget_deleted(store,ids)

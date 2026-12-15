@@ -157,9 +157,9 @@ window.ArenaShell=(()=>{
    results.push({label:title,key,run:()=>b.click()});
   }
   for(const [id,key] of [['newTournament','plus'],['quickMatch','bolt'],['configureHardware','gear'],
-      ['theme','theme'],['languageButton','language'],['tournamentReport','chart'],['exportPgn','export'],['addGraph','chart']]){
+      ['theme','theme'],['languageButton','language'],['tournamentReport','chart'],['eaOpenCoverage','boards'],['exportPgn','export'],['addGraph','chart']]){
    const b=document.getElementById(id);
-   if(!b||b.disabled||b.hidden||(!state.tid&&['tournamentReport','exportPgn','addGraph'].includes(id)))continue;
+   if(!b||b.disabled||b.hidden||(!state.tid&&['tournamentReport','eaOpenCoverage','exportPgn','addGraph'].includes(id)))continue;
    results.push({label:b.getAttribute('aria-label')||b.textContent.trim(),key,run:()=>b.click()});
   }
   results.push({label:displayButton.getAttribute('aria-label'),key:'layout',run:()=>displayButton.click()});

@@ -66,6 +66,8 @@ class Runner:
         from .engine_pool import MatchPool
         self.pool=MatchPool()
         self.worker_process=psutil.Process()
+        from .space_reserve import Reserve
+        self.reserve=Reserve()
         self.search_histories={};self.external_resources={}
         from .shared_scheduler import FairShare
         self.fair_share=FairShare();self.scheduling_status={}
@@ -126,6 +128,13 @@ class Runner:
                             await self.db.call('event_call','hold','Worker or saving failure. Resolve the error before resuming the event.')
                         except SavingError:pass
                         await asyncio.sleep(.25);continue
+                    if await self.reserve.low(self.db.store):
+                        await self.pool.activate(None)
+                        active={v['tid'] for v in self.live.values()}
+                        await self.db.call('pause_for_space',active,self.reserve.reading)
+                        await self.runtime.update(active,active)
+                        await asyncio.sleep(.2)
+                        continue
                     await self.db.call('event_call','tick',{v['tid'] for v in self.live.values()},bool(self.experiment_task and not self.experiment_task.done()))
                     await self.db.call('queue_call','tick',{v['tid'] for v in self.live.values()},bool(self.experiment_task and not self.experiment_task.done()))
                     if self.experiment_task and not self.experiment_task.done():
@@ -333,6 +342,7 @@ class Runner:
         elapsed_by_side={}
         current_fen=board.fen()
         root_command=board.fen(shredder=True) if board.chess960 else current_fen
+        protocol_history=[]
         from .crown_marks import opening_marks
         crown_marks=opening_marks(g['opening'],s['chess960'])
         recorders=[]
@@ -377,6 +387,8 @@ class Runner:
                 # All searches in this game share the same root, including
                 # pondering. The full move list still travels with every command.
                 e.game_origin=root_command
+                e.game_board=board
+                e.game_history=protocol_history
                 def telemetry(info,color=color,engine=e):
                     view=self.live.get(aid)
                     if view and view.get('status')==('White thinking' if color else 'Black thinking') and engine.info_position==view.get('fen'):
@@ -441,7 +453,10 @@ class Runner:
                     move,elapsed,info=await engines[turn].play(board,cmd,None if clocks[turn].budget is None else clocks[turn].budget-s['overhead'])
                 history.finish(board.uci(move),info)
                 view['searches']={**view['searches'],side:{**search,'info':info,'complete':True,'elapsed':elapsed,'history_revision':history.revision}}
-                san=board.san(move);clocks[turn].consume(elapsed,0 if book_move else s['overhead']);crown_marks.advance(board,move);board.push(move)
+                clocks[turn].consume(elapsed,0 if book_move else s['overhead'])
+                crown_marks.advance(board,move)
+                san=board.san_and_push(move)
+                protocol_history.append(board.peek().uci())
                 view['last_move_seconds']['white' if turn else 'black']=elapsed
                 view.pop('search_started',None)
                 view.update(clock_active=None,status='Saving move',clocks=clock_snapshot())
@@ -489,6 +504,8 @@ class Runner:
                 engine.info_hook=None
                 engine.runtime_hook=None
                 engine.game_origin=None
+                engine.game_board=None
+                engine.game_history=None
                 engine.next_search_fen=None
             for error in captured:
                 if isinstance(error,BaseException):save_failed=True;self.error='Saving engine runtime evidence failed: '+str(error)
@@ -576,6 +593,8 @@ class Runner:
           'active_games':len(self.tasks),'max_active_games':self.max_active,'engine_process_bound':2*(len(self.tasks)+len(self.pool.idle)),
           'processes':self.pool.status(),
           'worker_rss_bytes':worker_rss,
+          'space_reserve':self.reserve.reading,
+          'snapshot_current':getattr(self.db.store,'backup_revision',-1)>=getattr(self.db.store,'data_revision',0),
           'games_finished':self.completed,'uptime':time.monotonic()-self.started,'pgn_outputs':list(self.pgn_outputs.status.values()),
           'durability':self.db.metrics() if hasattr(self.db,'metrics') else {},
           'backup':dict(self.db.store.backup_state)|{'retention':self.db.store.storage_settings['backup_copies'],'minimum_minutes':self.db.store.storage_settings['backup_minutes']}}

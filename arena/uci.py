@@ -1,6 +1,6 @@
 from __future__ import annotations
 import asyncio
-from collections import deque
+from .diagnostic_log import DiagnosticLog
 import hashlib
 import os
 from pathlib import Path
@@ -69,11 +69,13 @@ def validated_options(options,advertised):
 class UciEngine:
     def __init__(self,profile,settings):
         self.profile=profile;self.settings=settings;self.process=None;self.tasks=[];self.identity={};self.options={}
-        self.log=deque(maxlen=256);self.last_info={};self.search=None;self.uciok=None;self.ready=None;self.job=Job();self.error=None
+        self.log=DiagnosticLog();self.last_info={};self.search=None;self.uciok=None;self.ready=None;self.job=Job();self.error=None
         self.pondering=False;self.ponder_position=None;self.ponder_candidate=None;self.info_hook=None;self.last_update={};self.info_position=None
         self.runtime={};self.runtime_hook=None;self.process_started=None;self.process_ended=None;self.search_started=None
         self.info_received=None
         self.game_origin=None
+        self.game_board=None
+        self.game_history=None
         self.next_search_fen=None
 
     def runtime_changed(self,line=None):
@@ -138,6 +140,8 @@ class UciEngine:
                 received=getattr(raw,'received',None)
                 if received is None:received=time.perf_counter()
                 count+=1
+                lost=getattr(self.process.stdout,'discarded_info',0)
+                if lost:self.log.overflow(lost)
                 line=raw.decode('utf-8','replace').strip();self.log.append('< '+line)
                 if line.startswith('info string '):self.runtime_changed(line)
                 if line.startswith('id '):
@@ -165,9 +169,12 @@ class UciEngine:
         try:
             count=0
             while raw:=await self.process.stderr.readline():
+                lost=getattr(self.process.stderr,'discarded_info',0)
+                if lost:self.log.overflow(lost,stderr=True)
                 line='stderr '+raw.decode('utf-8','replace').strip();self.log.append(line);self.runtime_changed(line);count+=1
                 if count%64==0:await asyncio.sleep(0)
-        except (ValueError,asyncio.CancelledError):pass
+        except asyncio.CancelledError:pass
+        except (OSError,ValueError) as exc:self.log.append('# stderr capture stopped: '+str(exc))
 
     def _info(self,line,received=None):
         self.info_received=received if received is not None else time.perf_counter()
@@ -249,7 +256,12 @@ class UciEngine:
 
     async def position(self,board):
         origin=self.game_origin or board.root().fen(shredder=board.chess960)
-        history=' '.join(m.uci() for m in board.move_stack)
+        # Both opponents share one append-only command history for this game.
+        # A predicted pondering position is a different board, as are moves
+        # after takebacks in Player Arena. Always reconstruct those histories.
+        if self.game_board is board and self.game_history is not None and len(self.game_history)==len(board.move_stack):
+            history=' '.join(self.game_history)
+        else:history=' '.join(m.uci() for m in board.move_stack)
         await self.send('position fen '+origin+(' moves '+history if history else ''))
 
     async def begin_ponder(self,board,command):

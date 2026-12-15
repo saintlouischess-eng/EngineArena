@@ -222,7 +222,10 @@ def tick(store,live_tids=(),experiment_busy=False):
     # Starting and recording queue ownership commit together, avoiding the crash
     # gap where a tournament runs but the queue cannot identify its current job.
     with store.tx():
-        store.db.execute("UPDATE tournaments SET state='running',started_once=1,note=replace(note,' Resume when ready.','') WHERE id=?",(tid,))
+        from .space_reserve import STOP_NOTE,UNKNOWN_NOTE
+        store.db.execute("""UPDATE tournaments SET state='running',started_once=1,
+                          note=CASE WHEN note IN (?,?) THEN '' ELSE replace(note,' Resume when ready.','') END
+                          WHERE id=?""",(STOP_NOTE,UNKNOWN_NOTE,tid))
         change(store,active_tid=tid,not_before=0,note='')
         store.audit(tid,'state',{'state':'running','source':'automatic_queue'})
 
@@ -442,7 +445,10 @@ def manage(store,revision,action,ids,priority=None,concurrency=None):
                 from .sequential import frozen,diagnostics
                 if frozen(store,tid) and not diagnostics(store,tid):raise ValueError('SPRT has reached its recorded stopping boundary.')
                 store.db.execute('UPDATE tournament_queue SET held=0 WHERE tid=?',(tid,))
-                store.db.execute("UPDATE tournaments SET state='running',started_once=1,note=CASE WHEN note LIKE 'No remaining game fits the resource budgets:%' THEN '' ELSE replace(note,' Resume when ready.','') END WHERE id=?",(tid,))
+                from .space_reserve import STOP_NOTE,UNKNOWN_NOTE
+                store.db.execute("""UPDATE tournaments SET state='running',started_once=1,
+                                 note=CASE WHEN note LIKE 'No remaining game fits the resource budgets:%' OR note IN (?,?)
+                                 THEN '' ELSE replace(note,' Resume when ready.','') END WHERE id=?""",(STOP_NOTE,UNKNOWN_NOTE,tid))
                 store.audit(tid,'state',{'state':'running','source':'tournament_manager'})
             elif action=='pause_selected':
                 store.db.execute('UPDATE tournament_queue SET held=1 WHERE tid=?',(tid,))

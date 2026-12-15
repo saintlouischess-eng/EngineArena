@@ -19,7 +19,11 @@ public sealed class Program : Application
     [STAThread] public static void Main()
     {
         using var installerGuard = new Mutex(false, @"Local\EngineArena.Desktop.Active");
-        new Program().Run(new ArenaWindow());
+        var app = new Program();
+        if (Environment.GetCommandLineArgs().Skip(1).FirstOrDefault() == "--workspaces")
+            app.Run(new WorkspaceManager());
+        else
+            app.Run(new ArenaWindow());
         GC.KeepAlive(installerGuard);
     }
 }
@@ -67,7 +71,7 @@ public sealed class ArenaWindow : Window
         startupElapsed.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(162,179,200));
         Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/assets/engine-arena.ico", UriKind.Absolute));
         var startup = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 520, Margin = new Thickness(40) };
-        startup.Children.Add(new Image { Source = Icon, Width = 88, Height = 88, Margin = new Thickness(0, 0, 0, 20) });
+        startup.Children.Add(new Image { Source = WorkspaceManager.Badge(), Width = 88, Height = 88, Margin = new Thickness(0, 0, 0, 20) });
         startup.Children.Add(new TextBlock { Text = "Engine Arena", Foreground = System.Windows.Media.Brushes.White, FontSize = 32, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center });
         startupMessage.Text = L.T("Starting Engine Arena…");
         startup.Children.Add(startupMessage);
@@ -232,6 +236,10 @@ public sealed class ArenaWindow : Window
         cancellation.ThrowIfCancellationRequested();
         browser.CoreWebView2.Settings.AreDefaultContextMenusEnabled = false;
         browser.CoreWebView2.Settings.IsStatusBarEnabled = false;
+        // Only ask WebView2 to release idle memory while minimized. Never
+        // suspend the worker, application timers, UCI pipes or game clocks.
+        StateChanged += HandleMemoryTarget;
+        HandleMemoryTarget(this, EventArgs.Empty);
         browser.CoreWebView2.WebMessageReceived += MessageReceived;
         browser.CoreWebView2.ProcessFailed += (_, e) => GraphicsDiagnostics.Write(workspaceFolder,
             new { source = "WebView2", kind = e.ProcessFailedKind.ToString(), reason = e.Reason.ToString(), exitCode = e.ExitCode, runtime = env.BrowserVersionString });
@@ -275,6 +283,25 @@ public sealed class ArenaWindow : Window
         if (startupView is not null) surface.Children.Remove(startupView);
         browser.Visibility = Visibility.Visible; LogStartup("Interface ready.");
     }
+    private void HandleMemoryTarget(object? sender, EventArgs args)
+    {
+        if (closing || browser.CoreWebView2 is not { } core) return;
+        bool minimized = WindowState == WindowState.Minimized;
+        try
+        {
+            core.MemoryUsageTargetLevel = minimized
+                ? CoreWebView2MemoryUsageTargetLevel.Low
+                : CoreWebView2MemoryUsageTargetLevel.Normal;
+        }
+        catch (Exception e) when (e is NotImplementedException or COMException or InvalidOperationException or NotSupportedException)
+        {
+            // Optional on older WebView2 installations.
+        }
+        if (string.IsNullOrEmpty(origin)) return;
+        try { core.PostWebMessageAsJson(JsonSerializer.Serialize(new { type = "arenaWindowMode", minimized })); }
+        catch (Exception e) when (e is COMException or InvalidOperationException) { }
+    }
+
     void LogStartup(string message)
     {
         if (startupLog.Length == 0) return;
@@ -354,6 +381,7 @@ public sealed class ArenaWindow : Window
                         {
                             "copying" => L.T("Creating the recovery copy…") + $" {percent:0}%",
                             "copying history" => L.T("Saving completed game history…") + $" {percent:0}%",
+                            "saving activity" => L.T("Saving activity and display settings…"),
                             "verifying" => L.T("Checking the recovery copy for errors…"),
                             "flushing" => L.T("Finishing the verified backup on disk…"),
                             "ready" => L.T("Your workspace is saved. Closing…"),

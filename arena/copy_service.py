@@ -31,10 +31,15 @@ def verify_folder(folder,notify,cancel):
         notify(phase='Checking workspace' if primary else 'Checking recovery copy',
                percent=round(100*i/len(paths),1),checked=i,to_check=len(paths))
         with closing(compact_copy.connect(path)) as db:
+            from .storage import verification_cache
+            verification_cache(db)
             db.set_progress_handler(lambda: int(cancel.is_set()),8192)
             try:
                 if db.execute('PRAGMA integrity_check(1)').fetchone()[0]!='ok' or db.execute('PRAGMA foreign_key_check').fetchone():
                     raise BadRecord('Database verification failed for '+path.name)
+                if not primary:
+                    from .session_backup import verify as verify_session
+                    verify_session(path,db)
                 if supported(db):
                     from .roster_history import verify
                     verify(db)

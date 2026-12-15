@@ -13,8 +13,14 @@ class StartupProgress:
         print('ARENA_STARTUP '+json.dumps({'phase':phase,'seconds':round(time.monotonic()-self.started,3)}),flush=True)
 
     def history(self,done,total):
+        self._advance('Verifying completed game history',done,total)
+
+    def restore(self,done,total):
+        self._advance('Restoring completed game history',done,total)
+
+    def _advance(self,phase,done,total):
         try:
-            print('ARENA_STARTUP '+json.dumps({'phase':'Verifying completed game history',
+            print('ARENA_STARTUP '+json.dumps({'phase':phase,
                   'seconds':round(time.monotonic()-self.started,3),'percent':round(done*100/total,1)}),flush=True)
         except OSError:
             pass

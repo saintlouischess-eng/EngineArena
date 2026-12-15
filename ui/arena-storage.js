@@ -59,8 +59,19 @@ window.ArenaStorage=(()=>{
  const foot=node('p','caption',t('Copy the entire workspace when moving computers. The database, records and backups belong together.'));
  controls.append(foot);
  let data=null,running=false,saveTarget='',lastReport='';
+ const reserve=node('div','dialog-error ea-reserve');
+ reserve.setAttribute('role','alert');reserve.hidden=true;
+ const reserveText=node('span'),drive=button(t('Worker & recovery'),'disk');
+ drive.onclick=()=>$('aside [data-view="health"]').click();
+ reserve.append(reserveText,drive);$('#storageWarning').after(reserve);
  function status(s){
   running=!!(s.active_games||s.player_active||s.maintenance);
+  const guard=s.space_reserve;
+  reserve.hidden=!guard?.low;
+  if(guard?.low){
+   set(reserveText,guard.free==null?t('Free space could not be measured. Check the workspace drive before resuming.'):
+     t('Free space fell below the workspace reserve. Review disk space before resuming.')+' '+bytes(guard.free)+' / '+bytes(guard.threshold))
+  }
   if(state.view!=='health')return;
   const m=s.durability?.moves,r=s.durability?.results;
   const list=[[t('Worker memory'),bytes(s.worker_rss_bytes)]];

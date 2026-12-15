@@ -1,6 +1,7 @@
 """Storage maintenance with durable intent, lossless logs and verified replacement."""
 from contextlib import closing
 import json
+import math
 import os
 from pathlib import Path
 import re
@@ -11,8 +12,30 @@ import time
 DEFAULTS={'backup_copies':3,'backup_minutes':5}
 
 
+def verification_cache(connection):
+    """A short-lived pager, only for a full integrity walk on a private reader.
+
+    Large, highly indexed databases benefit from fewer repeated page reads.
+    The temporary budget scales with available RAM and is released on close.
+    It is never applied to active games or concurrent report clients.
+    """
+    budget=24
+    pages=connection.execute('PRAGMA page_count').fetchone()[0]
+    page_size=connection.execute('PRAGMA page_size').fetchone()[0]
+    if pages*page_size>=1024**3:
+        try:
+            import psutil
+            spare=psutil.virtual_memory().available//(512*1024**2)
+            budget=min(128,max(24,spare))
+        except (ImportError,OSError,RuntimeError,AttributeError):
+            pass
+    connection.execute('PRAGMA cache_size=-'+str(int(budget)*1024))
+    return budget
+
+
 def backup_interval(config,state):
-    return max(config['backup_minutes']*60,min(3600,10*(state.get('duration_seconds') or 0)))
+    duration=state.get('full_duration_seconds') if state.get('session_only') else None
+    return max(config['backup_minutes']*60,min(3600,10*(duration or state.get('duration_seconds') or 0)))
 
 
 def settings(value=None):
@@ -22,7 +45,13 @@ def settings(value=None):
         if isinstance(n,bool) or not isinstance(n,(int,float)) or int(n)!=n or not low<=n<=high:
             raise ValueError(f'{key.replace("_"," ")} must be a whole number from {low} to {high}')
         value[key]=int(n)
-    return {key:value[key] for key in DEFAULTS}
+    result={key:value[key] for key in DEFAULTS}
+    reserve=value.get('reserve_gib',0)
+    if (isinstance(reserve,bool) or not isinstance(reserve,(float,int)) or
+        not 0<=reserve<=1048576 or not math.isfinite(reserve) or int(reserve)!=reserve):
+        raise ValueError('Enter a free space reserve in whole GiB. Use 0 to turn it off.')
+    if reserve:result['reserve_gib']=int(reserve)
+    return result
 
 
 def initialize(store):
@@ -49,7 +78,7 @@ def ensure_idle(store):
 
 
 def save_settings(store,value):
-    config=settings(value)
+    config=settings({'reserve_gib':store.storage_settings.get('reserve_gib',0)}|value)
     store.execute("INSERT OR REPLACE INTO preferences VALUES('storage',?)",(json.dumps(config),))
     store.storage_settings=config
     return config
@@ -81,8 +110,10 @@ def scratch_files(folder):
 def prune(store):
     # Only called after a new, fully verified snapshot has been published.
     from .archive_recovery import published
+    from .session_backup import discard
     for path in snapshots(store.folder)[store.storage_settings['backup_copies']:]:
         path.unlink()
+        discard(path)
         published(path,{})
 
 

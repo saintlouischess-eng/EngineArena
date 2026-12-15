@@ -33,9 +33,13 @@ window.ArenaCompare=(()=>{
   const head=`<article><h3>${esc(title)}</h3><strong>${number(record.wins)} <em>${esc(t('W'))}</em> ${number(record.draws)} <em>${esc(t('D'))}</em> ${number(record.losses)} <em>${esc(t('L'))}</em></strong>
     <span>${number(record.games)} ${esc(t('games'))} · ${pct(record.score_pct)} · ${number(record.white_games)} ${esc(t('White'))} / ${number(record.black_games)} ${esc(t('Black'))}</span>
     <p>${esc(t('All direct official results in the selected source filters.'))}</p></article>`;
+  const boundsText=[];
+  if(observed.ci_pct)boundsText.push(t('Normal approximation')+' · '+unit+' · '+bounds(observed.ci_pct,'',pct));
+  if(observed.conservative_pct)boundsText.push(t('Conservative bound')+' · '+unit+' · '+bounds(observed.conservative_pct,'',pct));
+  if(!boundsText.length)boundsText.push(t('No eligible direct comparisons.'));
   const used=`<article><h3>${esc(t('Direct rating samples'))}</h3><strong>${pct(observed.score_pct)}</strong>
     <span>${esc(t('{0} pairs and {1} individual games',number(observed.pairs),number(observed.unpaired)))}</span>
-    <p>${esc(observed.ci_pct?unit+' · '+bounds(observed.ci_pct,'',pct):observed.conservative_pct?t('Conservative bound')+' · '+bounds(observed.conservative_pct,'',pct):t('No eligible direct comparisons.'))}</p></article>`;
+    <p>${boundsText.map(line=>esc(line)).join('<br>')}</p></article>`;
   return head+used;
  }
  function fitCard(title,value,unit,holdout){
@@ -68,6 +72,7 @@ window.ArenaCompare=(()=>{
    '<details class="ea-method"><summary>'+esc(t('How to read this comparison'))+'</summary><p>'+
    esc(t('All scores and gaps are from the first engine’s perspective. The difference is fitted with the other engine at zero, accounting for covariance. Your saved reference stays unchanged.'))+
    '</p><p>'+esc(t('The second fit removes all direct results between these two engines. It estimates a score from the remaining field. Each complete pair counts once, as does each unpaired game.'))+
+   '</p><p>'+esc(t('The direct score uses independent samples. With few pairs or little variation the normal approximation can be too narrow. The conservative bound uses the full range of possible scores.'))+
    '</p><p>'+esc(t('Intervals and likelihood of superiority are approximate fixed-sample measures. A time category can include several clocks, books and machines. Use the exact conditions filter to narrow the evidence.'))+
    '</p></details>';
  }

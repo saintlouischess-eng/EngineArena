@@ -38,21 +38,30 @@ window.ArenaFinder=(()=>{
     select.disabled=!items.length&&!!search.value.trim();
   }
   update(roster.players,current);
-  let timer,generation=0;
+  let timer,generation=0,pending=false;
   search.oninput=()=>{
    const q=search.value.trim().toLocaleLowerCase(ArenaI18n.locale);
    const selected=select.value,request=++generation;
    clearTimeout(timer);
+   pending=false;
    if(roster.more&&q){
+    pending=true;
+    select.replaceChildren(new Option(t('Searching…'),''));select.disabled=true;
     timer=setTimeout(safely(async()=>{
      if(!wrap.isConnected)return;
-     const r=await api('tournaments/'+tid+'/finder?view=roster&q='+encodeURIComponent(q));
-     if(request!==generation||!wrap.isConnected)return;
-     update(r.players,selected);
+     try{
+      const r=await api('tournaments/'+tid+'/finder?view=roster&q='+encodeURIComponent(q));
+      if(request!==generation||!wrap.isConnected)return;
+      update(r.players,selected);
+     }finally{
+      if(request===generation&&wrap.isConnected){
+       pending=false;select.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+     }
     }),180);
-   }else update(roster.players.filter(p=>!q||desc(p).toLocaleLowerCase(ArenaI18n.locale).includes(q)),selected);
+   }else update(roster.players.filter(p=>/^#\d+$/.test(q)?q==='#'+(p.slot+1):!q||desc(p).toLocaleLowerCase(ArenaI18n.locale).includes(q)),selected);
   };
-  wrap.append(label,search);return {wrap,select,search};
+  wrap.append(label,search);return {wrap,select,search,pending:()=>pending};
  }
  async function show(tid=state.tid,restored=null){
   if(!tid)return;
@@ -61,9 +70,10 @@ window.ArenaFinder=(()=>{
   const host=$('#eaFinder'),footer=$('#modal .modal-foot');
   const message=el('p','ea-find-status',t('Loading configurations…'));
   message.setAttribute('role','status');host.append(message);
-  const roster=await api(base+'?view=roster');
-  if(!host.isConnected)return;
   const filters=restored||previous.get(tid)||{};
+  const query=new URLSearchParams({view:'roster',first:filters.first??'',second:filters.second??''});
+  const roster=await api(base+'?'+query);
+  if(!host.isConnected)return;
   const controls=el('div','ea-find-controls');
   const a=playerPicker(t('Engine'),roster,tid,filters.first,'A');
   const b=playerPicker(t('Opponent'),roster,tid,filters.second,'B');
@@ -92,13 +102,14 @@ window.ArenaFinder=(()=>{
   });
   const sync=()=>{
    const enabled=a.select.value!=='';
-   b.select.disabled=!enabled;b.search.disabled=!enabled;orientation.select.disabled=!enabled;
+   b.select.disabled=!enabled||b.pending()||!!(b.search.value&&!b.select.options[1]);b.search.disabled=!enabled;orientation.select.disabled=!enabled;
    if(!enabled){b.select.value='';orientation.select.value='either';if(['win','loss'].includes(outcome.select.value))outcome.select.value='any'}
    for(const option of outcome.select.options)if(['win','loss'].includes(option.value))option.disabled=!enabled;
   };
   a.select.onchange=sync;a.search.addEventListener('input',()=>setTimeout(sync,0));sync();
   async function load(reset=false){
    if(!game.input.reportValidity()||!pair.input.reportValidity())return;
+   if(a.pending()||b.pending()){message.textContent=t('Searching…');return}
    if(reset){cursors.splice(1);position=0;view.scrollTop=0}
    sync();const q=params(),current=++run;
    previous.set(tid,q);if(previous.size>8)previous.delete(previous.keys().next().value);
@@ -106,6 +117,9 @@ window.ArenaFinder=(()=>{
    message.textContent=t('Searching…');
    if(a.select.disabled&&a.search.value||b.select.disabled&&b.search.value&&a.select.value){
     message.textContent=t('No matches');find.disabled=false;view.replaceChildren();return;
+   }
+   for(const item of [a,b])if(item.search.value.trim()&&!item.select.disabled&&item.select.value===''){
+    message.textContent=t('Select an engine from the matching names.');find.disabled=false;view.replaceChildren();item.select.focus();return;
    }
    try{
     const r=await api(base+'?'+new URLSearchParams({...q,...cursors[position]}));

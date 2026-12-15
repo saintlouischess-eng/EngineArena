@@ -48,6 +48,7 @@ class Store:
             raise SavingError('This is an unfinished compact copy. Resume conversion from the original workspace.')
         self.path=self.folder/'arena.sqlite3';self.warning='';self.failure='';self.revision=0;self.backup_lock=threading.Lock()
         self.backup_revision=-1;self.backup_file=None;self.backup_signature=None
+        self.data_revision=0
         self.backup_state={'phase':'waiting','percent':None,'completed_at':None,'duration_seconds':None}
         self.progress_callback=None
         self.lock=open(self.folder/'writer.lock','a+b')
@@ -71,7 +72,7 @@ class Store:
         if not self.path.exists() or self.path.stat().st_size==0:
             if any((self.folder/'backups').glob('recovery-*.sqlite3')):
                 progress('Recovering the verified backup')
-                try:self._restore()
+                try:self._restore(startup_progress)
                 except BaseException:
                     self.lock.close()
                     raise
@@ -94,7 +95,11 @@ class Store:
                     progress('Routine database check deferred')
         except sqlite3.DatabaseError:
             progress('Recovering the verified backup')
-            self.db.close(); self._restore()
+            self.db.close()
+            try:self._restore(startup_progress)
+            except BaseException:
+                self.lock.close()
+                raise
             self.db=sqlite3.connect(self.path,isolation_level=None,timeout=30);self.db.row_factory=sqlite3.Row
             receipt=None;self.checked_at=now();verified_now=True
         progress('Loading workspace tables')
@@ -127,7 +132,8 @@ class Store:
         CREATE TABLE IF NOT EXISTS attempts(id TEXT PRIMARY KEY,gid TEXT NOT NULL,seq INTEGER NOT NULL,mode TEXT NOT NULL,
           started REAL NOT NULL,ended REAL,result TEXT,reason TEXT,detail TEXT,clocks TEXT,identity TEXT,
           UNIQUE(gid,seq));
-        CREATE INDEX IF NOT EXISTS attempts_game ON attempts(gid,seq);
+        -- The UNIQUE(gid,seq) index above already covers game lookups.
+        -- Do not allocate a second copy per attempt on new workspaces.
         CREATE TABLE IF NOT EXISTS moves(aid TEXT,ply INTEGER,uci TEXT,san TEXT,fen TEXT,elapsed REAL,clocks TEXT,info TEXT,
           PRIMARY KEY(aid,ply));
         CREATE TABLE IF NOT EXISTS logs(id INTEGER PRIMARY KEY,aid TEXT,line TEXT,created REAL);
@@ -172,6 +178,8 @@ class Store:
         from .history import initialize as initialize_history
         initialize_history(self)
         from .game_finder import initialize as initialize_finder
+        if not self.one("SELECT 1 FROM sqlite_schema WHERE name='finder_blocks' AND type='table'"):
+            progress('Indexing saved results')
         initialize_finder(self.db)
         from .experiments import initialize
         initialize(self)
@@ -235,14 +243,18 @@ class Store:
         progress(self,busy=False)
 
     @contextlib.contextmanager
-    def tx(self,*,report_change=True):
+    def tx(self,*,report_change=True,session_only=False):
         try:
+            if session_only and report_change:
+                raise ValueError('A session-only write cannot change recorded tournament evidence.')
             self.db.execute('BEGIN IMMEDIATE');before=self.db.total_changes
             yield
             changed=self.db.total_changes!=before
             if changed and report_change:self.db.execute('UPDATE workspace_version SET revision=revision+1 WHERE singleton=1')
             self.db.execute('COMMIT')
-            if changed:self.revision+=1
+            if changed:
+                self.revision+=1
+                if not session_only:self.data_revision=self.revision
         except (sqlite3.Error,OSError) as e:
             if self.db.in_transaction:self.db.rollback()
             self.failure=f'Saving failed: {e}. Scheduling is stopped; free disk space or repair storage, then retry.'
@@ -258,6 +270,11 @@ class Store:
 
     def execute(self,sql,args=(),*,report_change=True):
         with self.tx(report_change=report_change):self.db.execute(sql,args)
+
+    def save_display(self,body):
+        with self.tx(report_change=False,session_only=True):
+            self.db.execute("""INSERT INTO preferences VALUES('ui',?) ON CONFLICT(name)
+                       DO UPDATE SET body=excluded.body WHERE body<>excluded.body""",(body,))
 
     def experiment_create(self,*args,**kwargs):
         from .experiments import create
@@ -324,6 +341,10 @@ class Store:
                 self.db.execute('UPDATE tournaments SET note=? WHERE id=?',(t['note'].replace(' Resume when ready.',''),tid))
             if state=='running' and t['note'].startswith('No remaining game fits the resource budgets:'):
                 self.db.execute("UPDATE tournaments SET note='' WHERE id=?",(tid,))
+            if state=='running' and t['note']:
+                from .space_reserve import STOP_NOTE,UNKNOWN_NOTE
+                if t['note'] in (STOP_NOTE,UNKNOWN_NOTE):
+                    self.db.execute("UPDATE tournaments SET note='' WHERE id=?",(tid,))
 
     def set_concurrency(self,tid,value):
         if isinstance(value,bool) or not isinstance(value,int) or value<1:
@@ -345,6 +366,10 @@ class Store:
     def save_storage_settings(self,value):
         from .storage import save_settings
         return save_settings(self,value)
+
+    def pause_for_space(self,live,reading):
+        from .space_reserve import drain
+        return drain(self,live,reading)
 
     def retry_saving(self,backup=True):
         from .deletion import apply_pending
@@ -1039,16 +1064,42 @@ class Store:
         # This method owns its connections and can run outside the writer actor.
         # A pinned WAL snapshot keeps the copy consistent while moves commit.
         with self.backup_lock:
-            if not force and self.backup_revision==self.revision and self.backup_file:
+            revision=self.revision
+            if not force and self.backup_file and self.backup_revision>=self.data_revision:
                 try:
                     st=self.backup_file.stat()
                     from .archive_recovery import current_backup_valid
                     if (st.st_size,st.st_mtime_ns)==self.backup_signature and current_backup_valid(self.backup_file):
-                        self._backup_progress(phase='ready',percent=None,unchanged=True)
-                        return False
-                except OSError:pass
+                        from . import session_backup
+                        if self.backup_revision==revision and session_backup.current(self.backup_file,self.backup_state.get('session_sha256')):
+                            self._backup_progress(phase='ready',percent=None,unchanged=True)
+                            return False
+                        if self._backup_session(revision):return True
+                except (OSError,sqlite3.Error):
+                    # A full snapshot remains the safe fallback. In particular,
+                    # no game failure is hidden if the disk really is full.
+                    pass
             self._backup_snapshot()
             return True
+
+    def _backup_session(self,revision):
+        from .session_backup import publish
+        from .archive_recovery import snapshot_size
+        from .storage import snapshots
+        started=time.monotonic()
+        self._backup_progress(phase='saving activity',percent=None,started_at=now())
+        state=publish(self.backup_file,self.path)
+        if state is None:return False
+        size=snapshot_size(self.backup_file)
+        stat=self.backup_file.stat()
+        if (stat.st_size,stat.st_mtime_ns)!=self.backup_signature:return False
+        files=snapshots(self.folder)
+        self.backup_revision=revision
+        self._backup_progress(phase='ready',percent=None,unchanged=False,session_only=True,
+                              duration_seconds=time.monotonic()-started,completed_at=now(),
+                              size_bytes=size,backup_count=len(files),total_bytes=sum(snapshot_size(p) for p in files),
+                              history_copied_bytes=0,history_reused_bytes=size-stat.st_size-state['session_bytes'],**state)
+        return True
 
     def _backup_progress(self,**values):
         self.backup_state=self.backup_state|values
@@ -1085,40 +1136,51 @@ class Store:
                     # Release the pinned WAL view before checking indexes and
                     # copying history. The private index pins exact file lengths.
                     source.rollback()
+                    from .session_backup import install_stamp,discard
+                    dest.execute('PRAGMA journal_mode=DELETE')
+                    install_stamp(dest)
                     history,copied,reused=backup_records(self,dest,target)
                     self._backup_progress(phase='verifying',percent=None)
                     # The small default pager cache thrashes on the index-to-
                     # table walk of a full integrity check. This bounded cache
                     # belongs only to the private verification connection and
                     # is released before the new generation is published.
-                    dest.execute('PRAGMA cache_size=-24576')
+                    from .storage import verification_cache
+                    verification_cache(dest)
                     if dest.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise OSError('Backup integrity check failed')
                 finally:dest.close()
             finally:source.close()
             self._backup_progress(phase='flushing',percent=None)
             with open(temporary,'r+b') as f:f.flush();os.fsync(f.fileno())
             os.replace(temporary,target)
+            discard(target)
             published(target,history)
             from .storage import prune,snapshots
             prune(self)
             stat=target.stat();self.backup_file=target;self.backup_signature=(stat.st_size,stat.st_mtime_ns)
             self.backup_revision=revision
             files=[snapshot_size(p) for p in snapshots(self.folder)]
-            self._backup_progress(phase='ready',percent=None,completed_at=now(),duration_seconds=time.monotonic()-started,
+            duration=time.monotonic()-started
+            completed_at=now()
+            self._backup_progress(phase='ready',percent=None,completed_at=completed_at,full_completed_at=completed_at,duration_seconds=duration,
+                                  full_duration_seconds=duration,
+                                  session_only=False,session_sha256=None,session_bytes=0,
                                   size_bytes=stat.st_size+copied+reused,backup_count=len(files),total_bytes=sum(files),
                                   history_copied_bytes=copied,history_reused_bytes=reused,archive_files=len(history))
         except (OSError,sqlite3.Error) as e:
             self._backup_progress(phase='error',percent=None,error=str(e))
             self.failure=f'Backup saving failed: {e}. Scheduling stopped.';raise SavingError(self.failure) from e
 
-    def _restore(self):
+    def _restore(self,startup_progress=None):
         from .archive_recovery import prepare_restore
         candidates=sorted((self.folder/'backups').glob('recovery-*.sqlite3'),key=lambda p:p.stat().st_mtime,reverse=True)
         for candidate in candidates:
             try:
                 with contextlib.closing(sqlite3.connect(candidate.as_uri()+'?mode=ro',uri=True)) as check:
+                    from .storage import verification_cache
+                    verification_cache(check)
                     if check.execute('PRAGMA integrity_check').fetchone()[0]!='ok':continue
-                    prepare_restore(check,candidate,self.path)
+                    prepare_restore(check,candidate,self.path,getattr(startup_progress,'restore',None))
                 # Never move the injured original out of the way until a replacement
                 # has actually been written and flushed (including on disk-full).
                 replacement=self.path.with_suffix('.restore.tmp')
@@ -1127,6 +1189,8 @@ class Store:
                 with candidate.open('rb') as src,replacement.open('xb') as dest:
                     shutil.copyfileobj(src,dest,length=1024*1024)
                     dest.flush();os.fsync(dest.fileno())
+                from .session_backup import restore
+                detail=restore(candidate,replacement)
                 stamp=str(time.time_ns())
                 for suffix in ('','-wal','-shm'):
                     path=Path(str(self.path)+suffix)
@@ -1134,7 +1198,7 @@ class Store:
                 os.replace(replacement,self.path)
                 from .report_cache import clear
                 clear(self.folder)
-                self.warning=f'Restored verified backup {candidate.name} from {time.ctime(candidate.stat().st_mtime)} after database corruption. Damaged files retained. Results newer than this backup may be unavailable; inspect before resuming.'
+                self.warning=f'Restored verified backup {candidate.name} from {time.ctime(candidate.stat().st_mtime)} after database corruption. Damaged files retained. Results newer than this backup may be unavailable; inspect before resuming.'+detail
                 return
             except (OSError,sqlite3.Error):continue
         raise SavingError('Database damaged and no verified backup available. Original files preserved; recovery requires repair, not tournament reset.')

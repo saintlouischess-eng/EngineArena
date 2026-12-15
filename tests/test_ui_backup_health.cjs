@@ -39,3 +39,11 @@ test('saving failure remains visible and absent backup data is tolerated',()=>{
  assert.match(firstHealthRefresh({error:'Disk full'}),/Disk full/);
  assert.match(firstHealthRefresh({}),/Worker connected/);
 });
+
+test('activity updates do not appear as another full game backup',()=>{
+ const html=firstHealthRefresh({backup:{phase:'ready',completed_at:1700001000,full_completed_at:1700000000,session_bytes:1500,session_only:true}});
+ assert.match(html,/Activity and settings updated/);
+ assert.match(html,/Last verified/);
+ assert.match(html,/1.46 KiB/);
+ assert.match(firstHealthRefresh({backup:{phase:'copying history',percent:38}}),/Saving completed game history/);
+});

@@ -54,12 +54,16 @@ def observations(view,tid,displayed):
 
 def collect(view,tid,settings,displayed):
     tables={r['name'] for r in view.rows("SELECT name FROM sqlite_master WHERE type='table'")}
-    clock=time.time()
-    timing=view.one('''SELECT min(a.started) first_start,max(a.ended) last_end,sum(a.ended IS NULL) running,
+    ledger=getattr(view,'ledger',None)
+    clock=ledger.clock if ledger else time.time()
+    timing=ledger.timing if ledger else view.one('''SELECT min(a.started) first_start,max(a.ended) last_end,sum(a.ended IS NULL) running,
         count(*) attempts FROM attempts a JOIN games g ON g.id=a.gid WHERE g.tid=?''',(tid,))
-    events=view.db.execute('''SELECT a.started t,1 delta,'Games' kind FROM attempts a JOIN games g ON g.id=a.gid WHERE g.tid=?
-        UNION ALL SELECT coalesce(a.ended,?),-1,'Games' FROM attempts a JOIN games g ON g.id=a.gid WHERE g.tid=? ORDER BY t,delta''',(tid,clock,tid))
-    peaks=peak_events(events)
+    if ledger and ledger.peaks is not None:
+        peaks=ledger.peaks.copy()
+    else:
+        events=view.db.execute('''SELECT a.started t,1 delta,'Games' kind FROM attempts a JOIN games g ON g.id=a.gid WHERE g.tid=?
+            UNION ALL SELECT coalesce(a.ended,?),-1,'Games' FROM attempts a JOIN games g ON g.id=a.gid WHERE g.tid=? ORDER BY t,delta''',(tid,clock,tid))
+        peaks=peak_events(events)
     group_rows=view.rows("SELECT DISTINCT json_extract(profile,'$.gpu_group') name FROM participants WHERE tid=? AND coalesce(json_extract(profile,'$.gpu_group'),'')<>''",(tid,))
     gpu_limits={g['name']:settings.get('gpu_limits',{}).get(g['name'],2) for g in group_rows}
     if group_rows:
@@ -71,26 +75,28 @@ def collect(view,tid,settings,displayed):
     # One self-play profile can start two GPU engines; count both reservations.
     if settings['format']=='self_play':
         for group in gpu_limits:peaks[group]=2*peaks.get(group,0)
-    source='FROM games g JOIN attempts a ON a.id=g.official WHERE g.tid=? AND g.invalid=0'
+    source='FROM games g WHERE g.tid=? AND g.invalid=0 AND g.official IS NOT NULL'
     openings=view.one('''SELECT count(DISTINCT json_extract(g.opening,'$.fen')) used,
         sum(json_extract(g.opening,'$.ko_opening_progression')='shared_pairs_v1') advancing_shared,
         sum(json_extract(g.opening,'$.competition_stage')='playoff') playoffs '''+source,(tid,))
-    failure_matches=view.rows('''SELECT g.round,min(g.a,g.b) a,max(g.a,g.b) b,count(*) games,
+    any_fault=ledger is None or any(r['reason'] in FAILURES for r in ledger.terminations)
+    filters="a.reason IN ("+','.join("'"+r+"'" for r in FAILURES)+")"
+    failure_matches=[] if not any_fault else view.rows('''SELECT g.round,min(g.a,g.b) a,max(g.a,g.b) b,count(*) games,
         sum(CASE a.result WHEN '1/2-1/2' THEN .5 WHEN '1-0' THEN g.white=min(g.a,g.b) WHEN '0-1' THEN g.black=min(g.a,g.b) ELSE 0 END) score
-        FROM games g JOIN attempts a ON a.id=g.official WHERE g.tid=? AND g.invalid=0
-        AND a.reason IN ('''+','.join('?' for _ in FAILURES)+') GROUP BY g.round,min(g.a,g.b),max(g.a,g.b)',(tid,*FAILURES))
+        FROM attempts a CROSS JOIN games g ON g.id=a.gid AND a.id=g.official WHERE g.tid=? AND g.invalid=0
+        AND '''+filters+' GROUP BY g.round,min(g.a,g.b),max(g.a,g.b)',(tid,))
     phase_rows=view.rows('''SELECT p.value slot,coalesce(json_extract(g.opening,'$.competition_stage'),'regular') stage,count(*) games,
         sum(a.result='1/2-1/2') draws,
         sum((a.result='1-0' AND g.white=p.value) OR (a.result='0-1' AND g.black=p.value)) wins,
         sum((a.result='0-1' AND g.white=p.value) OR (a.result='1-0' AND g.black=p.value)) losses
         FROM games g JOIN attempts a ON a.id=g.official JOIN json_each(?) p ON p.value IN (g.white,g.black)
         WHERE g.tid=? AND g.invalid=0 GROUP BY p.value,stage''',(json.dumps([x['rank']['slot'] for x in displayed]),tid)) if settings['format'] in ('knockout','double_elimination') else []
-    failures=view.rows('''SELECT g.id,g.number,g.round,g.white,g.black,a.id aid,a.result,a.reason,a.detail,
+    failures=[] if not any_fault else view.rows('''SELECT g.id,g.number,g.round,g.white,g.black,a.id aid,a.result,a.reason,a.detail,
         json_extract(g.opening,'$.playoff_stage') stage,
         json_extract(w.profile,'$.name') white_name,json_extract(b.profile,'$.name') black_name
-        FROM games g JOIN attempts a ON a.id=g.official
+        FROM attempts a CROSS JOIN games g ON g.id=a.gid AND a.id=g.official
         JOIN participants w ON w.tid=g.tid AND w.slot=g.white JOIN participants b ON b.tid=g.tid AND b.slot=g.black
-        WHERE g.tid=? AND g.invalid=0 AND a.reason IN ('''+','.join('?' for _ in FAILURES)+') ORDER BY g.number LIMIT 200',(tid,*FAILURES))
+        WHERE g.tid=? AND g.invalid=0 AND '''+filters+' ORDER BY g.number LIMIT 200',(tid,))
     for f in failures:
         from .log_storage import read
         lines=read(view.db,f['aid'],96)
@@ -99,7 +105,7 @@ def collect(view,tid,settings,displayed):
     sessions=view.rows('SELECT * FROM run_sessions WHERE tid=? ORDER BY started',(tid,)) if 'run_sessions' in tables else []
     for session in sessions:session['body']=json.loads(session['body'])
     process_peaks={};observed={}
-    if 'attempt_engines' in tables:
+    if 'attempt_engines' in tables and view.one('SELECT 1 FROM attempt_engines LIMIT 1'):
         # A retained UCI process can serve many consecutive attempts. Its
         # original OS start is not a separate process start for every game.
         started='max(x.started,a.started)' if settings.get('reuse_engines') else 'x.started'

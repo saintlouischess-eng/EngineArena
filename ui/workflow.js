@@ -1,9 +1,11 @@
 'use strict';
 const completionCard=document.createElement('section');completionCard.className='completion-card';completionCard.hidden=true;completionCard.setAttribute('aria-label',ArenaI18n.t('Tournament completed'));$('#tournamentNote').after(completionCard);
 let completionKey='',completionBusy=false,completionData=null,completionChecked=0;
-async function showFinalGame(id){
- const tid=state.tid,d=await api(`games/${id}/moves?limit=1`);if(tid!==state.tid)return;
- let last=d.items.at(-1);if(d.latest_ply>1){const tail=await api(`games/${id}/moves?after=${d.latest_ply-1}&limit=1`);if(tid!==state.tid)return;last=tail.items.at(-1)}
+async function showFinalGame(id,aid=null){
+ const tid=state.tid,d=await api('games/'+id+'/moves?after=last&limit=1'+(aid?'&attempt='+encodeURIComponent(aid):''));
+ if(tid!==state.tid)return;
+ if(aid&&(!d.attempt?.official||d.attempt?.id!==aid)){completionKey='';await refreshTournament();return}
+ const last=d.items.at(-1);
  if(typeof clearEngineFollow==='function')clearEngineFollow();
  retainedTid=tid;focusId=id;retainedFocus={...d,attempt:d.attempt?.id,ended:d.attempt?.ended,result:d.attempt?.result,reason:d.attempt?.reason,ply:d.latest_ply,fen:last?.fen||d.opening.fen,crown_squares:last?.crown_squares||d.opening_crown_squares||[],knight_facings:last?.knight_facings||d.opening_knight_facings||{},captured:last?.captured||d.opening_captured||[],last_move:last?.uci,san:last?.san,info:last?.info,info_side:last?.side,clocks:d.attempt?.clocks,clock_active:null,status:[d.attempt?.result,d.attempt?.reason].filter(Boolean).join(' · ')};
  revealFocusPanel('focus');renderFocus();
@@ -11,10 +13,10 @@ async function showFinalGame(id){
 async function renderCompletion(){
  const t=state.snapshot;if(!t||t.id!==state.tid||t.state!=='completed'){completionCard.hidden=true;completionKey='';return}
  completionCard.hidden=false;
- const key=[t.id,t.official_games,JSON.stringify(t.counts)].join(':');
+ const key=[t.id,t.official_games,t.featured_game?.official,JSON.stringify(t.counts)].join(':');
  if((key!==completionKey||Date.now()-completionChecked>15000)&&!completionBusy){
   completionBusy=true;try{const d=await api(`tournaments/${t.id}/completion`);if(t.id!==state.tid||state.snapshot?.state!=='completed')return;completionData=d;completionKey=key;completionChecked=Date.now()}
-  catch(e){completionCard.textContent=e.message;return}finally{completionBusy=false}
+  catch(e){completionCard._html=null;completionCard.textContent=e.message;return}finally{completionBusy=false}
  }
  if(completionKey!==key||!completionData)return;
  const failures=completionData.failures.reduce((n,r)=>n+r.official,0),all=completionData.failures.reduce((n,r)=>n+r.attempts,0);
@@ -22,8 +24,15 @@ async function renderCompletion(){
  if(completionCard._html!==html){completionCard.innerHTML=html;completionCard._html=html;
   completionCard.querySelector('[data-complete=report]').onclick=safely(()=>showTournamentReport());
   completionCard.querySelector('[data-complete=pgn]').onclick=()=>$('#exportPgn').click();
-  completionCard.querySelector('[data-complete=failures]').onclick=safely(async()=>{$('#gameFilter').value='failed';state.gameOffset=0;revealFocusPanel('games');await refreshGames()});
-  completionCard.querySelector('[data-complete=final]').onclick=safely(()=>showFinalGame(completionData.last_game));
+  completionCard.querySelector('[data-complete=failures]').onclick=safely(async()=>{
+   if(globalThis.ArenaCoverage)return ArenaCoverage.show(state.tid,'problems');
+   $('#gameFilter').value='failed';state.gameOffset=0;revealFocusPanel('games');await refreshGames();
+  });
+  completionCard.querySelector('[data-complete=final]').onclick=safely(async()=>{
+   const item=completionData;
+   if(globalThis.ArenaDesk&&ArenaDesk.tab()!=='studio'&&item.last_attempt)return gameDetail(item.last_game,item.last_attempt);
+   await showFinalGame(item.last_game,item.last_attempt);
+  });
  }
 }
 const refreshBeforeCompletion=refreshTournament;

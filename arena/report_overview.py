@@ -4,6 +4,8 @@ from .i18n import t as _t, h as _h, number
 
 
 def collect(view, tid, slots=None):
+    ledger=getattr(view,'ledger',None)
+    if ledger is not None and ledger.tid==tid:return ledger.overview
     import json
     selected=set(slots) if slots is not None else None
     colors = defaultdict(lambda: {'white': [0,0,0], 'black': [0,0,0]})

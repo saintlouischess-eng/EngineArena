@@ -40,6 +40,63 @@ def pages(s,tid,**kw):
     return found
 
 
+def test_cross_block_filters_are_exact_even_after_replacement_or_rollback(tmp_path):
+    with closing(Store(tmp_path)) as s:
+        tid=create(s,'classic',cycles=301)
+        with s.tx():
+            for at in range(602):
+                gid=f'{at+1:032x}';aid=f'{at+1001:032x}'
+                result=('1-0','0-1','1/2-1/2')[at%3]
+                reason='stalemate' if result=='1/2-1/2' else 'checkmate'
+                s.db.execute("""INSERT INTO games(id,tid,number,pair_no,leg,a,b,white,black,opening,state)
+                   VALUES(?,?,?,?,?,0,1,?,?,?,?)""",(gid,tid,at+1000,500+at//2,at%2,at%2,1-at%2,'{}','completed'))
+                s.db.execute("INSERT INTO attempts(id,gid,seq,mode,result,reason,started,ended) VALUES(?,?,1,'original',?,?,0,1)",
+                             (aid,gid,result,reason))
+                s.db.execute("UPDATE games SET official=? WHERE id=?",(aid,gid))
+        def check():
+            expected=[dict(r) for r in s.db.execute('''SELECT g.number,a.reason,a.result,g.white,g.black
+                   FROM games g JOIN attempts a ON g.official=a.id
+                   WHERE g.tid=? AND g.invalid=0 ORDER BY g.number DESC''',(tid,))]
+            for reason in ('checkmate','stalemate','manual_adjudication'):
+                got=pages(s,tid,reason=reason)
+                assert [r['number'] for r in got]==[r['number'] for r in expected if r['reason']==reason]
+            for seat in (0,1):
+                got=pages(s,tid,first=seat,result='win')
+                assert [r['number'] for r in got]==[r['number'] for r in expected
+                  if (r['white']==seat and r['result']=='1-0') or (r['black']==seat and r['result']=='0-1')]
+        check()
+        with s.tx():
+            s.db.execute("UPDATE games SET invalid=1 WHERE number IN (1023,1280,1536)")
+            s.db.execute("UPDATE attempts SET reason='manual_adjudication' WHERE gid IN (SELECT id FROM games WHERE number=1231)")
+            s.db.execute('UPDATE games SET number=3497 WHERE number=1231')
+        assert read(s.path,tid,{'reason':'manual_adjudication'})['items'][0]['number']==3497
+        check()
+        with pytest.raises(RuntimeError):
+            with s.tx():
+                s.db.execute("UPDATE attempts SET reason='fifty_moves'")
+                raise RuntimeError()
+        assert not read(s.path,tid,{'reason':'fifty_moves'})['items']
+        check()
+        with s.tx():
+            s.db.execute("DELETE FROM finder_blocks")
+            from arena.game_finder import backfill
+            backfill(s.db)
+        check()
+
+
+def test_large_roster_preserves_deep_links_and_hash_number_lookup(tmp_path):
+    with closing(Store(tmp_path)) as s:
+        tid=create(s,'archive')
+        with s.tx():
+            s.db.executemany("INSERT INTO participants(tid,slot,profile) VALUES(?,?,?)",
+                   ((tid,k,json.dumps({'name':'Clone '+str(k)})) for k in range(2,1150)))
+        roster=read(s.path,tid,{'view':'roster','first':'1100','second':'1102'})
+        assert roster['more'] and len(roster['players'])==1000
+        assert [p['slot'] for p in roster['players'][:2]]==[1100,1102]
+        assert read(s.path,tid,{'view':'roster','q':'#1103'})['players']==[{'slot':1102,'name':'Clone 1102'}]
+        with pytest.raises(ValueError):read(s.path,tid,{'view':'roster','first':'2000'})
+
+
 @pytest.mark.parametrize('mode',['classic','archive'])
 def test_query_orientation_duplicate_names_and_stable_paging(tmp_path,mode):
     with closing(Store(tmp_path)) as s:
@@ -72,6 +129,9 @@ def test_pair_export_ignores_diagnostics_and_note_is_not_in_pgn(tmp_path):
         assert not first['complete'] and first['matched']
         with pytest.raises(ValueError):pair(s.path,tid,1,True)
         two=play(s,tid)
+        from arena.game_moves import completion
+        summary=completion(s.path,tid)
+        assert summary['last_game']==two['id'] and summary['last_attempt']==two['aid']
         before=pair(s.path,tid,1,True)
         checked=pair(s.path,tid,1)
         assert checked['first_engine_score']==1 and sum(g['plies'] for g in checked['games'])==14

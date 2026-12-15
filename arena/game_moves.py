@@ -114,8 +114,9 @@ def completion(path,tid):
         if not t:raise ValueError('Tournament no longer exists')
         result=dict(t)
         result['failures']=[dict(r) for r in db.execute('SELECT reason,sum(attempts) attempts,sum(official) official FROM engine_failures WHERE tid=? GROUP BY reason',(tid,))]
-        last=db.execute('SELECT id FROM games WHERE tid=? AND official IS NOT NULL AND invalid=0 ORDER BY number DESC LIMIT 1',(tid,)).fetchone()
+        last=db.execute('SELECT id,official FROM games WHERE tid=? AND official IS NOT NULL AND invalid=0 ORDER BY number DESC LIMIT 1',(tid,)).fetchone()
         result['last_game']=last[0] if last else None
+        result['last_attempt']=last[1] if last else None
         return result
     finally:db.close()
 

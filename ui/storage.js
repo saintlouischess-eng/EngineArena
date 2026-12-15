@@ -9,6 +9,14 @@ storagePanel.innerHTML=ArenaI18n.h`<div class="panel-title"><h2>Storage & backup
 <p class="caption">Deleted database space is reused automatically. Use Reclaim disk space under Worker & recovery to shrink the files.</p>`;
 $('#health').append(storagePanel);polishPanel(storagePanel);
 const storageWarning=document.createElement('div');storageWarning.id='storageWarning';storageWarning.className='dialog-error';storageWarning.hidden=true;storageWarning.setAttribute('role','status');$('#notice').after(storageWarning);
+const reserveField=document.createElement('label');
+reserveField.textContent=ArenaI18n.t('Pause tournaments below (GiB)');
+const reserveInput=document.createElement('input');reserveInput.id='reserveGiB';
+reserveInput.type='number';reserveInput.min='0';reserveInput.max='1048576';reserveInput.step='1';reserveInput.required=true;reserveInput.value='0';
+reserveField.append(reserveInput);storagePanel.querySelector('.form-grid').append(reserveField);
+const reserveHelp=document.createElement('p');reserveHelp.className='caption ea-reserve-help';
+reserveHelp.textContent=ArenaI18n.t('0 disables the reserve. Below the limit, active games finish and tournaments pause. Leave space for those games and the next backup. Resume manually.');
+storagePanel.querySelector('.form-grid').after(reserveHelp);
 let storageLoaded=false,storageBusy=false,storagePolling=false,storageLastPoll=0;
 async function refreshStorage(){
  if(storagePolling||state.view!=='health'&&!storageBusy&&!state.deletingTid&&Date.now()-storageLastPoll<30000)return;
@@ -16,7 +24,7 @@ async function refreshStorage(){
  try{
   const s=await api('storage'),m=s.maintenance;storageBusy=!!m.busy;
   globalThis.ArenaStorage?.render(s);
-  if(!storageLoaded){$('#backupCopies').value=s.settings.backup_copies;$('#backupMinutes').value=s.settings.backup_minutes;storageLoaded=true}
+  if(!storageLoaded){$('#backupCopies').value=s.settings.backup_copies;$('#backupMinutes').value=s.settings.backup_minutes;reserveInput.value=String(s.settings.reserve_gib||0);storageLoaded=true}
   if(!globalThis.ArenaStorage)stableHtml('#storageUsage',[[ArenaI18n.t('Database'),s.database_bytes],[ArenaI18n.t('Recovery backups'),s.backup_bytes],[ArenaI18n.t('PGN files'),s.pgn_bytes],[ArenaI18n.t('Transaction journal'),s.wal_bytes],[ArenaI18n.t('Temporary cleanup files'),s.temporary_bytes],[ArenaI18n.t('Total managed storage'),s.total_bytes],[ArenaI18n.t('Free drive space'),s.free_disk_bytes]].map(([label,value])=>statTile(label,ArenaFormat.bytes(value),'')).join(''));
   $('#backupCadence').textContent=ArenaI18n.m`Effective backup interval: ${ArenaI18n.number(s.effective_backup_seconds/60,{maximumFractionDigits:1})} minutes after the previous backup finishes.`;
   const f=s.forecast;
@@ -32,8 +40,8 @@ async function refreshStorage(){
  }catch(e){$('#storageProgress').textContent=e.message}finally{storagePolling=false}
 }
 $('#saveStorageSettings').onclick=safely(async()=>{
- if(!$('#backupCopies').reportValidity()||!$('#backupMinutes').reportValidity())return;
- await api('storage',{action:'settings',settings:{backup_copies:Number($('#backupCopies').value),backup_minutes:Number($('#backupMinutes').value)}});
+ if(!$('#backupCopies').reportValidity()||!$('#backupMinutes').reportValidity()||!reserveInput.reportValidity())return;
+ await api('storage',{action:'settings',settings:{backup_copies:Number($('#backupCopies').value),backup_minutes:Number($('#backupMinutes').value),reserve_gib:Number(reserveInput.value)}});
  $('#storageSettingsMessage').textContent=ArenaI18n.t('Saved. Reclaim disk space applies the copy limit now.');await refreshStorage();
 });
 $('#optimizeStorage').onclick=safely(async()=>{

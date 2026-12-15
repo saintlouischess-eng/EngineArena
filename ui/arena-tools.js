@@ -201,13 +201,7 @@ window.ArenaTools=(()=>{
   const tc=$('#tcontrol');
   const presets=el('div','ea-quick-clocks');
   presets.append(el('span','',t('Clock presets')));
-  for(const [caption,control] of [
-     ['1 + 0',{kind:'fischer',seconds:1,increment:0}],
-     ['10 + 0.1',{kind:'fischer',seconds:10,increment:.1}],
-     ['60 + 1',{kind:'fischer',seconds:60,increment:1}],
-     ['3′ + 2',{kind:'fischer',seconds:180,increment:2}],
-     ['40 / 15′',{kind:'staged',stages:[{moves:40,seconds:900,increment:0}],repeat:true}]
-  ]){
+  for(const [caption,control] of clockPresets()){
    const b=button(caption);b.type='button';
    b.title=control.kind==='staged'?t('40 moves in 15 minutes, repeating'):tcText(control);
    b.onclick=()=>{
@@ -229,5 +223,14 @@ window.ArenaTools=(()=>{
   activate();
  }
  libraryChanged();libraryRows();
- return {libraryChanged,libraryRows,organizeSetup,ratingsChanged};
+ function clockPresets(){
+  return [
+     ['1 + 0',{kind:'fischer',seconds:1,increment:0}],
+     ['10 + 0.1',{kind:'fischer',seconds:10,increment:.1}],
+     ['60 + 1',{kind:'fischer',seconds:60,increment:1}],
+     ['3′ + 2',{kind:'fischer',seconds:180,increment:2}],
+     ['40 / 15′',{kind:'staged',stages:[{moves:40,seconds:900,increment:0}],repeat:true}]
+  ];
+ }
+ return {libraryChanged,libraryRows,organizeSetup,ratingsChanged,clockPresets};
 })();

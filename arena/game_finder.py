@@ -16,6 +16,77 @@ from .models import FAILURES
 PAGE=40
 NOTE_MAX=1600
 MAX_NUMBER=2**63-1
+BLOCK=256
+
+
+def backfill(db):
+    # One hint per distinct combination within 256 game numbers. It is much
+    # smaller than another per-game index and quickly rejects rare or absent
+    # endings, even with interleaved tournaments in the same workspace.
+    db.execute(f'''INSERT OR IGNORE INTO finder_blocks(tid,block,result,reason)
+        SELECT g.tid,g.number/{BLOCK},coalesce(a.result,''),coalesce(a.reason,'')
+        FROM games g CROSS JOIN attempts a ON a.id=g.official
+        WHERE g.official IS NOT NULL''')
+
+
+def _index_blocks(db):
+    if db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='finder_blocks'").fetchone():
+        return
+    # Replaced and withdrawn results may leave harmless extra hits. Every
+    # match is confirmed against the authoritative official attempt below.
+    # Omitting a newly official result would be unsafe, so create and fill
+    # all tables and triggers in a single crash-safe transaction.
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        db.execute('''CREATE TABLE finder_blocks(tid TEXT NOT NULL,block INTEGER NOT NULL,
+            result TEXT NOT NULL,reason TEXT NOT NULL,PRIMARY KEY(tid,block,result,reason)) WITHOUT ROWID''')
+        for name,action in (('insert','INSERT'),('change','UPDATE OF tid,number,official')):
+            db.execute(f'''CREATE TRIGGER find_game_{name} AFTER {action} ON games
+             WHEN NEW.official IS NOT NULL BEGIN
+              INSERT INTO finder_blocks
+                  SELECT NEW.tid,NEW.number/{BLOCK},coalesce(result,''),coalesce(reason,'')
+                    FROM attempts WHERE id=NEW.official
+                  ON CONFLICT DO NOTHING;
+             END''')
+        for name,action in (('insert','INSERT'),('change','UPDATE OF result,reason,gid,id')):
+            db.execute(f'''CREATE TRIGGER find_attempt_{name} AFTER {action} ON attempts
+             WHEN NEW.result IS NOT NULL BEGIN
+              INSERT INTO finder_blocks
+                  SELECT tid,number/{BLOCK},NEW.result,coalesce(NEW.reason,'')
+                  FROM games WHERE id=NEW.gid AND official=NEW.id
+                  ON CONFLICT DO NOTHING;
+             END''')
+        db.execute('''CREATE TRIGGER find_tournament_delete AFTER DELETE ON tournaments
+                         BEGIN DELETE FROM finder_blocks WHERE tid=OLD.id; END''')
+        backfill(db)
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+
+
+def _blocks(db,tid,before,reason,outcome):
+    where=['tid=?','block<=?'];params=[tid,(before-1)//BLOCK]
+    if reason:
+        where.append('reason=?');params.append(reason)
+    if outcome in ('win','loss','decisive'):
+        where.append("result IN ('1-0','0-1')")
+    elif outcome!='any':
+        where.append('result=?')
+        params.append({'white':'1-0','black':'0-1','draw':'1/2-1/2'}[outcome])
+    sql='SELECT DISTINCT block FROM finder_blocks WHERE '+' AND '.join(where)+' ORDER BY block DESC'
+    # Coalesce a short run for common filters while retaining an early stop.
+    low=high=None
+    for (block,) in db.execute(sql,params):
+        if low is None:
+            low=high=block
+        elif block==low-1 and high-block<16:
+            low=block
+        else:
+            yield low*BLOCK,min(before,(high+1)*BLOCK)
+            low=high=block
+    if low is not None:
+        yield low*BLOCK,min(before,(high+1)*BLOCK)
 
 
 def initialize(db):
@@ -30,6 +101,7 @@ def initialize(db):
         CREATE INDEX IF NOT EXISTS finder_black ON games(tid,black,number,white)
            WHERE invalid=0 AND official IS NOT NULL;
     ''')
+    _index_blocks(db)
 
 
 def mark(store,tid,gid,aid,body):
@@ -88,9 +160,20 @@ def _roster(db,tid,settings,q):
     # number of matches, even if the participant count is very large.
     needle=search.strip().casefold()
     names=[]
+    # Deep links into a roster larger than the picker page must keep both
+    # exact slot IDs, even when a name is duplicated or has been withdrawn.
+    for k in ('first','second'):
+        slot=_player(db,tid,q.get(k))
+        if slot is not None and not any(p['slot']==slot for p in names):
+            label=db.execute("SELECT json_extract(profile,'$.name') FROM participants WHERE tid=? AND slot=?",
+                             (tid,slot)).fetchone()[0]
+            names.append({'slot':slot,'name':label})
+    pinned=set(p['slot'] for p in names)
+    identifier=needle[1:] if needle.startswith('#') and needle[1:].isdecimal() else None
     for slot,name in db.execute("""SELECT slot,json_extract(profile,'$.name') FROM participants
                                 WHERE tid=? ORDER BY slot""",(tid,)):
-        if not needle or needle in (name or '').casefold() or needle==str(slot+1):
+        if slot in pinned:continue
+        if (identifier==str(slot+1) if identifier else not needle or needle in (name or '').casefold() or needle==str(slot+1)):
             names.append({'slot':slot,'name':name})
             if len(names)>1000:break
     return {'players':names[:1000],'more':len(names)>1000,'paired':bool(settings['paired']),
@@ -117,7 +200,11 @@ def _rows(db,tid,q):
     number=integer(q['number'],1)-1 if q.get('number') else None
     pair=integer(q['pair'],1)-1 if q.get('pair') else None
     colors=[color] if color!='either' else (['white','black'] if first is not None else ['white'])
-    queries=[];args=[]
+    issues_only=reason in (*FAILURES,'failed') and pair is None and number is None
+    by_block=(not marks and not issues_only and number is None and pair is None and
+              (bool(reason) or outcome!='any') and
+              db.execute("SELECT 1 FROM sqlite_schema WHERE name='finder_blocks' AND type='table'").fetchone() is not None)
+    queries=[];args=[];ranges=[]
     for side in colors:
         opposite='white' if side=='black' else 'black'
         must_read_attempt=marks or bool(reason) or outcome!='any'
@@ -127,12 +214,22 @@ def _rows(db,tid,q):
             args.extend([tid,before,seq])
         else:
             source='games g'
-            if first is not None and pair is None and number is None:
+            if pair is not None and number is None:
+                # With ORDER BY number SQLite may otherwise walk a whole
+                # season backwards just to return two games from one pair.
+                source+=' INDEXED BY games_pair'
+            elif issues_only:
+                # Use the rowid shortlist produced by attempts_issues below.
+                source+=' NOT INDEXED'
+            elif first is not None and number is None:
                 source+=' INDEXED BY finder_'+side
             if must_read_attempt:source+=' CROSS JOIN attempts a ON a.id=g.official'
             predicate=['g.tid=?','g.invalid=0','g.official IS NOT NULL','g.number<?']
             args.extend([tid,before])
-            if reason in (*FAILURES,'failed') and first is None and number is None and pair is None:
+            if by_block:
+                ranges.append(len(args)-1)
+                predicate.append('g.number>=?');args.append(0)
+            if issues_only:
                 from .history import issues
                 source_sql,source_args=issues(reason,tid)
                 predicate.append('g.rowid IN (SELECT rid FROM ('+source_sql+'))')
@@ -162,7 +259,11 @@ def _rows(db,tid,q):
         queries.append('SELECT g.rowid rid,g.number number,'+fields+' FROM '+source+' WHERE '+' AND '.join(predicate))
     order=' ORDER BY number DESC'+(',seq DESC' if marks else '')
     statement=' UNION ALL '.join(queries)+order+' LIMIT ?'
-    items=[dict(row) for row in db.execute(statement,(*args,PAGE+1))]
+    items=[]
+    for low,high in (_blocks(db,tid,before,reason,outcome) if by_block else [(0,before)]):
+        for bound in ranges:args[bound:bound+2]=[high,low]
+        items.extend(dict(row) for row in db.execute(statement,(*args,PAGE+1-len(items))))
+        if len(items)>PAGE:break
     result=[]
     for link in items[:PAGE]:
         row=db.execute('''SELECT g.id,g.number,g.pair_no,g.leg,g.white,g.black,g.invalid,g.official,

@@ -102,7 +102,7 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
         return web.Response(text=source,content_type='text/html',headers={'Cache-Control':'no-cache'})
     async def static(request):
         name=request.match_info['name']
-        if name not in ('game-finder.js','game-finder.css','engine-compare.js','arena-setup.css','arena-table.webp','arena-shell.js','arena-shell.css','arena-workspace.js','arena-workspace.css','arena-storage.js','arena-tools.js','arena-views.css','broadcast-workspace.js','rating-display.js','focus-director.js','focus-follow.js','standings-plus.js','appearance-plus.js','workflow-plus.css','tournament-extend.js','draw-rule.js','board3d-budget.js','board3d-club-motion.js','club-levy.glb','club-magnus.glb','club-fabiano.glb','club-hans.glb','club-bobby.glb','club-hikaru.glb','club-jonas.glb','club-nora.glb','board3d-club-room.js','board3d-club.js','club-arthur.glb','club-daniel.glb','club-elena.glb','club-mei.glb','club-staunton.glb','three-club-CopyShader.js','three-club-EffectComposer.js','three-club-MaskPass.js','three-club-OutputPass.js','three-club-OutputShader.js','three-club-Pass.js','three-club-RectAreaLightTexturesLib.js','three-club-RectAreaLightUniformsLib.js','three-club-RenderPass.js','three-club-SSAOPass.js','three-club-SSAOShader.js','three-club-ShaderPass.js','three-club-SimplexNoise.js','player-move-2.wav','player-move-3.wav','player-capture-2.wav','player-capture-3.wav','player-castle-2.wav','player-castle-3.wav','player-check-2.wav','player-check-3.wav','player-promotion-2.wav','player-promotion-3.wav','player-move.wav','player-capture.wav','player-castle.wav','player-check.wav','player-promotion.wav','player-win.wav','player-loss.wav','player-draw.wav','player-low.wav','player.js','player-workspace.js','player.css','player-board.js','player-sound.js','board3d-boards.js','board3d-model.js','board3d-environments.js','board3d-life.js','room-head.glb','board3d-photo.js','board3d-presentation.js','pgn-output.js','rating-center.js','rating-center.css','workflow.css','workflow.js','board3d.js','board3d-studio.js','board3d-recovery.js','board3d-crowns.js','staunton1849.glb','tal1962.glb','three.core.js','three.module.js','three-gltf.js','three-geometry-utils.js','three-room.js','three-hdr.js','three-grounded.js','three-skeleton-utils.js','board3d-ui.js','game-moves.js','studio.css','studio.js','profile-bulk.js','setup-workflow.js','setup-workflow.css','engine-arena.svg','sprt.js','events.css','events.js','seasons.js','circuits.js','circuits.css','season-insights.js','season-insights.css','custom-matchups.js','tournament-queue.js','tournament-queue.css','tournament-edit.js','schedule-order.js','engine-books.js','reliability.js','focus-layout.js','focus-layout.css','concurrency.js','i18n.js','language.js','storage.js','knockout.js','text-format.js','text-exports.js','text-exports.css','search.js','board-materials.js','board-materials.css','adjudication.js','table-controls.css','format.js','review.js','review.css','hardware.js','hardware-model.js','hardware.css','results.js','results-model.js','pgn.js','pgn.css','evaluation.js','evaluation-ui.js','evaluation.css','opening-presets.js','focus.js','focus.css','polish.js','help.js','polish.css','clocks.js','app.js','workspace.js','formats.js','conditions.js','reports.js','ratings.js','comparisons.js','graphs.js','style.css'):raise web.HTTPNotFound()
+        if name not in ('field-health.js','field-health.css','arena-sections.css','arena-sections.js','game-finder.js','game-finder.css','engine-compare.js','arena-setup.css','arena-table.webp','arena-shell.js','arena-shell.css','arena-workspace.js','arena-workspace.css','arena-storage.js','arena-tools.js','arena-views.css','broadcast-workspace.js','rating-display.js','focus-director.js','focus-follow.js','standings-plus.js','appearance-plus.js','workflow-plus.css','tournament-extend.js','draw-rule.js','board3d-budget.js','board3d-club-motion.js','club-levy.glb','club-magnus.glb','club-fabiano.glb','club-hans.glb','club-bobby.glb','club-hikaru.glb','club-jonas.glb','club-nora.glb','board3d-club-room.js','board3d-club.js','club-arthur.glb','club-daniel.glb','club-elena.glb','club-mei.glb','club-staunton.glb','three-club-CopyShader.js','three-club-EffectComposer.js','three-club-MaskPass.js','three-club-OutputPass.js','three-club-OutputShader.js','three-club-Pass.js','three-club-RectAreaLightTexturesLib.js','three-club-RectAreaLightUniformsLib.js','three-club-RenderPass.js','three-club-SSAOPass.js','three-club-SSAOShader.js','three-club-ShaderPass.js','three-club-SimplexNoise.js','player-move-2.wav','player-move-3.wav','player-capture-2.wav','player-capture-3.wav','player-castle-2.wav','player-castle-3.wav','player-check-2.wav','player-check-3.wav','player-promotion-2.wav','player-promotion-3.wav','player-move.wav','player-capture.wav','player-castle.wav','player-check.wav','player-promotion.wav','player-win.wav','player-loss.wav','player-draw.wav','player-low.wav','player.js','player-workspace.js','player.css','player-board.js','player-sound.js','board3d-boards.js','board3d-model.js','board3d-environments.js','board3d-life.js','room-head.glb','board3d-photo.js','board3d-presentation.js','pgn-output.js','rating-center.js','rating-center.css','workflow.css','workflow.js','board3d.js','board3d-studio.js','board3d-recovery.js','board3d-crowns.js','staunton1849.glb','tal1962.glb','three.core.js','three.module.js','three-gltf.js','three-geometry-utils.js','three-room.js','three-hdr.js','three-grounded.js','three-skeleton-utils.js','board3d-ui.js','game-moves.js','studio.css','studio.js','profile-bulk.js','setup-workflow.js','setup-workflow.css','engine-arena.svg','sprt.js','events.css','events.js','seasons.js','circuits.js','circuits.css','season-insights.js','season-insights.css','custom-matchups.js','tournament-queue.js','tournament-queue.css','tournament-edit.js','schedule-order.js','engine-books.js','reliability.js','focus-layout.js','focus-layout.css','concurrency.js','i18n.js','language.js','storage.js','knockout.js','text-format.js','text-exports.js','text-exports.css','search.js','board-materials.js','board-materials.css','adjudication.js','table-controls.css','format.js','review.js','review.css','hardware.js','hardware-model.js','hardware.css','results.js','results-model.js','pgn.js','pgn.css','evaluation.js','evaluation-ui.js','evaluation.css','opening-presets.js','focus.js','focus.css','polish.js','help.js','polish.css','clocks.js','app.js','workspace.js','formats.js','conditions.js','reports.js','ratings.js','comparisons.js','graphs.js','style.css'):raise web.HTTPNotFound()
         return web.FileResponse(ROOT/'ui'/name,headers={'Cache-Control':'no-cache'})
     async def status(request):
         hardware.request()
@@ -387,6 +387,10 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
         from .history import read_game_page
         return web.json_response(await asyncio.to_thread(read_game_page,db.store.path,request.match_info['tid'],request.query.get('reason',''),int(request.query.get('offset',0)),int(request.query.get('limit',100))))
     async def game(request):return web.json_response(await db.call('game_detail',request.match_info['gid']))
+    async def field_health(request):
+        from .field_health import report
+        return web.json_response(await asyncio.to_thread(report,db.store.path,request.match_info['tid'],dict(request.query)))
+
     async def finder(request):
         from .game_finder import read
         result=await asyncio.to_thread(read,db.store.path,request.match_info['tid'],dict(request.query))
@@ -655,7 +659,7 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
         value=await request.json()
         if not isinstance(value,dict):raise ValueError('Invalid workspace preferences')
         config=hardware_settings(value.get('hardware'))
-        await db.call('execute',"INSERT INTO preferences VALUES('ui',?) ON CONFLICT(name) DO UPDATE SET body=excluded.body WHERE body<>excluded.body",(encode(value),),report_change=False)
+        await db.call('save_display',encode(value))
         from .i18n import language
         app['presentation']['language']=language(value.get('language','en'))
         if config!=hardware.config:hardware.configure(config)
@@ -741,6 +745,7 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
     app.router.add_get('/api/games/{gid}',game);app.router.add_get('/api/tournaments/{tid}/h2h/{slot}',h2h)
     app.router.add_get('/api/tournaments/{tid}/game-number/{number}',numbered_game)
     app.router.add_get('/api/tournaments/{tid}/finder',finder)
+    app.router.add_get('/api/tournaments/{tid}/coverage',field_health)
     app.router.add_get('/api/tournaments/{tid}/opening-pair/{number}',opening_pair)
     app.router.add_post('/api/tournaments/{tid}/games/{gid}/bookmark/{aid}',bookmark_attempt)
     app.router.add_post('/api/schedule-preview',schedule_preview)
@@ -866,12 +871,22 @@ def main():
     parser.add_argument('--compact-copy',type=Path,metavar='NEW_FOLDER',
                         help='Build a verified compact copy of a closed workspace. Never replaces the source.')
     parser.add_argument('--copy-workers',type=int,choices=range(1,9),default=4)
+    parser.add_argument('--copy-stop-file',type=Path,help=argparse.SUPPRESS)
     args=parser.parse_args()
     if args.compact_copy:
         from .compact_copy import convert,offline_lock
-        with offline_lock(args.data):
-            convert(args.data,args.compact_copy.resolve(),workers=args.copy_workers,
-                    notify=lambda **v:print(json.dumps(v),flush=True))
+        report=lambda **v:print(json.dumps(v),flush=True)
+        try:
+            with offline_lock(args.data):
+                convert(args.data,args.compact_copy.resolve(),workers=args.copy_workers,
+                        notify=report,cancel=args.copy_stop_file.is_file if args.copy_stop_file else None)
+        except InterruptedError as exc:
+            if not args.copy_stop_file or not args.copy_stop_file.is_file():raise
+            report(phase='Copy paused',stopped=True)
+            raise SystemExit(3) from exc
+        except (OSError,ValueError,RuntimeError) as exc:
+            report(phase='Failed',error=str(exc))
+            raise SystemExit(1) from exc
         return
     try:asyncio.run(main_async(args))
     except KeyboardInterrupt:pass

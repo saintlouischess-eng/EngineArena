@@ -52,6 +52,7 @@ Source: "{#RuntimeInstaller}"; Flags: dontcopy
 
 [Icons]
 Name: "{group}\Engine Arena"; Filename: "{app}\EngineArena.exe"; WorkingDir: "{app}"
+Name: "{group}\Engine Arena Workspace Manager"; Filename: "{app}\EngineArena.exe"; Parameters: "--workspaces"; WorkingDir: "{app}"
 Name: "{group}\User guide"; Filename: "{app}\docs\USER_GUIDE.html"
 Name: "{group}\Uninstall Engine Arena"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\Engine Arena"; Filename: "{app}\EngineArena.exe"; WorkingDir: "{app}"; Tasks: desktopicon

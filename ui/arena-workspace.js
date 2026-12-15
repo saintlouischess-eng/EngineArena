@@ -214,6 +214,7 @@ window.ArenaDesk=(()=>{
  }
  const watch=new ResizeObserver(scheduleMeasure);
  for(const node of [deskTabs,toolbar,progressWrap,note,$('main>header'),queue,$('#error'),$('#notice'),$('#sprtPanel'),$('#storageWarning'),$('.completion-card')])if(node)watch.observe(node);
+ queueMicrotask(()=>{const pane=$('.ea-reserve');if(pane)watch.observe(pane)});
  addEventListener('resize',scheduleMeasure);
  const grid=$('#liveBoards'),maxBoards=$('#boardCount');
  if(!maxBoards.querySelector('option[value="28"]'))maxBoards.add(new Option('28','28'),maxBoards.querySelector('option[value="32"]')||maxBoards.options[4]);
@@ -349,6 +350,8 @@ window.ArenaDesk=(()=>{
  function render(s){
   if(!s||state.tid!==s.id)return;
   root.dataset.run=s.state;
+  const panelTitle=standings.querySelector('.panel-title h2');
+  if(panelTitle)set(panelTitle,s.state==='completed'?t('Final standings'):s.state==='paused'?t('Standings'):t('Live standings'));
   const selected=$('#tournamentPicker').selectedOptions[0];
   if(selected&&selected.value===s.id)set(selected,s.name);
   const tc=tcText(s.settings.time_control);
@@ -361,7 +364,9 @@ window.ArenaDesk=(()=>{
   if(s.warning&&!s.note&&!s.dependency)set(note,ArenaI18n.message(s.warning));
   set(scheduled,' / '+n(s.total));set(runningBudget,' / '+n(s.settings.concurrency));
   saveButton.classList.toggle('ea-save-error',!!s.saving_error);
-  saveButton.title=s.saving_error||t('Worker & recovery');
+  const safe=lastStatus?.snapshot_current&&lastStatus?.backup?.phase==='ready';
+  set($('#saveMetric'),s.saving_error?t('Save failure'):safe?t('Protected'):t('Saved'));
+  saveButton.title=s.saving_error||(safe?t('Verified recovery copy ready'):t('Committed to the workspace. Recovery copies update separately.'));
   const outcome=s.outcomes;
   balance.hidden=!outcome;
   if(outcome){

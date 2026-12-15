@@ -44,6 +44,7 @@ def insert(db,aid,rows):
 
 def append(store,aid,lines):
     # Called inside the move/result transaction: diagnostics commit with the move.
+    from .diagnostic_log import LINE_LIMIT
     if not lines:return
     if not hasattr(store,'log_sequence'):
         store.log_sequence=max(store.db.execute('SELECT coalesce(max(id),0) FROM logs').fetchone()[0],
@@ -53,7 +54,7 @@ def append(store,aid,lines):
     for start in range(0,len(lines),512):
         rows=[]
         for line in lines[start:start+512]:
-            store.log_sequence+=1;rows.append([store.log_sequence,line[:4096],stamp])
+            store.log_sequence+=1;rows.append([store.log_sequence,line[:LINE_LIMIT],stamp])
         insert(store.db,aid,rows)
 
 

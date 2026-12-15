@@ -49,6 +49,10 @@
 #health .ea-recovery-controls>.form-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:1rem}
 #health .ea-recovery-controls>.form-grid label {font-size:.9rem;color:var(--muted);min-width:0}
 #health .ea-recovery-controls>.form-grid input {margin-top:6px;max-width:100%;width:100%}
+.ea-suite .ea-reserve:not([hidden]){display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;padding:1.05rem 1.2rem;background:var(--ea-overlay);border:1px solid var(--ea-honey);color:var(--text);border-radius:10px;margin-bottom:var(--ea-space);line-height:1.52}
+.ea-suite .ea-reserve>span{flex:1 1 22rem}
+.ea-suite #health .ea-recovery-controls .ea-reserve-help{padding:.78rem .9rem;border-left:3px solid var(--muted);background:var(--surface-soft);border-radius:0 8px 8px 0}
+#health .ea-recovery-controls>.form-grid label{display:flex;flex-direction:column;justify-content:flex-end}
 #health .ea-recovery-controls>.toolbar {background:transparent;border:0;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
 .ea-suite #modal:has(.ea-copy-dialog) {width:min(48rem,94vw)}
 .ea-copy-dialog {display:grid;gap:.9rem}

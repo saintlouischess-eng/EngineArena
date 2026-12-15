@@ -11,7 +11,7 @@ let enginesGeneration=0,engineSearchTimer;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=(v,d=1)=>esc(ArenaFormat.number(v,d));
 const profileResource=(p,name,fallback)=>p.options?.[ArenaFormat.resourceOption(p.options,name)]??p[name]??fallback;
-const tcText=t=>!t?ArenaI18n.t('Tournament default'):t.kind==='nodes'?ArenaI18n.m`${t.nodes.toLocaleString(ArenaI18n.locale)} nodes / move`:t.kind==='depth'?ArenaI18n.m`Depth ${t.depth}`:t.kind==='movetime'?ArenaI18n.m`${t.seconds}s / move`:t.kind==='staged'?ArenaI18n.m`${t.stages.length} stages${t.repeat?ArenaI18n.t(' · repeat'):''}`:`${t.seconds}s${t.kind==='fischer'?' + '+t.increment+'s':t.kind.includes('delay')||t.kind==='bronstein'?' · '+t.delay+ArenaI18n.t('s delay'):''}`;
+const tcText=t=>ArenaFormat.timeControl(t);
 function statisticsQuery(){const sort=state.standSort==='tf'&&standingsTFMode()==='official'?'tf_official':state.standSort||'rank';return new URLSearchParams({confidence:state.confidence||95,method:state.ciMethod||'normal',sort,direction:state.standDirection||'asc'}).toString()}
 function ratingDisplayPrefs(scope){return ArenaFormat.ratingDisplay(displayPrefs.ratingDisplay?.[scope])}
 function ratingNumber(value,scope){return fmt(value,ratingDisplayPrefs(scope).ratingDigits)}
@@ -243,7 +243,9 @@ async function refresh(){
   globalThis.ArenaShell?.status(s);
   globalThis.ArenaDesk?.status(s);
   globalThis.ArenaStorage?.status(s);
-  if(typeof renderWorkerHealth==='function')renderWorkerHealth(s);
+  globalThis.ArenaSections?.status(s);
+  state.workerError=s.error||'';
+  if(typeof renderWorkerHealth==='function'&&state.view==='health')renderWorkerHealth(s);
   if(typeof renderPgnOutputStatus==='function')renderPgnOutputStatus(s.pgn_outputs);
   if(s.error)notify(ArenaI18n.message(s.error),true);
   await refreshTournamentList();
@@ -265,7 +267,21 @@ safely(async()=>{
  await loadEngines();await loadTournaments();
  if(recovery.maintenance.error)notify(recovery.maintenance.error,true);
  else if(showingRecovery){notify(ArenaI18n.t('Storage recovery finished. Saved tournaments are ready.'));if(savedView&&state.view==='health')view(savedView)}
- await refresh();setInterval(refresh,750);
+ // Timers in this view never drive a match. The independent worker owns
+ // scheduling and clocks. Keep a slow heartbeat for notices while minimized.
+ let minimized=false,last=0;
+ const update=()=>{
+  const now=performance.now();
+  if((document.hidden||minimized)&&now-last<5000)return;
+  last=now;refresh()
+ };
+ const wake=()=>{last=-Infinity;tick=0;update()};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake()});
+ window.chrome?.webview?.addEventListener('message',e=>{
+  if(e.data?.type!=='arenaWindowMode')return;
+  minimized=!!e.data.minimized;if(!minimized)wake()
+ });
+ await refresh();last=performance.now();setInterval(update,750);
 })();
 
 // Test suites share the worker queue and use immutable engine/case snapshots.
@@ -299,4 +315,4 @@ async function experimentResults(id,offset=0){
  const poll=async()=>{if(generation!==experimentResultsGeneration||!$('#modal').open||$('#experimentResultsPanel')?.dataset.id!==id)return;try{const latest=await api(`experiments/${id}?offset=${offset}`);if(generation!==experimentResultsGeneration||!$('#modal').open||$('#experimentResultsPanel')?.dataset.id!==id)return;draw(latest);experimentResultsTimer=setTimeout(poll,2000)}catch(e){notify(e.message,true)}};
  experimentResultsTimer=setTimeout(poll,2000);
 }
-setInterval(()=>{if(state.view==='experiments'&&!$('#modal').open)safely(loadExperiments)()},2000);
+setInterval(()=>{if(!document.hidden&&state.view==='experiments'&&!$('#modal').open)safely(loadExperiments)()},2000);

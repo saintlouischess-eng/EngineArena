@@ -149,6 +149,51 @@ def _names(db,schema):
         f"SELECT name FROM {schema}.sqlite_schema WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
 
 
+def _disconnect_draft_targets(db):
+    # A remembered destination also applies to a *new* quick match.
+    # Disconnect it even when no active tournament points to that PGN.
+    ui=db.execute("SELECT body FROM preferences WHERE name='ui'").fetchone()
+    if ui:
+        view=json.loads(ui[0])
+        saved=view.get('autoPgn') if isinstance(view,dict) else None
+        if isinstance(saved,dict) and (saved.get('path') or saved.get('enabled') or saved.get('remember')):
+            db.execute("INSERT OR REPLACE INTO preferences VALUES('disconnected_auto_pgn',?)",(encode(saved),))
+            view.pop('autoPgn')
+            db.execute("UPDATE preferences SET body=? WHERE name='ui'",(encode(view),))
+    draft=db.execute("SELECT body FROM preferences WHERE name='tournament_draft'").fetchone()
+    if draft:
+        body=json.loads(draft[0])
+        value=body.get('value') if isinstance(body,dict) else None
+        fields=value.get('fields') if isinstance(value,dict) else None
+        if isinstance(fields,dict) and (fields.get('autoPgnEnabled') or fields.get('autoPgnPath') or fields.get('autoPgnRemember')):
+            detached={k:v for k,v in fields.items() if k.startswith('autoPgn')}
+            db.execute("INSERT OR REPLACE INTO preferences VALUES('disconnected_draft_pgn',?)",(encode(detached),))
+            fields.update(autoPgnEnabled=False,autoPgnRemember=False,autoPgnPath='',autoPgnRecent='')
+            db.execute("UPDATE preferences SET body=? WHERE name='tournament_draft'",(encode(body),))
+
+
+def _refresh_session(db,source):
+    # A pause, restart or a visit to a different screen can change only
+    # activity, UI preferences or library discovery. These do not change the
+    # report revision, so refresh them when resuming an interrupted copy.
+    db.execute('BEGIN IMMEDIATE')
+    try:
+        for table in ('activity_sessions','activity_spans','profiles'):
+            db.execute('DELETE FROM '+table)
+            rows=source.execute('SELECT * FROM '+table)
+            params=','.join('?' for _ in rows.description)
+            db.executemany('INSERT INTO '+table+' VALUES('+params+')',rows)
+        selected="name IN ('ui','tournament_draft','disconnected_auto_pgn','disconnected_draft_pgn')"
+        db.execute('DELETE FROM preferences WHERE '+selected)
+        db.executemany('INSERT INTO preferences VALUES(?,?)',
+                       source.execute('SELECT name,body FROM preferences WHERE '+selected))
+        _disconnect_draft_targets(db)
+        db.commit()
+    except BaseException:
+        db.rollback()
+        raise
+
+
 def _copy_metadata(db,src,identity,total):
     # Use only schema/trigger SQL from an empty local Store, never SQL supplied
     # by an imported workspace. Bulk loads regenerate counters exactly once.
@@ -159,7 +204,7 @@ def _copy_metadata(db,src,identity,total):
         local_names=_names(db,'main')
         # Completed copies retain their tiny conversion checkpoint for restart
         # safety through the final verification/rename. It is never inherited.
-        unknown=source_names-local_names-{'copy_state_v1'}
+        unknown=source_names-local_names-{'copy_state_v1','recovery_stamp_v1'}
         if unknown:
             raise ValueError('The source contains unsupported tables: '+', '.join(sorted(unknown)[:6]))
         skipped={'moves','logs','log_blocks','log_packing','log_backlog','outbox','exports',
@@ -183,6 +228,9 @@ def _copy_metadata(db,src,identity,total):
             db.execute(f'INSERT INTO main."{name}" ({fields}) SELECT {fields} FROM old."{name}"')
         for _,sql in triggers:
             db.execute(sql)
+        if 'finder_blocks' not in source_names:
+            from .game_finder import backfill
+            backfill(db)
         archive.enable_guard(db)
         from .roster_history import copy_all
         if 'rr_revisions' in source_names:copy_all(db)
@@ -205,26 +253,7 @@ def _copy_metadata(db,src,identity,total):
             JOIN old.pgn_targets t ON t.path=l.path''')]
         if links:
             db.execute("INSERT OR REPLACE INTO preferences VALUES('disconnected_pgn_links',?)",(encode(links),))
-        # A remembered destination also applies to a *new* quick match.
-        # Disconnect it even when no active tournament points to that PGN.
-        ui=db.execute("SELECT body FROM preferences WHERE name='ui'").fetchone()
-        if ui:
-            view=json.loads(ui[0])
-            saved=view.get('autoPgn') if isinstance(view,dict) else None
-            if isinstance(saved,dict) and (saved.get('path') or saved.get('enabled') or saved.get('remember')):
-                db.execute("INSERT OR REPLACE INTO preferences VALUES('disconnected_auto_pgn',?)",(encode(saved),))
-                view.pop('autoPgn')
-                db.execute("UPDATE preferences SET body=? WHERE name='ui'",(encode(view),))
-        draft=db.execute("SELECT body FROM preferences WHERE name='tournament_draft'").fetchone()
-        if draft:
-            body=json.loads(draft[0])
-            value=body.get('value') if isinstance(body,dict) else None
-            fields=value.get('fields') if isinstance(value,dict) else None
-            if isinstance(fields,dict) and (fields.get('autoPgnEnabled') or fields.get('autoPgnPath') or fields.get('autoPgnRemember')):
-                detached={k:v for k,v in fields.items() if k.startswith('autoPgn')}
-                db.execute("INSERT OR REPLACE INTO preferences VALUES('disconnected_draft_pgn',?)",(encode(detached),))
-                fields.update(autoPgnEnabled=False,autoPgnRemember=False,autoPgnPath='',autoPgnRecent='')
-                db.execute("UPDATE preferences SET body=? WHERE name='tournament_draft'",(encode(body),))
+        _disconnect_draft_targets(db)
         player=db.execute("SELECT body FROM preferences WHERE name='player'").fetchone()
         if player:
             settings=json.loads(player[0])
@@ -359,6 +388,11 @@ def _copy_assets(src,temp,cancel):
     from .pieces import FILES
     copied=0
     files=[]
+    # The desktop startup language is outside SQLite. Only recognize the
+    # short language token, never a link or arbitrary files in the root.
+    locale=src/'language.txt'
+    if locale.is_file() and not locale.is_symlink() and locale.stat().st_size<=32:
+        files.append(locale)
     root=src/'pieces'
     if root.is_dir():
         archive.validate_folder(root)
@@ -465,6 +499,8 @@ def convert(source_folder, destination, *, workers=4, notify=lambda **values:Non
                 if db.execute('SELECT 1 FROM tournaments LIMIT 1').fetchone():
                     raise ValueError('Destination is not a new workspace')
                 _copy_metadata(db,original,identity,total)
+            else:
+                _refresh_session(db,source)
             _write_data(db,source,temp,original,workers,notify,cancel)
             _cancelled(cancel)
             db.execute('PRAGMA wal_checkpoint(TRUNCATE)')

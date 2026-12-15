@@ -216,16 +216,20 @@ def verify_open(store, checked, progress=None):
         store.warning=(store.warning+f' Repaired {repaired} game archive files from verified recovery copies.').strip()
 
 
-def prepare_restore(db, snapshot, dest):
+def prepare_restore(db, snapshot, dest, progress=None):
     """Restore checked external data before installing a recovered main DB."""
-    check_set(db,snapshot,force=True)
-    for ref in manifest(db):
+    refs=manifest(db)
+    check_set(db,snapshot,force=True,
+              progress=(lambda done,count:progress(done,2*count)) if progress else None)
+    def restore_one(ref):
         tid,ident,digest,size=ref
         original=path_for(snapshot,tid,ident,digest)
         target=path_for(dest,tid,ident,digest)
         validate_folder(target.parent)
         if not inspect(target,ref,{},force=True):
             copy_checked(original,target,ref,keep_damaged=True)
+    for i,_ in enumerate(_bounded_read(restore_one,refs,2),1):
+        if progress and (not i%8 or i==len(refs)):progress(len(refs)+i,2*len(refs))
 
 
 def backup_records(store, db, target):
@@ -337,7 +341,8 @@ def files_size(folder):
 
 
 def snapshot_size(path):
-    try:return path.stat().st_size+files_size(archive_root(path))
+    from .session_backup import size
+    try:return path.stat().st_size+files_size(archive_root(path))+size(path)
     except FileNotFoundError:return 0
 
 
