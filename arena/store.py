@@ -65,6 +65,20 @@ class Store:
         receipt=consume(self.folder,self.path)
         self.checked_at=receipt.get('checked_at',0) if receipt else 0
         verified_now=False
+        # sqlite3.connect silently creates an empty file when the database was
+        # lost in transit or during a failed disk operation. Never present that
+        # as a new workspace if the original recovery ring is still there.
+        if not self.path.exists() or self.path.stat().st_size==0:
+            if any((self.folder/'backups').glob('recovery-*.sqlite3')):
+                progress('Recovering the verified backup')
+                try:self._restore()
+                except BaseException:
+                    self.lock.close()
+                    raise
+                receipt=None
+            elif any((self.folder/'records').glob('*.eag')):
+                self.lock.close()
+                raise SavingError('The working database is missing. The game history was preserved. Restore the complete workspace folder before reopening.')
         self.db=sqlite3.connect(self.path,isolation_level=None,timeout=30)
         self.db.row_factory=sqlite3.Row
         try:
@@ -965,6 +979,9 @@ class Store:
         t['official_games']=self.db.execute('SELECT coalesce(sum(n),0) FROM game_counts WHERE tid=? AND invalid=0 AND has_official=1',(tid,)).fetchone()[0]
         t['complete_pairs']=self.db.execute('SELECT coalesce(sum(p0+p1+p2+p3+p4),0) FROM aggregates WHERE tid=? AND b=-1',(tid,)).fetchone()[0]//(1 if t['settings']['format']=='self_play' else 2) if paired else 0
         t['revision']=self.revision;t['saving_error']=self.failure;t['warning']=self.warning
+        if compact:
+            from .live_summary import overview
+            overview(self,t)
         if t['settings']['format']=='sprt':
             from .sequential import get,presentation
             candidate=t['settings'].get('sprt_candidate',0)

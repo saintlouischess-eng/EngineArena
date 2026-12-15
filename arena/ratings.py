@@ -43,6 +43,9 @@ def reach(start,neighbors):
 
 def solve(n,edges,rhs,anchor,tolerance=1e-10):
     """Jacobi-preconditioned conjugate gradients on an anchored Laplacian."""
+    from .rating_native import solve as native_solve
+    fast=native_solve(n,edges,rhs,anchor,tolerance)
+    if fast is not None:return fast
     diagonal=[0.]*n
     for a,b,w in edges:diagonal[a]+=w;diagonal[b]+=w
     diagonal[anchor]=1.
@@ -137,6 +140,22 @@ def fit_pool(participant_count,observations,anchor=0):
     return result
 
 
+def prepare_intervals(fit,*,retain_edges=True):
+    """Cache a checked diagonal instead of many repeated linear solves.
+
+    Public fit_pool callers retain the observed edges. Only private report
+    caches may release the working matrices after a successful calculation.
+    """
+    if (fit.get('status')!='ok' or '_variance_diagonal' in fit or
+            '_uncertainty_factor' in fit):return fit
+    from .rating_native import variances
+    checked=variances(fit)
+    fit['_variance_diagonal']=checked
+    if checked is not None and not retain_edges:
+        fit['hessian']=[];fit['meat']=[]
+    return fit
+
+
 def estimate(fit,slot,anchor_slot,anchor_rating,confidence=95):
     from .stats import confidence_level,critical_value
     confidence=confidence_level(confidence)
@@ -149,10 +168,15 @@ def estimate(fit,slot,anchor_slot,anchor_rating,confidence=95):
     value.update(rating=rating,delta=delta,status='uncertainty_unavailable')
     dimension=len(fit['members'])-1;samples=fit['fit_samples']
     if samples<=dimension:return value
-    from .rating_linear import column as uncertainty_column
-    try:column=uncertainty_column(fit,index,solve)
-    except ArithmeticError:return value|{'status':'uncertainty_not_converged'}
-    variance=sum(w*(column[a]-column[b])**2 for a,b,w in fit['meat'])*samples/(samples-dimension)
+    prepare_intervals(fit)
+    if fit.get('_variance_diagonal') is not None:
+        base=fit['_variance_diagonal'][index]
+    else:
+        from .rating_linear import column as uncertainty_column
+        try:column=uncertainty_column(fit,index,solve)
+        except ArithmeticError:return value|{'status':'uncertainty_not_converged'}
+        base=sum(w*(column[a]-column[b])**2 for a,b,w in fit['meat'])
+    variance=base*samples/(samples-dimension)
     if variance<=1e-20:return value
     se=math.sqrt(variance)*SCALE
     return value|{'ci95':[rating-1.959963984540054*se,rating+1.959963984540054*se],
@@ -189,7 +213,9 @@ def pool_report(path,tid,offset=0,limit=50,search='',export='',confidence=95,sor
     finally:db.close()
     # Close the read transaction before CPU work so WAL checkpointing can proceed.
     if cached is None:
-        cached=fit_pool(max(by_slot)+1,observations,anchor['slot']);_cache[key]=cached
+        cached=fit_pool(max(by_slot)+1,observations,anchor['slot'])
+        prepare_intervals(cached,retain_edges=False)
+        _cache[key]=cached
         while len(_cache)>2:_cache.popitem(last=False)
     else:_cache.move_to_end(key)
     anchor['name']=by_slot[anchor['slot']]['name'];query=search.casefold()

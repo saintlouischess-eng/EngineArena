@@ -33,7 +33,7 @@ function renderFocus(){
  syncFocusVisibility();
  const current=selectedFocusGame(),g=typeof gameMovesView==='function'?gameMovesView(current):current,root=$('#focusContent');
  root.classList.toggle('is-empty',!g);
- if(!panels.focus.hidden){
+ if(!panels.focus.hidden&&globalThis.ArenaDesk?.wantsPanel('focus')!==false){
   if(!g){root.dataset.game='';stableHtml('#focusContent',ArenaI18n.h('<div class="panel-empty"><span class="empty-icon">♞</span><h3>Ready for the next game</h3><p>Start or resume a tournament to follow a live board.<br>Completed games remain in Games & attempt history.</p></div>'))}
   else{
    const changedGame=root.dataset.game!==g.game;
@@ -68,7 +68,7 @@ function renderFocus(){
 };
 
 function renderEngineSearch(g){
- if(panels.search.hidden)return;
+ if(panels.search.hidden||globalThis.ArenaDesk?.wantsPanel('search')===false)return;
  const root=$('#searchContent');
  if(!g){root.dataset.game='';stableHtml('#searchContent',ArenaI18n.h('<div class="panel-empty"><h3>Engine search</h3><p>Analysis follows the focused game.<br>You can move or resize this panel independently of the board.</p></div>'));return}
  if(root.dataset.game!==g.game||!root.querySelector('.search-stats')){
@@ -211,6 +211,7 @@ liveCardSizeButton.onclick=()=>{
  $('#applyLiveCardSize').onclick=safely(async()=>{
   if(!input.reportValidity())return;
   displayPrefs.panels.live={...panelSettings('live'),cardColumns:0,cardWidth:Number(input.value),cardFill:$('#liveCardFill').value==='yes'};
+  displayPrefs.fitLiveBoards=false;globalThis.ArenaDesk?.measure();
   applyLiveCardSize();await persistDisplay();$('#modal').close();notify(ArenaI18n.t('Live game card size saved.'));
  });
 };

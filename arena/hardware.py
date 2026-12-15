@@ -19,6 +19,7 @@ FIELDS={'cpu_percent','cpu_peak','cpu_frequency','cpu_fastest_clock','cpu_temper
         'network_send','uptime','worker_memory','active_games','gpu_percent','gpu_memory','gpu_memory_percent',
         'gpu_temperature','gpu_power','gpu_power_limit','gpu_clock','gpu_memory_clock','gpu_fan'}
 DEFAULTS={'fields':['cpu_percent','ram_used'],'interval':5,'gpu':'auto','cpu_sensor':'auto','temperature_unit':'C'}
+COUNTER_ERRORS=(OSError,psutil.Error,RuntimeError,ValueError,NotImplementedError)
 GPU_QUERY='index,uuid,name,driver_version,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw,power.limit,clocks.gr,clocks.mem,fan.speed'
 
 def settings(value=None):
@@ -102,22 +103,37 @@ class Sampler:
     def collect(self,gpu=False,cpu=False):
         started=time.monotonic();metrics={};notes={}
         if self.identity is None:
-            self.identity={'cpu_name':cpu_name(),'physical_cores':psutil.cpu_count(logical=False),'logical_cpus':psutil.cpu_count()}
+            # Prime Windows counters on the sampling thread before the slower
+            # identity lookup. Never sleep or perform this work in the UCI loop.
+            if os.name=='nt':
+                try:self.cpu_usage.sample()
+                except COUNTER_ERRORS:pass
+            try:self.identity={'cpu_name':cpu_name(),'physical_cores':psutil.cpu_count(logical=False),'logical_cpus':psutil.cpu_count()}
+            except COUNTER_ERRORS:
+                self.identity={'cpu_name':'','physical_cores':None,'logical_cpus':os.cpu_count()}
+                notes['identity']='Processor identity unavailable'
+            if os.name=='nt' and time.monotonic()-started>=.075:self.cpu_primed=True
         try:
             cores=self.cpu_usage.sample()
             metrics.update(cpu_percent=sum(cores)/len(cores) if cores and self.cpu_primed else None,
                            cpu_peak=max(cores) if cores and self.cpu_primed else None)
             self.cpu_primed=True
-        except (OSError,psutil.Error):notes['cpu']='CPU utilization is unavailable.'
+        except COUNTER_ERRORS:notes['cpu']='CPU utilization is unavailable.'
         try:
             memory=psutil.virtual_memory()
             metrics.update(ram_used=memory.used/2**30,ram_available=memory.available/2**30,
-                           ram_total=memory.total/2**30,ram_percent=memory.percent,swap_used=psutil.swap_memory().used/2**30)
-        except (OSError,psutil.Error):notes['ram']='Memory readings are unavailable.'
+                           ram_total=memory.total/2**30,ram_percent=memory.percent)
+        except COUNTER_ERRORS:notes['ram']='Memory readings are unavailable.'
+        # An unavailable Windows paging counter must never blank RAM, clocks,
+        # uptime or the independent per-core utilization sample.
+        try:metrics['swap_used']=psutil.swap_memory().used/2**30
+        except COUNTER_ERRORS:
+            metrics['swap_used']=None
+            notes['swap_used']='The operating system did not provide a paging counter.'
         if not self.last_static or started-self.last_static>=60:
             try:
                 frequency=psutil.cpu_freq();self.frequency=frequency.current/1000 if frequency else None
-            except (OSError,psutil.Error,NotImplementedError):self.frequency=None
+            except COUNTER_ERRORS:self.frequency=None
             self.last_static=started
         metrics['cpu_frequency']=self.frequency
         metrics['cpu_temperature']=None
@@ -127,7 +143,7 @@ class Sampler:
                 sensors=psutil.sensors_temperatures()
                 temperatures=[s.current for group,values in sensors.items() if group.lower() in ('coretemp','k10temp','cpu_thermal') for s in values if number(s.current) is not None]
                 if temperatures:metrics['cpu_temperature']=max(temperatures)
-            except (OSError,psutil.Error):pass
+            except COUNTER_ERRORS:pass
         cpu_reading={'status':'disabled','message':'Select CPU temperature or Fastest CPU core to enable processor sensor readings.','sensors':[],'clocks':[]}
         if cpu and os.name=='nt':
             from .cpu_sensors import read_cpu,select_temperature,fastest_clock
@@ -139,17 +155,18 @@ class Sampler:
         if fastest is None:notes['cpu_fastest_clock']=cpu_reading['message'] if cpu_reading['status']!='ok' else 'Live core clocks have not been reported yet. Allow another refresh; clock sensor support depends on the processor.'
         try:
             disk=psutil.disk_usage(str(self.folder));metrics.update(disk_free=disk.free/2**30,disk_percent=disk.percent)
-        except (OSError,psutil.Error):notes['disk']='Space on the tournament data drive is unavailable.'
+        except COUNTER_ERRORS:notes['disk']='Space on the tournament data drive is unavailable.'
         for group,reader,fields in (('disk_io',psutil.disk_io_counters,{'disk_read':'read_bytes','disk_write':'write_bytes'}),
                                     ('network',psutil.net_io_counters,{'network_receive':'bytes_recv','network_send':'bytes_sent'})):
             try:
                 counters=reader()
                 if counters is None:raise OSError()
                 for key,field in fields.items():metrics[key]=self.rate(key,getattr(counters,field),started)
-            except (OSError,psutil.Error):notes[group]='Counters unavailable; no system settings were changed.'
-        metrics['uptime']=max(0,time.time()-psutil.boot_time())
+            except COUNTER_ERRORS:notes[group]='Counters unavailable; no system settings were changed.'
+        try:metrics['uptime']=max(0,time.time()-psutil.boot_time())
+        except COUNTER_ERRORS:metrics['uptime']=None
         try:metrics['worker_memory']=psutil.Process().memory_info().rss/2**20
-        except (OSError,psutil.Error):metrics['worker_memory']=None
+        except COUNTER_ERRORS:metrics['worker_memory']=None
         devices,message=read_gpus() if gpu else ([], 'GPU polling is off until a GPU metric is selected.')
         if message:notes['gpu']=message
         return {'metrics':metrics,'identity':self.identity,'gpus':devices,'cpu':cpu_reading,'cpu_fastest_core':fastest,'notes':notes,
@@ -171,6 +188,7 @@ class HardwareMonitor:
         self.task=asyncio.create_task(self._collect(gpu,cpu));return self.task
 
     async def _collect(self,gpu,cpu):
+        first=self.latest is None
         try:
             self.latest=await asyncio.get_running_loop().run_in_executor(self.executor,self.sampler.collect,gpu,cpu)
             self.sampled=time.monotonic()
@@ -178,7 +196,12 @@ class HardwareMonitor:
             # A sensor failure must not mark a tournament or its durable storage as failed.
             self.latest={'metrics':{},'identity':{},'gpus':[],'notes':{'hardware':'Hardware readings are temporarily unavailable.'},'sampled_at':None}
             self.sampled=time.monotonic()
-        finally:self.due=time.monotonic()+self.config['interval']
+        finally:
+            warmup=(first and not gpu and not cpu and isinstance(self.sampler,Sampler)
+                and self.latest is not None and self.latest.get('sampled_at') is not None
+                and self.latest['metrics'].get('cpu_percent') is None
+                and any(k in self.config['fields'] for k in ('cpu_percent','cpu_peak')))
+            self.due=time.monotonic()+(.25 if warmup else self.config['interval'])
 
     def snapshot(self):
         from .cpu_sensors import select_temperature

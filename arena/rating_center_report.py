@@ -36,6 +36,24 @@ from . import rating_range
 
 _cache = OrderedDict()
 
+
+def trim_cache(signature):
+    """Expire superseded evidence before allocating another large fit.
+
+    Historical cutoffs and category selections can retain many thousands of
+    pair histograms each. Keep small filters, bound the heavy comparisons, and
+    never keep consecutive versions of a live rating pool.
+    """
+    for key in tuple(_cache):
+        if key[:3]==signature[:3] and key[3]!=signature[3]:
+            del _cache[key]
+    weight=0
+    for pos,key in enumerate(reversed(tuple(_cache))):
+        value=_cache[key]
+        weight+=len(value['observations'])+len(value['entries'])*6
+        if pos and (pos>=12 or weight>135000):
+            del _cache[key]
+
 NOTE = ('Opponent-adjusted logistic score ratings. CPU thread counts and identified GPU model/count/backend configurations are distinct entries. '
 
         'Ranks follow descending Elo within each category and selected evidence filters, before name search or display sorting. Equal estimates share a rank; unavailable ratings are unranked. '
@@ -216,7 +234,13 @@ def data(db,q,cat):
 
     sampling['excluded_games']=sum(sampling[k] for k in ('incomplete_pair_games','identity_mismatch_games','incompatible_condition_games'))
 
-    pool=q.get('pool','main')
+    result=base_values(db,q.get('pool','main'),cat,totals,pairs,games,sampling)
+    index=result['index']
+    result['observations']=[(index[a],index[b],bins) for (a,b,_),bins in hist.items()]
+    return result
+
+
+def base_values(db,pool,cat,totals,pairs,games,sampling):
 
     anchor=db.execute('SELECT * FROM rc_anchors WHERE pool=? AND category=?',(pool,cat)).fetchone()
 
@@ -248,7 +272,7 @@ def data(db,q,cat):
 
     return {'stats':totals,'entries':entries,'ordered':ordered,'index':index,'anchor':anchor,'links':links,
 
-            'observations':[(index[a],index[b],bins) for (a,b,_),bins in hist.items()], 'pairs':pairs,'unpaired':games,'sampling':sampling}
+            'pairs':pairs,'unpaired':games,'sampling':sampling}
 
 
 
@@ -259,6 +283,8 @@ def fitted(values):
     if values.get('fit') is None and values['ordered']:
 
         values['fit']=fit_pool(len(values['ordered']),values['observations'],values['index'][values['anchor']['entry']])
+        from .ratings import prepare_intervals
+        prepare_intervals(values['fit'],retain_edges=False)
 
     return values
 
@@ -288,6 +314,9 @@ def rating(values,key,confidence,full=True):
 
         return {'rating':amount,'ci':None,'los':None,'samples':samples,'status':status}
 
+    if values.get('estimate_confidence')!=confidence:
+        values['estimate_confidence']=confidence
+        values['estimates']={}
     cached=values.setdefault('estimates',{});signature=(key,confidence)
 
     if signature in cached:return dict(cached[signature])
@@ -391,18 +420,24 @@ def report(path,q=None):
         aliases,short_ids=read_aliases(db)
 
         workspace=db.execute('SELECT identity FROM workspace_version WHERE singleton=1').fetchone()[0]
+        from . import rating_feed
+        feed_stamp=rating_feed.checkpoint(db,q,cat)
 
         sig=(str(path),workspace,pool,p['revision'],tuple((k,str(q.get(k,''))) for k in ('tid','event','season','hardware','conditions','failures','before')))
 
         selected=CATEGORIES if cat=='all' else (cat,)
+        trim_cache(sig)
 
         values={}
 
         for c in selected:
 
-            key=sig+(c,);v=_cache.get(key)
+            key=sig+(c,feed_stamp);v=_cache.get(key)
 
-            if v is None:v=data(db,q,c);_cache[key]=v
+            if v is None:
+                v=rating_feed.read(db,path,workspace,q,c,feed_stamp) if feed_stamp else None
+                if v is None:v=data(db,q,c)
+                _cache[key]=v
 
             else:_cache.move_to_end(key)
 
@@ -416,7 +451,7 @@ def report(path,q=None):
 
     if limit:
 
-        full=values[cat];key=sig+(cat,'opponent_range',limit);v=_cache.get(key)
+        full=values[cat];key=sig+(cat,feed_stamp,'opponent_range',limit);v=_cache.get(key)
 
         if v is None:
 
@@ -430,7 +465,7 @@ def report(path,q=None):
 
         values[cat]=v
 
-    while len(_cache)>12:_cache.popitem(last=False)
+    trim_cache(sig)
 
     rows=[]
 

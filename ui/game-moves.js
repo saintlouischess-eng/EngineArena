@@ -21,7 +21,7 @@ async function refreshGameMoves(g,force=false){
  if(changedGame){sheetReset(g.game);if((g.ply||0)>movePageSize)moveSheet.after=Math.floor((g.ply-1)/movePageSize)*movePageSize}
  const live=state.live.find(x=>x.game===g.game);
  if(moveSheet.busy){if(force||changedGame)moveSheet.pending=true;return}
- if(document.hidden||state.view!=='overview'||panels.moves.hidden&&!force&&!moveSheet.review&&(panels.focus.hidden||live))return;
+ if(document.hidden||state.view!=='overview'||(panels.moves.hidden||globalThis.ArenaDesk?.wantsPanel('moves')===false)&&!force&&!moveSheet.review&&(panels.focus.hidden||live))return;
  const key=[g.game,live?.attempt||g.attempt,g.ply,!!live,moveSheet.after,moveSheet.span].join(':');
  if(!force&&key===moveSheet.key&&(!moveSheet.data?.attempt||live||moveSheet.data.attempt.ended))return;
  const generation=moveSheet.generation,game=g.game,after=moveSheet.after,span=moveSheet.span;

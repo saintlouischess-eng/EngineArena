@@ -1,0 +1,395 @@
+/* Match desk. Toolbar, recent results, inspection views and saved studio. */
+#overview[data-desk] {--ea-deck-height:max(430px,calc(100dvh - 330px));--ea-inset:15px;--ea-thin:color-mix(in srgb,var(--border) 76%,transparent)}
+body.ea-suite:has(#overview:not([hidden],[data-desk=studio])) main {padding-bottom:11px}
+#overview .tournament-toolbar {
+ position:relative;display:flex;gap:.74rem;align-items:center;
+ margin:0 0 var(--ea-space);padding:10px 13px;background:var(--panel);
+ border:1px solid var(--border);border-radius:var(--radius);
+ box-shadow:var(--shadow);overflow:visible;flex-wrap:wrap;
+}
+#overview .tournament-selection {display:flex;align-items:center;gap:.83rem;min-width:0;flex:1 1 340px;flex-wrap:nowrap}
+#overview #tournamentPicker {
+ height:2.7rem;min-height:2.7rem;min-width:9rem;max-width:min(31vw,44rem);width:auto;flex:1 1 19rem;
+ padding:.44rem 2.1rem .53rem .8rem;font-size:1.06rem;line-height:1.4;font-weight:640;letter-spacing:-.014em;
+ color:var(--text);background-color:var(--surface-soft);border:1px solid var(--border);text-overflow:ellipsis;
+}
+#overview #tournamentPicker:hover {border-color:var(--muted)}
+#overview #tournamentState {border:1px solid color-mix(in srgb,currentColor 20%,transparent);background:var(--ea-glow);color:var(--accent);font-size:.702rem;letter-spacing:.057em;line-height:1.4;padding:.36em .8em;border-radius:1rem;display:flex;align-items:center;gap:6px;flex:none;font-weight:680}
+#overview #tournamentState:before {content:'';width:.43rem;height:.43rem;border-radius:50%;background:currentColor}
+#overview[data-run=paused] #tournamentState,#overview[data-run=draining] #tournamentState {color:var(--ea-honey);background:color-mix(in srgb,var(--ea-honey) 8%,var(--panel))}
+#overview[data-run=completed] #tournamentState {color:var(--ea-ice);background:color-mix(in srgb,var(--ea-ice) 8%,var(--panel))}
+#overview .tournament-run {display:flex;align-items:center;gap:6px;flex:none;min-width:0}
+#overview[data-run=running] #start,#overview[data-run=draining] #start,#overview:is([data-run=paused],[data-run=completed]) #pause,
+#overview[data-run=completed] #start,#overview:has(#tournamentContent[hidden]) :is(.tournament-run,.reports-menu,.ea-actions,.ea-safe,.ea-conditions) {display:none}
+#overview #pause {background:var(--accent);border-color:transparent;font-weight:650;color:var(--dark)}
+body.light #overview #pause {color:white}
+#overview .tournament-run button,#overview .reports-menu>summary,#overview .ea-actions>summary {min-height:2.56rem;font-size:.9rem;display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.35;padding:.52rem .95rem;border-radius:8px}
+#overview .ea-conditions {display:flex;align-items:center;gap:.48rem;color:var(--muted);font-size:var(--ea-small);white-space:nowrap}
+#overview .ea-conditions .ea-icon {width:1.08rem}
+#overview button.ea-safe {border-color:transparent;background:transparent;box-shadow:none;padding:.36rem .48rem;color:var(--ea-good);font-size:.84rem;white-space:nowrap}
+#overview button.ea-safe:hover {background:var(--ea-glow)}
+#overview button.ea-safe strong {font-size:inherit;color:inherit;letter-spacing:.008em;font-weight:570;margin:0}
+#overview .ea-safe.ea-save-error {color:var(--danger);background:color-mix(in srgb,var(--danger) 8%,var(--panel))}
+#overview .ea-actions,.ea-capacity {position:relative;flex:none}
+#overview .ea-actions>summary,.ea-capacity>summary {
+ display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--muted);background:var(--raised);border:1px solid var(--border);list-style:none;
+}
+#overview .ea-actions>summary {width:2.55rem;padding:0}
+#overview :is(.ea-actions,.ea-capacity)>summary:after {content:none}
+#overview :is(.ea-actions,.ea-capacity)>summary:hover,#overview :is(.ea-actions,.ea-capacity)[open]>summary {color:var(--text);border-color:var(--accent)}
+#overview details>summary::-webkit-details-marker {display:none}
+.ea-actions-menu,.ea-capacity-popup,#overview .reports-menu-items {
+ position:absolute;z-index:26;right:0;top:calc(100% + 8px);border:1px solid var(--border);border-radius:12px;
+ display:flex;flex-direction:column;gap:3px;align-items:stretch;min-width:18rem;max-width:min(28rem,80vw);
+ max-height:65vh;overflow:auto;padding:7px;background:var(--ea-overlay);box-shadow:0 18px 42px #0004,0 2px 10px #0001;
+}
+#overview .ea-actions-menu button,#overview .reports-menu-items button {
+ text-align:left;white-space:normal;background:transparent;border-color:transparent;font-size:.94rem;min-height:2.42rem;
+ flex:none;margin:0;max-width:none;width:100%;box-shadow:none;justify-content:flex-start;padding:.55rem .8rem;overflow-wrap:anywhere;
+}
+#overview :is(.ea-actions-menu,.reports-menu-items) button:not(:disabled):hover {background:var(--raised);color:var(--accent)}
+#overview .ea-actions-menu :is(#cancel,#deleteTournament):not(:disabled) {color:var(--danger)}
+#overview .ea-actions-menu #formatStatus {white-space:normal;padding:.61rem .78rem;color:var(--muted);font-size:.84rem;margin:0;border-bottom:1px solid var(--border)}
+.ea-menu-label {font-size:.77rem;color:var(--muted);font-weight:650;padding:7px 11px}
+#overview .queue-banner:not(.ea-queued) {display:none}
+#overview .queue-banner.ea-queued {border:1px solid var(--border);padding:.44rem var(--ea-inset);border-radius:9px;margin:0 0 var(--ea-space);background:var(--ea-glow)}
+#overview #tournamentNote {margin:0;padding:0}
+#overview #tournamentNote:not(.ea-has-warning) {display:none}
+#overview #tournamentNote.ea-has-warning {background:color-mix(in srgb,var(--ea-honey) 7%,var(--panel));border:1px solid color-mix(in srgb,var(--ea-honey) 28%,var(--border));color:var(--text);border-radius:8px;padding:8px 14px;margin-top:10px;line-height:1.5}
+#overview .ea-race {
+ display:flex;flex-direction:column;position:relative;gap:0;overflow:visible;
+ border:1px solid var(--border);border-radius:var(--radius);background:var(--panel);
+}
+#overview .ea-race .metrics {
+ display:grid;grid-template-columns:minmax(12rem,1.13fr) minmax(9rem,.91fr) minmax(8rem,.87fr) minmax(18rem,1.65fr) minmax(8.5rem,.84fr);
+ gap:0;align-items:center;padding:1rem 0;margin:0;
+}
+#overview .ea-race .metrics article {
+ display:block;position:relative;min-width:0;min-height:0;height:auto;
+ background:transparent;box-shadow:none;border:0;border-left:1px solid var(--ea-line);border-radius:0;
+ padding:0 clamp(1rem,1.45vw,2.2rem);margin:0;overflow:visible;
+}
+#overview .ea-race .metrics article:before {display:none}
+#overview .ea-race .metrics article:first-child {border-left:0}
+#overview .ea-race .metrics article.ea-old-save,#overview .ea-race article[hidden] {display:none}
+#overview .ea-race .metrics article>label {font-size:.81rem;font-weight:540;line-height:1.2;letter-spacing:.015em;text-transform:none;color:var(--muted);display:block;margin:0 0 .42rem}
+#overview .ea-race .metrics article>strong {font-size:clamp(1.44rem,1.51vw,2.12rem);line-height:1.08;color:var(--text);letter-spacing:-.027em;font-weight:610;display:inline-block;margin:0}
+#overview .ea-race .metrics article>.ea-limit {display:inline-block;margin:0 0 0 .25rem;font-size:.98rem;color:var(--muted);font-weight:450}
+#overview .ea-race .metrics article>small {display:none}
+#overview .ea-race .metrics .ea-capacity {display:block;position:absolute;top:50%;right:1rem;transform:translateY(-50%);z-index:9}
+#overview .ea-capacity>summary {height:2.04rem;min-height:0;width:2.04rem;border-radius:7px;background:var(--surface-soft)}
+#overview .ea-capacity>summary svg {width:1.02rem;height:1.02rem}
+#overview .ea-capacity-popup {right:-8px;min-width:18rem;padding:.95rem}
+#overview .ea-capacity-popup .concurrency-control {display:flex;position:static;align-items:flex-end;gap:9px;margin:0}
+#overview .ea-capacity-popup #liveConcurrency {width:100%;max-width:none;min-height:2.35rem;padding:.45rem .65rem;font-size:1rem}
+#overview .ea-capacity-popup #applyConcurrency {height:2.35rem;padding:.3rem .9rem;font-size:.94rem}
+#overview .ea-capacity-popup .concurrency-control label {font-size:.87rem;line-height:1.5}
+#overview .ea-capacity-popup small {margin:9px 0 0;color:var(--muted);word-break:normal;font-size:.82rem;max-width:none}
+#overview .ea-balance {--white-result:#e5edf9;--black-result:#536780;--draw-result:var(--accent)}
+body.light #overview .ea-balance {--white-result:#c0d0e4;--black-result:#233550}
+#overview .ea-balance .ea-wdl {display:flex;gap:.7rem;justify-content:space-between;align-items:center}
+#overview .ea-wdl>span {font-size:.84rem;display:grid;grid-template-columns:6px auto auto;align-items:center;gap:.36rem;color:var(--muted);line-height:1.1;min-width:0}
+#overview .ea-wdl i {border-radius:50%;width:6px;height:6px}
+#overview .ea-wdl b {font-size:.96rem;color:var(--text);font-weight:650}
+#overview .ea-result-bar {display:flex;gap:3px;height:6px;margin-top:.96rem;border-radius:4px;overflow:hidden;background:var(--border)}
+.ea-result-bar span {flex:0 0 0}
+#overview .ea-result-bar span[style*="flex-grow: 0;"] {display:none}
+.ea-result-bar .ea-outcome-white,.ea-outcome-white i {background:var(--white-result)}
+.ea-result-bar .ea-outcome-draws,.ea-outcome-draws i {background:var(--draw-result)}
+.ea-result-bar .ea-outcome-black,.ea-outcome-black i {background:var(--black-result)}
+#overview .tournament-progress {
+ display:flex;align-items:center;gap:1.1rem;min-width:0;border:0;border-top:1px solid var(--ea-line);
+ border-radius:0 0 var(--radius) var(--radius);background:color-mix(in srgb,var(--panel) 63%,var(--bg));padding:.69rem clamp(1rem,1.45vw,2.2rem);margin:0;
+}
+#overview .tournament-progress>div {display:flex;align-items:center;gap:.6rem;line-height:1.4}
+#overview .tournament-progress #completionMetric {color:var(--accent);font-size:1.09rem;font-weight:650;margin:0}
+#overview .tournament-progress>div:first-child>span {font-size:.83rem;color:var(--muted)}
+#overview #completionBar {flex:1 1 9rem;min-width:4rem;height:6px;overflow:hidden;outline:none}
+#overview .progress-timing #etaMetric {color:var(--text);font-size:.91rem;font-weight:560}
+#overview .progress-timing #paceMetric {font-size:.81rem;color:var(--muted);font-weight:440}
+#overview .ea-tabs {
+ display:flex;align-items:stretch;gap:.28rem;min-height:3.3rem;padding:0;
+ margin:.56rem 0 .79rem;border-bottom:1px solid var(--border);overflow:auto;scrollbar-width:thin;
+}
+#overview .ea-tabs button.ea-tab {
+ background:none;color:var(--muted);border:0;border-radius:0;
+ box-shadow:inset 0 -2px transparent;min-height:0;position:relative;gap:.57rem;
+ font-size:.93rem;flex:none;font-weight:545;padding:.6rem .92rem;max-width:none;
+}
+#overview .ea-tab .ea-icon {width:1.13rem}
+#overview .ea-tabs button.ea-tab:focus-visible {outline-offset:-3px}
+#overview .ea-tabs button.ea-tab[aria-pressed=true] {box-shadow:inset 0 -2px var(--accent);color:var(--accent)}
+#overview .ea-tabs button.ea-tab:hover {background:var(--ea-subtle);color:var(--text)}
+#overview .ea-tabs button.ea-tab[data-desk-tab=studio] {padding-inline:.67rem;box-shadow:none}
+#overview .ea-tabs button.ea-tab[data-desk-tab=studio][aria-pressed=true] {background:var(--ea-glow);color:var(--accent);border-radius:6px}
+.ea-tab-count {color:var(--accent);background:var(--ea-glow);font-weight:650;padding:.1rem .44rem;border-radius:6px;font-size:.75rem}
+.ea-desk-info {display:flex;align-items:center;gap:.67rem;justify-content:flex-end;color:var(--muted);font-size:.82rem;font-weight:470;margin-left:auto;padding:0 1rem;white-space:nowrap}
+.ea-desk-info span+span {border-left:1px solid var(--border);padding-left:.7rem}
+.ea-suite :is(.ea-board-options,.ea-stand-options,.ea-stand-explain,.ea-frozen) {display:none}
+#overview:not([data-desk=studio]) .dock-workspace {
+ display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,min(37%,calc(var(--ea-deck-height) - 58px)),850px);
+ gap:var(--ea-space);align-items:stretch;margin:0;min-height:0;
+}
+#overview:not([data-desk=studio]) .dock-column {display:contents}
+#overview:not([data-desk=studio]) .dock-divider {display:none}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel {display:none!important}
+#overview[data-desk=standings] .dock-workspace [data-panel=standings],
+#overview[data-desk=games] .dock-workspace [data-panel=games],
+#overview[data-desk=search] .dock-workspace [data-panel=search],
+#overview[data-desk=moves] .dock-workspace [data-panel=moves],
+#overview[data-desk=live] .dock-workspace [data-panel=live],
+#overview:is([data-desk=standings],[data-desk=games],[data-desk=search],[data-desk=moves]) .dock-workspace [data-panel=focus] {
+ display:flex!important;flex-direction:column;grid-row:1;grid-column:1;
+ height:var(--ea-deck-height)!important;max-height:var(--ea-deck-height);
+ min-height:0;min-width:0;resize:none;overflow:auto;scrollbar-gutter:auto;container-type:inline-size;
+}
+#overview:not([data-desk=studio]) .dock-workspace [data-panel=focus] {grid-column:2}
+#overview[data-desk=live] .dock-workspace [data-panel=live] {grid-column:1/-1}
+#overview:not([data-desk=studio]) .dock-workspace :is(.focus-resizer,.dock-handle) {display:none}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel>.panel-title {
+ display:flex;align-items:center;justify-content:space-between;min-height:0;height:auto;
+ flex:0 0 auto;gap:.6rem;padding:.65rem 1.04rem;flex-wrap:wrap;
+}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel .panel-heading {flex:0 1 auto;padding:0;gap:7px}
+#overview:not([data-desk=studio]) .dock-workspace .panel-heading h2 {min-width:0;line-height:1.3;font-size:1.06rem}
+#overview:not([data-desk=studio]) .dock-workspace .panel-heading>button:not([data-expand]),
+#overview:not([data-desk=studio]) .dock-workspace .panel-text-size {display:none}
+#overview:not([data-desk=studio]) .dock-workspace .panel-heading>[data-expand] {padding:4px 6px;font-size:.82rem;font-weight:550;color:var(--muted)}
+#overview:not([data-desk=studio]) .dock-workspace :is(.ea-board-options,.ea-stand-options) {
+ display:inline-flex;flex:none;margin:0;align-items:center;gap:.45rem;border-color:var(--border);
+ font-weight:540;color:var(--muted);background:var(--surface-soft);
+ font-size:.83rem;min-height:2.16rem;padding:.36rem .74rem;
+}
+#overview:not([data-desk=studio]) .dock-workspace .ea-options .ea-icon {width:1.06rem}
+#overview:not([data-desk=studio]) .dock-workspace .ea-options[aria-expanded=true] {background:var(--ea-glow);color:var(--accent)}
+#overview:not([data-desk=studio]) .dock-workspace .standings-panel:not(.ea-configuring) :is(.panel-tools,.results-controls,.ranking-note,.caption:not(.ko-rules-summary)) {display:none}
+#overview:not([data-desk=studio]) .dock-workspace .standings-panel.ea-configuring .panel-text-size {display:flex}
+#overview:not([data-desk=studio]) .dock-workspace .ea-stand-explain {display:block;margin-left:auto;color:var(--muted);font-size:.82rem;line-height:1.3;letter-spacing:.004em}
+#overview:not([data-desk=studio]) .dock-workspace .ea-configuring .ea-stand-explain {display:none}
+#overview:not([data-run=running]) .standings-panel .live-indicator {display:none}
+#overview:not([data-desk=studio]) .dock-workspace .standings-panel>.table-scroll,
+#overview:not([data-desk=studio]) .dock-workspace .games-panel>.table-scroll {
+ flex:1 1 0;min-height:12rem;max-height:none;height:auto;overflow:auto;overscroll-behavior:contain;
+}
+#overview:not([data-desk=studio]) .dock-workspace .pager {flex:none;min-height:0;padding:7px 13px;gap:.65rem;margin:0;border-top:1px solid var(--ea-thin);flex-direction:row;align-items:center}
+#overview:not([data-desk=studio]) .dock-workspace .pager>button {min-height:1.95rem;padding:.3rem .62rem;font-size:.88em}
+#overview:not([data-desk=studio]) .dock-workspace .pager .muted {font-size:.84em;margin-inline-start:auto;flex:0 1 auto;width:auto;min-width:0}
+#overview:not([data-desk=studio]) .dock-workspace table {font-variant-numeric:tabular-nums;min-width:100%;line-height:1.34}
+#overview:not([data-desk=studio]) .dock-workspace #standings th {padding:.4rem .35rem;min-height:0;height:2.62rem;background:var(--surface-soft);letter-spacing:.015em}
+#overview:not([data-desk=studio]) .dock-workspace #standings th button {
+ min-width:0;padding:.22rem .1rem;min-height:0;line-height:1.25;font-size:1em;color:inherit;background:none;border:0;font-weight:590;
+}
+#overview:not([data-desk=studio]) #standings th button[aria-pressed=true] {color:var(--accent)}
+#overview:not([data-desk=studio]) .dock-workspace #standings td {padding:.59em .49em;border-bottom:1px solid var(--ea-thin);line-height:1.38;font-size:.965em}
+#overview:not([data-desk=studio]) #standings tbody tr:last-child td {border-bottom:0}
+#overview:not([data-desk=studio]) #standings :is(th,td):first-child {padding-left:.68em;width:2.85em;text-align:center}
+#overview:not([data-desk=studio]) #standings td:first-child button {padding:0;min-width:1.8em;min-height:1.8em;border:0;border-radius:6px;background:transparent;font-size:.93em;line-height:1;color:var(--muted);box-shadow:none}
+#overview:not([data-desk=studio]) #standings [data-podium="1"] {--ea-place:var(--ea-honey)}
+#overview:not([data-desk=studio]) #standings [data-podium="2"] {--ea-place:var(--ea-ice)}
+#overview:not([data-desk=studio]) #standings [data-podium="3"] {--ea-place:var(--accent)}
+#overview:not([data-desk=studio]) #standings [data-podium] td:first-child button {color:var(--ea-place);background:color-mix(in srgb,var(--ea-place) 12%,var(--panel));font-weight:700}
+#overview:not([data-desk=studio]) #standings .engine-name-link {white-space:nowrap;max-width:clamp(145px,19cqw,310px);overflow:hidden;text-overflow:ellipsis;text-align:left;vertical-align:middle;line-height:1.45;min-height:1.6rem;font-weight:615;color:var(--text);padding:0}
+#overview:not([data-desk=studio]) #standings .engine-name-link:hover {color:var(--accent);text-decoration:underline}
+#overview:not([data-desk=studio]) #standings td:nth-child(2)>small:not([data-withdrawn-badge]) {display:none}
+#overview:not([data-desk=studio]) .ea-all-columns #standings td:nth-child(2)>small:not([data-withdrawn-badge]) {display:block}
+#overview:not([data-desk=studio]) #standings td:nth-child(4) {color:var(--ea-good)}
+#overview:not([data-desk=studio]) #standings td:nth-child(5) {color:var(--muted)}
+#overview:not([data-desk=studio]) #standings td:nth-child(6) {color:var(--danger)}
+#overview:not([data-desk=studio]) #standings td:nth-child(8) {font-weight:640;font-variant-numeric:tabular-nums}
+#overview:not([data-desk=studio]) #standings td:nth-child(11) {color:var(--ea-ice);font-weight:600}
+#overview:not([data-desk=studio]) #standings td:nth-child(12) {font-size:.88em;color:var(--muted)}
+#overview:not([data-desk=studio]) #standings td>[data-tf] {background:none;padding:.17em .25em;min-height:0;border-color:transparent;color:var(--muted);font-weight:inherit;box-shadow:none}
+#overview:not([data-desk=studio]) #standings td>[data-tf]:hover {border-color:var(--border);color:var(--accent)}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel.ea-configuring .panel-heading>button:not(.dock-handle,[title="Hide panel"]) {display:inline-flex}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel.ea-configuring .panel-title {flex-wrap:wrap}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel[data-panel=focus]:not(.ea-configuring) .panel-heading :is(h2,button:not([data-expand])),
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel[data-panel=focus]:not(.ea-configuring) :is(.focus-watching,.follow-next-game,.board-3d-controls) {display:none}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel[data-panel=focus]:not(.ea-configuring)>.panel-title {display:flex;flex-direction:row;flex-wrap:nowrap;gap:.4rem;padding-inline:.84rem;align-items:center}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel[data-panel=focus]:not(.ea-configuring)>.panel-title>.panel-heading {min-width:0;width:auto;flex:none;margin:0;align-items:center}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel[data-panel=focus]:not(.ea-configuring) .ea-expand-icon {display:inline-flex;align-items:center;justify-content:center;min-height:2.14rem;width:2.14rem;padding:0;font-size:0}
+#overview:not([data-desk=studio]) .ea-expand-icon:before {content:"";width:1rem;height:1rem;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5' fill='none' stroke='black' stroke-width='1.9' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.ea-preview-heading {display:none}
+#overview:not([data-desk=studio]) .dock-workspace .ea-has-preview:not(.ea-configuring):has(.focus-content.is-empty) .ea-preview-heading {display:block;font-size:1.06rem;font-weight:620;margin-right:auto}
+#overview:not([data-desk=studio]) .dock-workspace .ea-has-preview:not(.ea-configuring):has(.focus-content.is-empty)>.panel-title :is(.panel-heading,#focusSetupTools) {display:none!important}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel[data-panel=focus]:not(.ea-configuring) #focusSetupTools {display:flex;order:-1;min-width:0;flex:1 1 0;padding:0;margin:0}
+#overview:not([data-desk=studio]) .dock-workspace #focusPicker {width:100%;flex:1 1 auto;min-width:0;max-width:100%;height:auto;min-height:2.16rem;padding:.4rem .5rem;font-size:.87rem;text-overflow:ellipsis}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel[data-panel=focus]:not(.ea-configuring) .panel-heading {flex:0 0 auto}
+#overview:not([data-desk=studio]) .dock-workspace .focus-content:not(.is-empty) {display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:300px;padding:12px;gap:8px}
+#overview:not([data-desk=studio]) .dock-workspace .focus-content .focus-stage {grid-row:1;min-height:0;width:100%;margin:0;gap:9px}
+#overview:not([data-desk=studio]) .dock-workspace .focus-content .focus-toolbar {grid-row:2;margin:0;gap:6px;font-size:.826rem;display:flex;justify-content:flex-start;flex-wrap:wrap}
+#overview:not([data-desk=studio]) .dock-workspace [data-panel=focus]:not(.ea-configuring) .focus-content .focus-toolbar {align-items:center}
+#overview:not([data-desk=studio]) .dock-workspace [data-panel=focus]:not(.ea-configuring) .focus-content .focus-toolbar [data-focus-search] {display:none}
+#overview:not([data-desk=studio]) .dock-workspace [data-panel=focus]:not(.ea-configuring) .focus-content .focus-toolbar .focus-draw-rule:not(.near-limit) {font-size:0;flex:none;width:auto;max-width:max-content;min-width:0;padding:2px 5px}
+#overview:not([data-desk=studio]) .dock-workspace [data-panel=focus]:not(.ea-configuring) .focus-content .focus-toolbar .focus-draw-rule:not(.near-limit):before {content:attr(data-short);font-size:.79rem}
+#overview:not([data-desk=studio]) .dock-workspace [data-panel=focus]:not(.ea-configuring) .focus-content .focus-toolbar :is(.focus-game-state,.focus-last-move) {max-width:100%;overflow:hidden;text-overflow:ellipsis;line-height:1.45;flex:0 1 auto}
+#overview:not([data-desk=studio]) .focus-toolbar .focus-draw-rule {font-size:.93em}
+#overview:not([data-desk=studio]) .dock-workspace .focus-stage[data-placement=above][data-arrangement=row] .clock-face {min-height:3.78rem;padding:.5rem .68rem;gap:1px;justify-content:center;}
+#overview:not([data-desk=studio]) .dock-workspace .focus-stage[data-placement=above][data-arrangement=row] .clock-time {font-size:clamp(1.2rem,13cqw,var(--focus-clock-digits,2rem));font-weight:620;letter-spacing:-.012em}
+#overview:not([data-desk=studio]) [data-panel=focus]:not(.ea-custom-clock) .focus-stage[data-placement=above][data-arrangement=row] .clock-caption {display:none}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel[data-panel=focus].ea-custom-clock .focus-stage .clock-face {min-height:var(--focus-clock-height,86px);gap:4px;padding:8px 10px}
+#overview:not([data-desk=studio]) .dock-workspace .clock-face.thinking {border-color:color-mix(in srgb,var(--accent) 42%,var(--border));background:var(--ea-glow)}
+#overview:not([data-desk=studio]) .dock-workspace .clock-face.thinking .clock-time {color:var(--accent)}
+#overview:not([data-desk=studio]) .dock-workspace .ea-has-preview>.focus-content.is-empty {display:none}
+#overview:not([data-desk=studio]) .dock-workspace .ea-has-preview:not(:has(.focus-content:not(.is-empty))) .ea-frozen:not([hidden]) {
+ display:grid;flex:1 1 0;grid-template-rows:auto auto minmax(180px,1fr) auto;align-items:center;
+ padding:11px 16px 14px;gap:.55rem;min-height:310px;
+}
+.ea-finish-title {display:flex;align-items:center;gap:.8rem;color:var(--muted);font-size:.89rem}
+.ea-finish-title .ea-finish-score {margin-left:auto;color:var(--text);font-size:1.04rem;letter-spacing:.045em}
+.ea-finish-title .subtle {color:var(--accent);font-size:.88rem;min-height:0;padding:.28rem .46rem}
+.ea-frozen-board {container-type:size;width:100%;height:100%;min-height:0;display:grid;place-items:center}
+.ea-frozen-board .board {width:min(100cqw,100cqh);height:min(100cqw,100cqh);max-width:100%;border-radius:6px;overflow:hidden}
+.ea-nameplate {display:flex;gap:.64rem;align-items:center;min-width:0;padding:.24rem 0;line-height:1.34}
+.ea-nameplate i {display:block;width:.81rem;height:.81rem;flex:none;background:var(--white-result,#eef4fc);border-radius:3px;border:1px solid #9cacc0}
+.ea-nameplate.ea-black i {background:#0d1420}
+.ea-nameplate strong {font-weight:615;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.96rem}
+.ea-nameplate span {margin-left:auto;color:var(--muted);font-size:.82rem}
+#overview[data-desk=studio] .ea-options,#overview[data-desk=studio] .ea-stand-explain,body>.floating-panel .ea-options {display:none}
+@container (max-width:1010px){
+ #overview:not([data-desk=studio]) .standings-panel:not(.ea-all-columns) #standings :is(th,td):nth-child(10) {display:none}
+}
+@container (max-width:855px){
+ #overview:not([data-desk=studio]) .standings-panel:not(.ea-all-columns) #standings :is(th,td):nth-child(13) {display:none}
+ #overview:not([data-desk=studio]) .dock-workspace #standings :is(th,td) {padding-inline:.36em}
+}
+@container (max-width:690px){
+ #overview:not([data-desk=studio]) .standings-panel:not(.ea-all-columns) #standings :is(th,td):nth-child(7) {display:none}
+ #overview:not([data-desk=studio]) .standings-panel .ea-stand-explain {display:none}
+}
+@media(max-width:1400px){
+ #overview .ea-desk-info {display:none}
+ #overview .ea-tabs button.ea-tab[data-desk-tab=studio] {margin-left:auto}
+ #overview .ea-race .metrics article {padding:0 1.06rem}
+ #overview .ea-race .metrics .ea-capacity {right:.75rem}
+}
+@container (max-width:470px){
+ #overview:not([data-desk=studio]) .dock-workspace [data-panel=focus]:not(.ea-configuring) .ea-board-options span {display:none}
+ #overview:not([data-desk=studio]) .dock-workspace [data-panel=focus]:not(.ea-configuring) .ea-board-options {padding:.35rem .5rem}
+}
+@media(max-width:1220px){
+ #overview .ea-conditions {display:none}
+ #overview .ea-race .metrics {grid-template-columns:1.28fr .93fr .85fr 1.86fr}
+ #overview .ea-race .metrics article.ea-rate {display:none}
+ #overview .progress-timing #paceMetric {display:none}
+}
+@media(max-height:840px){
+ #overview .ea-race .metrics {padding:.75rem 0}
+ #overview .ea-tabs {min-height:2.92rem;margin:.3rem 0 .63rem}
+ #overview .tournament-toolbar {padding-block:.53rem}
+ #overview .tournament-progress {padding-block:.42rem}
+ #overview:not([data-desk=studio]) .dock-workspace .dock-panel>.panel-title {padding-block:.45rem}
+ #overview:not([data-desk=studio]) .dock-workspace .focus-content:not(.is-empty) {padding:9px 10px;gap:6px}
+}
+@media(max-width:1000px){
+ #overview .ea-race .metrics {grid-template-columns:1fr 1fr 1fr}
+ #overview .ea-race .metrics article.ea-balance {grid-column:1/-1;border:0;margin-top:12px}
+ #overview .ea-result-bar {margin-top:.45rem}
+ #overview .tournament-selection {flex-basis:250px}
+ #overview #tournamentPicker {max-width:100%}
+ #overview #eaSafe {font-size:0;gap:0}
+ #overview:not([data-desk=studio]) .dock-workspace {grid-template-columns:1fr}
+ #overview:not([data-desk=studio]) .dock-workspace [data-panel=focus] {grid-row:2;grid-column:1}
+}
+@media(max-width:700px){
+ #overview .ea-race .metrics {grid-template-columns:1fr 1fr}
+ #overview .ea-race .metrics .ea-counter:nth-child(3) {display:none}
+ #overview .tournament-progress {flex-wrap:wrap}
+ #overview .tournament-selection {flex-basis:100%}
+ #overview .tournament-toolbar {gap:5px}
+}
+/* Dense history still exposes actual post-move clocks. Move-specific
+   explanations and the full rules remain available in the replay sheet. */
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel:not([data-panel=focus])>.panel-title {flex-direction:row;justify-content:flex-start;flex-wrap:wrap}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel:not([data-panel=focus])>.panel-title>.panel-heading {width:auto;flex:0 0 auto;min-width:0}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel:not([data-panel=focus])>.panel-title>.panel-tools {width:auto;min-width:0;flex:1 1 auto;justify-content:flex-end;flex-direction:row;flex-wrap:wrap}
+#overview:not([data-desk=studio]) .dock-workspace .dock-panel:not([data-panel=focus])>.panel-title>.panel-tools select {flex:0 1 auto;min-width:0;width:auto;max-width:19rem;text-overflow:ellipsis;min-height:2.1rem;padding:.28rem .53rem;font-size:.855rem}
+#overview:not([data-desk=studio]) .dock-workspace .panel-title .panel-tools button {min-height:2.1rem;font-size:.845rem;padding:.38rem .55rem}
+#overview:not([data-desk=studio]) #games th {line-height:1.35;font-size:.81em;letter-spacing:.03em;padding:9px 7px}
+#overview:not([data-desk=studio]) #games td {line-height:1.32;padding:.56em .5em;vertical-align:middle}
+#overview:not([data-desk=studio]) #games td:nth-child(5) {white-space:nowrap;font-weight:640;color:var(--text)}
+#overview:not([data-desk=studio]) #games td:is(:nth-child(3),:nth-child(4)) {font-weight:590}
+#overview:not([data-desk=studio]) #games .clock-time {font-size:.84em;font-weight:500;color:var(--muted)}
+#overview:not([data-desk=studio]) #games .history-clock {margin-top:.12em;padding:0}
+#overview:not([data-desk=studio]) #games small {font-size:.8em;line-height:1.3}
+#overview:not([data-desk=studio]) #games .history-clock .clock-caption {display:none}
+#overview:not([data-desk=studio]) .games-panel>.pager {font-size:.84em}
+#overview:not([data-desk=studio]) .games-panel>.pager .muted {display:none}
+#overview:not([data-desk=studio]) .games-panel>.pager label {margin-left:auto}
+#overview:not([data-desk=studio]) .dock-workspace .panel-title .ea-board-count {display:flex;align-items:center;gap:.44rem;color:var(--muted);font-size:.9rem}
+#overview .ea-fit[aria-pressed=true] {color:var(--accent);background:var(--ea-glow);border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
+#overview[data-desk=studio] #eaAutoFit,body>.floating-panel #eaAutoFit {display:none}
+#overview .live-panel .boards.ea-fit-grid {
+ display:grid;grid-template-columns:repeat(var(--ea-boards-across,2),minmax(0,1fr));
+ gap:10px;padding:10px;align-content:start;align-items:start;scrollbar-gutter:stable;justify-content:stretch;
+}
+#overview .ea-fit-grid .board-card {display:flex;flex-direction:column;align-items:stretch;min-width:0;gap:4px;padding:6px;max-width:none;overflow:hidden;cursor:pointer;border-color:var(--border);border-radius:9px}
+#overview .ea-fit-grid .board-card:hover {border-color:var(--accent)}
+#overview .ea-fit-grid .board-host {align-self:center;width:min(100%,var(--ea-board-size,280px));max-width:none;min-width:0;margin:0;padding:0}
+#overview .ea-fit-grid .board-host.has-evaluation {width:min(100%,calc(var(--ea-board-size,280px) + 22px))}
+#overview .ea-fit-grid .board-host .board {width:100%;height:auto;aspect-ratio:1;max-width:none;border-radius:5px}
+#overview .ea-fit-grid .clock-face {display:flex;flex-flow:row nowrap;align-items:baseline;justify-content:space-between;width:100%;min-height:0;padding:.23em .5em;overflow:hidden;gap:.42em;border-radius:4px;font-size:.9em;line-height:1.3}
+#overview .ea-fit-grid .clock-caption {display:none}
+#overview .ea-fit-grid .clock-name {font-size:.95em;font-weight:540;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#overview .ea-fit-grid .clock-time {font-size:1.1em;letter-spacing:-.02em;line-height:1.28;white-space:nowrap}
+#overview .ea-fit-grid .clock-face>.clock-time {flex:0 0 auto;min-width:max-content;overflow:visible;text-overflow:clip}
+.ea-card-facts {display:none}
+#overview .ea-fit-grid.ea-side-clocks .board-card {
+ display:grid;grid-template-columns:minmax(0,var(--ea-board-size)) minmax(0,1fr);grid-template-rows:auto 1fr auto auto 1fr;
+ column-gap:clamp(9px,1.1rem,17px);row-gap:0;align-items:center;padding:7px;
+}
+#overview .ea-fit-grid.ea-side-clocks .board-card>.tournament-label {grid-column:1/-1;grid-row:1;line-height:1.4}
+#overview .ea-fit-grid.ea-side-clocks .board-host {grid-column:1;grid-row:2/6;margin:0;width:100%}
+#overview .ea-fit-grid.ea-side-clocks .clock-face {grid-column:2;gap:.3rem;align-items:flex-start;justify-content:center;flex-direction:column;padding:.84rem .96rem;align-self:stretch;border-radius:7px}
+#overview .ea-fit-grid.ea-side-clocks .clock-name {font-size:1rem;line-height:1.38;font-weight:620;max-width:100%}
+#overview .ea-fit-grid.ea-side-clocks .clock-time {font-size:clamp(1.25rem,5.1cqw,2.4rem);font-weight:600}
+#overview .ea-fit-grid.ea-side-clocks .game-status {grid-column:2;grid-row:3;margin:.68rem .4rem .48rem;font-size:.84rem;color:var(--muted)}
+#overview .ea-fit-grid.ea-side-clocks .ea-card-facts {grid-column:2;grid-row:4;display:flex;gap:.5rem;justify-content:space-between;margin:0 .42rem .8rem}
+#overview .ea-card-facts span {display:block;color:var(--muted);font-size:.8rem;line-height:1.25;white-space:nowrap}
+#overview .ea-card-facts b {display:block;color:var(--text);font-weight:630;font-size:1.05rem}
+#overview .ea-fit-grid .game-status {font-size:.78em;line-height:1.2;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#overview:not([data-desk=studio]) #liveBoardSummary {margin:0;padding:6px 15px;font-size:.8rem;line-height:1.2;border-top:1px solid var(--ea-thin)}
+@container (max-width:260px) {
+ #overview .ea-fit-grid .board-card .clock-face {font-size:.78em}
+ #overview .ea-fit-grid .board-card .clock-face .clock-name {font-size:0}
+ #overview .ea-fit-grid .board-card .clock-face .clock-name:before {content:'';display:inline-block;width:7px;height:7px;margin-right:4px;border-radius:1px;border:1px solid #a6b5c5;background:#eff2f6}
+ #overview .ea-fit-grid .board-card [data-clock-side=black] .clock-name:before {background:#09121c}
+ #overview .ea-fit-grid .board-card .clock-face .clock-name:after {content:attr(data-name);font-size:.75rem}
+ #overview .ea-fit-grid .board-card .game-status {font-size:.705em}
+}
+@container (max-width:970px) {
+ #overview:not([data-desk=studio]) .dock-workspace .games-panel>.panel-title>.panel-heading h2 {max-width:160px;font-size:.94rem}
+ #overview:not([data-desk=studio]) .dock-workspace .games-panel>.panel-title>.panel-tools {justify-content:flex-start}
+}
+@media(min-width:2220px) and (min-height:960px){
+ #overview.ea-active-boards:is([data-desk=standings],[data-desk=games]) .dock-workspace {
+  grid-template-columns:minmax(0,1fr) clamp(490px,min(30vw,calc(var(--ea-deck-height) - 78px)),1120px) minmax(405px,22%);
+ grid-template-rows:minmax(0,58fr) minmax(0,42fr);
+  height:var(--ea-deck-height);
+ }
+ #overview.ea-active-boards:is([data-desk=standings],[data-desk=games]) .dock-workspace :is(.standings-panel,.games-panel,[data-panel=focus]) {grid-row:1/3}
+ #overview.ea-active-boards:is([data-desk=standings],[data-desk=games]) .dock-workspace :is([data-panel=search],[data-panel=moves]) {display:flex!important;grid-column:3;grid-row:1;height:auto!important;max-height:none;min-height:0}
+ #overview.ea-active-boards:is([data-desk=standings],[data-desk=games]) .dock-workspace [data-panel=moves] {grid-row:2}
+ #overview.ea-active-boards:is([data-desk=standings],[data-desk=games]) .dock-workspace :is([data-panel=search],[data-panel=moves])>.panel-title {padding:7px 12px}
+ #overview.ea-active-boards:is([data-desk=standings],[data-desk=games]) #searchGamePicker {display:none}
+}
+@media(min-width:3400px) and (min-height:1080px){
+ #overview.ea-active-boards:is([data-desk=standings],[data-desk=games]) .dock-workspace {grid-template-columns:minmax(1050px,1.65fr) clamp(690px,min(26vw,calc(var(--ea-deck-height) - 85px)),1080px) minmax(570px,.8fr) minmax(610px,1.12fr)}
+ #overview.ea-active-boards:is([data-desk=standings],[data-desk=games]) .dock-workspace [data-panel=live] {display:flex!important;grid-row:1/3;grid-column:4;min-width:0;min-height:0;height:auto!important}
+}
+#overview .ea-fit-grid .board-card>.clock-face,
+#overview .ea-fit-grid .board-card>.board-host,
+#overview .ea-fit-grid .board-card>.game-status {margin:0}
+#overview .ea-fit-grid .board-card>.game-status {padding:0 3px}
+#overview .ea-fit-grid.ea-side-clocks .board-card>.clock-face[data-clock-side=black] {grid-row:2}
+#overview .ea-fit-grid.ea-side-clocks .board-card>.clock-face[data-clock-side=white] {grid-row:5}
+#overview .ea-fit-grid.ea-side-clocks .board-card>.game-status {margin:.67rem .32rem .47rem}
+#overview .ea-fit-grid.ea-side-clocks.ea-tight-cards .board-card {column-gap:6px}
+#overview .ea-fit-grid.ea-side-clocks.ea-tight-cards .clock-face {padding:5px}
+#overview .ea-fit-grid.ea-side-clocks.ea-tight-cards .ea-card-facts {display:none}
+#overview .ea-fit-grid.ea-side-clocks.ea-tight-cards .clock-name {font-size:.86rem}
+#overview .ea-fit-grid.ea-tight-cards .game-status {line-height:1.3}
+#overview .ea-fit-grid.ea-tight-cards:not(.ea-side-clocks) .board-card {gap:3px;padding:5px}
+#overview .ea-fit-grid.ea-tight-cards:not(.ea-side-clocks) .clock-face {padding:.18em .33em;min-height:0;line-height:1.18}
+#overview .ea-fit-grid.ea-tight-cards:not(.ea-side-clocks) .clock-time {line-height:1.18}
+#overview .ea-fit-grid.ea-side-clocks .clock-face.thinking {background:var(--ea-glow)}
+#overview .ea-fit-grid.ea-side-clocks .clock-face {grid-column:2!important}

@@ -34,6 +34,7 @@ public sealed class ArenaWindow : Window
     readonly TextBlock startupMessage = new() { Foreground = System.Windows.Media.Brushes.LightSlateGray, FontSize = 15, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 12, 0, 16) };
     readonly TextBlock startupElapsed = new() { Foreground = System.Windows.Media.Brushes.LightSlateGray, FontSize = 13, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 12, 0, 16) };
     readonly Button checkLater = new() { Visibility = Visibility.Collapsed, Padding = new Thickness(24, 8, 24, 8), Margin = new Thickness(0, 0, 8, 0) };
+    readonly ProgressBar startupBar = new() { Height = 5, Width = 340, IsIndeterminate = true, Maximum = 100, Margin = new Thickness(0, 4, 0, 10) };
     readonly string deferCheckFile = Path.Combine(Path.GetTempPath(), $"EngineArena-check-{Guid.NewGuid():N}.request");
     static readonly string releaseVersion = typeof(Program).Assembly.GetName().Version!.ToString(3);
     readonly object startupLogLock = new();
@@ -56,14 +57,20 @@ public sealed class ArenaWindow : Window
         L.LoadFromArguments();
         Title = L.T("Engine Arena — ") + releaseVersion; Width = 1600; Height = 1000; MinWidth = 1050; MinHeight = 700;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(16, 19, 24));
+        Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(12, 17, 26));
+        var accent = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(101,224,192));
+        var track = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(41,57,77));
+        startupBar.Foreground = closingProgress.Foreground = accent;
+        startupBar.Background = closingProgress.Background = track;
+        startupMessage.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(197,211,230));
+        startupElapsed.Foreground = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(162,179,200));
         Icon = System.Windows.Media.Imaging.BitmapFrame.Create(new Uri("pack://application:,,,/assets/engine-arena.ico", UriKind.Absolute));
         var startup = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center, MaxWidth = 520, Margin = new Thickness(40) };
         startup.Children.Add(new Image { Source = Icon, Width = 88, Height = 88, Margin = new Thickness(0, 0, 0, 20) });
         startup.Children.Add(new TextBlock { Text = "Engine Arena", Foreground = System.Windows.Media.Brushes.White, FontSize = 32, FontWeight = FontWeights.SemiBold, TextAlignment = TextAlignment.Center });
         startupMessage.Text = L.T("Starting Engine Arena…");
         startup.Children.Add(startupMessage);
-        startup.Children.Add(new ProgressBar { Height = 3, Width = 220, IsIndeterminate = true });
+        startup.Children.Add(startupBar);
         startup.Children.Add(startupElapsed);
         var startupActions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         checkLater.Content = L.T("Check later");
@@ -84,7 +91,7 @@ public sealed class ArenaWindow : Window
         startupActions.Children.Add(checkLater);
         var cancelStartup = new Button { Content = L.T("Close"), Padding = new Thickness(24, 8, 24, 8) };
         cancelStartup.Click += (_, _) => Close(); startupActions.Children.Add(cancelStartup); startup.Children.Add(startupActions);
-        browser.DefaultBackgroundColor = System.Drawing.Color.FromArgb(16, 19, 24);
+        browser.DefaultBackgroundColor = System.Drawing.Color.FromArgb(12, 17, 26);
         Content = startup;
         Loaded += async (_, _) =>
         {
@@ -141,8 +148,24 @@ public sealed class ArenaWindow : Window
         _ = CoreWebView2Environment.GetAvailableBrowserVersionString();
         var args = Environment.GetCommandLineArgs();
         var dataIndex = Array.IndexOf(args, "--data");
-        var data = dataIndex >= 0 && dataIndex + 1 < args.Length ? Path.GetFullPath(args[dataIndex + 1]) : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "EngineArena", "Data");
-        if (dataIndex >= 0) Title = L.T("Engine Arena — ") + new DirectoryInfo(data).Name + " · " + releaseVersion;
+        string data;
+        if (dataIndex >= 0 && dataIndex + 1 < args.Length)
+            data = Path.GetFullPath(args[dataIndex + 1]);
+        else
+        {
+            try { data = WorkspaceChoice.Read(WorkspaceChoice.Preference, WorkspaceChoice.Original); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or JsonException or InvalidDataException)
+            {
+                var msg = L.T("The selected startup workspace is unavailable. Open the original workspace for this session?") +
+                    "\n\n" + WorkspaceChoice.Original + "\n\n" + ex.Message;
+                if (MessageBox.Show(this, msg, "Engine Arena", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+                {
+                    _ = Dispatcher.BeginInvoke(new Action(Close)); return;
+                }
+                data = WorkspaceChoice.Original;
+            }
+        }
+        if (dataIndex >= 0 || !data.Equals(WorkspaceChoice.Original, StringComparison.OrdinalIgnoreCase)) Title = L.T("Engine Arena — ") + new DirectoryInfo(data).Name + " · " + releaseVersion;
         workspaceFolder = data; L.Load(data);
         // Claim the workspace before touching its readiness file. A second desktop
         // must not erase the live worker's connection record or launch a rival worker.
@@ -193,6 +216,7 @@ public sealed class ArenaWindow : Window
         LogStartup("Worker connected. Initializing WebView2.");
         checkLater.Visibility = Visibility.Collapsed;
         startupMessage.Text = L.T("Loading the interface…");
+        startupBar.IsIndeterminate = true;
         var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(data, "WebView2")).WaitAsync(cancellation);
         cancellation.ThrowIfCancellationRequested();
         // WPF requires the control in the visual tree to finish initialization.
@@ -303,11 +327,14 @@ public sealed class ArenaWindow : Window
                     {
                         using var progress = JsonDocument.Parse(line[14..]);
                         var phase = progress.RootElement.GetProperty("phase").GetString() ?? "Starting Engine Arena…";
+                        var historyPercent = progress.RootElement.TryGetProperty("percent", out var fraction) && fraction.TryGetDouble(out var done) ? done : (double?)null;
                         await Dispatcher.InvokeAsync(() =>
                         {
                             if (closing || origin.Length != 0) return;
                             checkLater.Visibility = phase == "Checking database integrity (routine)" ? Visibility.Visible : Visibility.Collapsed;
-                            startupMessage.Text = L.T(phase) + "…";
+                            startupMessage.Text = L.T(phase) + "…" + (historyPercent is double n ? $"  {n:0}%" : "");
+                            startupBar.IsIndeterminate = historyPercent is null;
+                            if (historyPercent is double position) startupBar.Value = position;
                         });
                     }
                     catch (JsonException) { }
@@ -325,6 +352,7 @@ public sealed class ArenaWindow : Window
                         closingMessage.Text = phase switch
                         {
                             "copying" => L.T("Creating the recovery copy…") + $" {percent:0}%",
+                            "copying history" => L.T("Saving completed game history…") + $" {percent:0}%",
                             "verifying" => L.T("Checking the recovery copy for errors…"),
                             "flushing" => L.T("Finishing the verified backup on disk…"),
                             "ready" => L.T("Your workspace is saved. Closing…"),
@@ -342,6 +370,58 @@ public sealed class ArenaWindow : Window
         catch (ObjectDisposedException) { }
         catch (OperationCanceledException) { }
     }
+    async Task WorkspaceAction(string type)
+    {
+        // No web message can supply a program, command line or workspace path.
+        // Paths come from this window, the native picker or our own worker.
+        if (type == "setStartupWorkspace")
+        {
+            var question = L.T("Use this workspace when starting Engine Arena?") + "\n\n" +
+                workspaceFolder + "\n\n" + L.T("Existing folders are unchanged. Shortcuts with an explicit data folder still open that folder.");
+            if (MessageBox.Show(this, question, "Engine Arena", MessageBoxButton.YesNo,
+                    MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            WorkspaceChoice.Save(WorkspaceChoice.Preference, workspaceFolder);
+            browser.CoreWebView2.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                type = "workspaceResult", message = L.T("Startup workspace saved.")
+            }));
+            return;
+        }
+        string selected;
+        if (type == "openCompactCopy")
+        {
+            if (connection is null) return;
+            using var request = new HttpRequestMessage(HttpMethod.Get, connection.Origin + "/api/storage");
+            request.Headers.Add("X-Arena-Token", connection.Token);
+            using var reply = await client.SendAsync(request);
+            reply.EnsureSuccessStatusCode();
+            using var data = JsonDocument.Parse(await reply.Content.ReadAsByteArrayAsync());
+            selected = data.RootElement.GetProperty("last_copy").GetString() ?? "";
+            if (string.IsNullOrWhiteSpace(selected) || !File.Exists(Path.Combine(selected, "copy-report.json")))
+                throw new InvalidDataException(L.T("No verified compact copy is ready."));
+        }
+        else
+        {
+            var picker = new OpenFolderDialog
+            {
+                Title = L.T("Open workspace"),
+                InitialDirectory = Directory.GetParent(workspaceFolder)?.FullName ?? workspaceFolder
+            };
+            if (picker.ShowDialog(this) != true) return;
+            selected = picker.FolderName;
+        }
+        selected = WorkspaceChoice.Validate(selected);
+        if (Path.TrimEndingDirectorySeparator(workspaceFolder).Equals(selected, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException(L.T("This workspace is already open"));
+        if (closing) return;
+        var program = Path.Combine(AppContext.BaseDirectory, "EngineArena.exe");
+        if (!File.Exists(program)) throw new FileNotFoundException(L.T("Engine Arena executable not found."));
+        var start = new ProcessStartInfo(program) { UseShellExecute = false, WorkingDirectory = AppContext.BaseDirectory };
+        start.ArgumentList.Add("--data");
+        start.ArgumentList.Add(selected);
+        using var other = Process.Start(start);
+    }
+
     string PhotoFolder()
     {
         var preference = Path.Combine(workspaceFolder, "photo-folder.txt");
@@ -367,6 +447,11 @@ public sealed class ArenaWindow : Window
         {
             using var doc = JsonDocument.Parse(e.WebMessageAsJson); var m = doc.RootElement;
             var type = m.GetProperty("type").GetString();
+            if (type is "openWorkspace" or "openCompactCopy" or "setStartupWorkspace")
+            {
+                if (!closing) await WorkspaceAction(type);
+                return;
+            }
             if (type == "graphicsDiagnostic")
             {
                 if (e.WebMessageAsJson.Length <= 4096 && m.TryGetProperty("entry", out var entry) && entry.ValueKind == JsonValueKind.Object)

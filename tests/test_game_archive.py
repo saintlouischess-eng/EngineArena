@@ -106,6 +106,36 @@ def test_archive_roundtrip_and_legacy_unchanged(tmp_path):
         assert len(list(ga.all_moves(s.db,k['aid'])))==7
 
 
+@pytest.mark.parametrize('empty',[False,True])
+def test_lost_main_file_recovers_verifiable_history_instead_of_starting_blank(tmp_path,empty):
+    with closing(Store(tmp_path)) as s:
+        tid=create(s)
+        g=play(s,tid)
+        s.set_state(tid,'paused')
+        s.backup()
+    db=tmp_path/'arena.sqlite3'
+    if empty:
+        db.write_bytes(b'')
+    else:
+        db.unlink()
+    with closing(Store(tmp_path)) as s:
+        assert s.warning and s.snapshot(tid)['official_games']==1
+        assert len(s.game_detail(g['id'])['attempts'][0]['moves'])==7
+
+
+def test_no_database_or_recovery_never_appears_as_empty_workspace(tmp_path):
+    with closing(Store(tmp_path)) as s:
+        tid=create(s)
+        play(s,tid)
+    (tmp_path/'arena.sqlite3').unlink()
+    record=next((tmp_path/'records').glob('*.eag'))
+    before=record.read_bytes()
+    with pytest.raises(SavingError,match='missing'):
+        Store(tmp_path)
+    assert record.read_bytes()==before
+    assert not (tmp_path/'arena.sqlite3').exists()
+
+
 def test_explicit_lean_does_not_discard_failures_or_diagnostics(tmp_path):
     with closing(Store(tmp_path)) as s:
         tid=create(s,'lean')

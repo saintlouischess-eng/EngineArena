@@ -54,6 +54,10 @@ def settings_row(db, tid):
                             JOIN run_settings r ON r.tid=t.id WHERE t.id=?''', (tid,)).fetchone()
         if row is not None:
             return row
+    # Small read-only broadcast fixtures and early workspaces can expose
+    # only the ID and settings columns.
+    if not any(r[1]=='name' for r in db.execute('PRAGMA table_info(tournaments)')):
+        return db.execute("SELECT '' AS name,settings FROM tournaments WHERE id=?",(tid,)).fetchone()
     return db.execute('SELECT name,settings FROM tournaments WHERE id=?', (tid,)).fetchone()
 
 

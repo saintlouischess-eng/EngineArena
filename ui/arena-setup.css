@@ -1,0 +1,112 @@
+/* First run and proof-focused desktop editors */
+.ea-suite #overview.ea-new .tournament-toolbar {display:none}
+.ea-suite #empty.tester-empty:not([hidden]) {
+ --welcome-width:min(94vw,1680px);display:flex;align-items:center;justify-content:flex-start;
+ position:relative;isolation:isolate;overflow:hidden;min-height:clamp(330px,49vh,620px);
+ max-width:var(--welcome-width);margin:1.6rem auto 0;padding:clamp(2.1rem,4.1vw,5.65rem);
+ border:1px solid #304255;border-radius:18px;box-shadow:0 8px 40px #0813241c;text-align:left;
+ background:#091421;color:#f4f7fb;
+}
+#empty.tester-empty:before {
+ content:"";position:absolute;inset:0;z-index:-2;
+ background:url('/assets/arena-table.webp') no-repeat right 45%/auto 115%;
+}
+#empty.tester-empty:after {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,#0b1727 12%,#0b1727f7 30%,#0b172796 52%,#0b172700 74%)}
+#empty .ea-hero-copy {display:flex;flex-direction:column;align-items:flex-start;max-width:53%;gap:0}
+#empty .ea-kicker {display:flex;align-items:center;gap:.7rem;font-size:.84rem;line-height:1.3;font-weight:630;letter-spacing:.175em;text-transform:uppercase;color:#ebc481}
+#empty .ea-kicker:before {content:'';width:2.1rem;background:#ebc481;height:2px}
+#empty.tester-empty .ea-hero-copy h2 {font-family:'Segoe UI Variable Display','Segoe UI',sans-serif;max-width:17ch;color:#f6f9fd;letter-spacing:-.043em;font-size:clamp(2.5rem,3.4vw,4.5rem);line-height:1.07;font-weight:650;margin:1.15rem 0 1.1rem;text-wrap:balance}
+#empty.tester-empty .ea-hero-copy p {color:#bacadd;max-width:43ch;font-size:clamp(1.06rem,1.15vw,1.32rem);line-height:1.62;text-wrap:pretty;margin:0;padding:0}
+#empty .ea-welcome-actions {display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;margin-top:2.05rem}
+#empty.tester-empty .ea-welcome-actions button {font-size:1rem;min-height:3rem;padding:.75rem 1.16rem;margin:0;border-radius:9px}
+#empty.tester-empty .ea-welcome-actions button:not(.primary) {background:#142538cc;color:#e2edfb;border:1px solid #3a5369}
+#empty.tester-empty .ea-welcome-actions button:hover {border-color:#b9ceea}
+#empty.tester-empty .ea-welcome-actions button.primary {background:#67e0c0;color:#062d26}
+#overview .ea-signposts {display:grid;gap:var(--ea-space);grid-template-columns:repeat(3,minmax(0,1fr));max-width:min(94vw,1680px);margin:var(--ea-space) auto}
+#overview .ea-signpost {display:flex;align-items:center;padding:1.48rem 1.36rem;gap:1rem;border:1px solid var(--border);border-radius:13px;background:var(--panel);text-align:left;white-space:normal;font-size:1rem;min-width:0}
+#overview .ea-signpost:hover {border-color:color-mix(in srgb,var(--accent) 60%,var(--border));background:var(--ea-subtle)}
+#overview .ea-signpost .ea-icon:first-child {height:3.02rem;width:3.02rem;padding:.76rem;background:var(--ea-glow);color:var(--accent);border-radius:11px}
+#overview .ea-signpost:nth-child(2) .ea-icon:first-child {color:var(--ea-ice);background:color-mix(in srgb,var(--ea-ice) 12%,var(--panel))}
+#overview .ea-signpost:nth-child(3) .ea-icon:first-child {color:var(--ea-honey);background:color-mix(in srgb,var(--ea-honey) 12%,var(--panel))}
+#overview .ea-signpost .ea-icon:last-child {color:var(--muted);margin-left:auto}
+#overview .ea-signpost strong {display:block;color:var(--text);font-size:1.03rem;font-weight:620;letter-spacing:-.012em}
+#overview .ea-signpost small {display:block;color:var(--muted);font-size:.91rem;line-height:1.55;margin-top:.38rem;font-weight:415}
+@media(max-width:1100px) {
+ #empty.tester-empty:before {background-position:125% 45%;background-size:auto 105%}
+ #overview .ea-signpost {gap:.61rem;padding:1rem}
+ #overview .ea-signpost .ea-icon:last-child {display:none}
+}
+@media(max-width:760px) {
+ #empty .ea-hero-copy {max-width:85%}
+ #empty.tester-empty:after {background:linear-gradient(90deg,#0c1627 5%,#0c1627f3 35%,#0c162799 93%)}
+ #overview .ea-signposts {grid-template-columns:1fr}
+}
+/* Keep the form in one scrollable column. A stationary index lets a tester
+   recheck conditions without losing an in-progress field or any setup state. */
+.ea-suite #modal:has(.dialog-index) {width:min(93vw,1240px);max-width:none;max-height:94vh;overflow:hidden}
+.ea-suite #modal:has(.dialog-index) #modalContent {
+ display:grid;grid-template-columns:clamp(188px,16vw,245px) minmax(0,1fr);
+ grid-template-rows:auto minmax(0,1fr) auto;max-height:93vh;min-height:0;overflow:hidden;
+}
+#modal:has(#tname) #modalContent {height:min(93vh,1030px)}
+.ea-suite #modal:has(.dialog-index) :is(.modal-head,.modal-foot) {grid-column:1/-1;margin:0;min-width:0;display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:.85rem 1.45rem}
+.ea-suite #modal:has(.dialog-index) .modal-head {grid-row:1}
+.ea-suite #modal:has(.dialog-index) .modal-head h2 {margin:0;line-height:1.32}
+.ea-suite #modal:has(.dialog-index) .modal-foot {grid-row:3;border-top:1px solid var(--border);max-height:34vh;overflow:auto}
+.ea-suite #modal:has(.dialog-index) nav.dialog-index {
+ display:flex;flex-direction:column;gap:.35rem;grid-row:2;grid-column:1;flex-wrap:nowrap;
+ background:color-mix(in srgb,var(--surface-soft) 86%,var(--panel));
+ border:0;border-right:1px solid var(--border);padding:1rem .83rem;margin:0;min-width:0;
+ justify-content:flex-start;align-items:stretch;overflow-x:hidden;overflow-y:auto;max-height:none;
+}
+.ea-suite #modal .dialog-index button {display:flex;align-items:center;justify-content:flex-start;gap:.75rem;min-height:2.92rem;height:auto;padding:.75rem .85rem;background:transparent;color:var(--muted);font-size:.93rem;font-weight:555;line-height:1.35;text-align:left;white-space:normal;box-shadow:none;border-radius:8px;border:1px solid transparent;flex:none;overflow-wrap:anywhere}
+.ea-suite #modal .dialog-index button[data-step]:before {content:attr(data-step);font-size:.79rem;font-variant-numeric:tabular-nums;font-weight:650;color:var(--ea-low);white-space:nowrap;flex:0 0 auto}
+.ea-suite #modal .dialog-index button:hover {background:var(--raised);color:var(--text)}
+.ea-suite #modal .dialog-index button.active {background:var(--ea-glow);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 17%,var(--panel))}
+.ea-suite #modal .dialog-index button.active:before {color:var(--accent)}
+.ea-suite #modal:has(.dialog-index) .modal-body {
+ grid-column:2;grid-row:2;min-height:0;min-width:0;height:auto;max-height:none;margin:0;padding:1.25rem 1.6rem;
+ background:var(--panel);overflow:auto;scroll-padding-top:14px;overscroll-behavior:contain;
+}
+.ea-suite section.editor-section {margin:0 0 2.12rem;padding:0;background:none;box-shadow:none;border:0;border-radius:0;min-width:0;scroll-margin-top:12px}
+.ea-suite section.editor-section h3 {font-size:1.13rem;font-weight:630;margin:0 0 1.05rem;padding:.48rem 0 .78rem;border-bottom:1px solid var(--border);color:var(--text);letter-spacing:-.015em}
+.ea-suite .editor-section .fields {gap:.94rem 1.2rem;margin-bottom:1rem}
+.ea-suite .editor-section :is(.field label,.field>span:first-child,.fields>label) {font-size:.94rem;font-weight:540;line-height:1.38;color:var(--text);letter-spacing:.002em}
+.ea-suite .editor-section .field {gap:.4rem}
+.ea-suite .editor-section .field small {font-size:.844rem;line-height:1.42;color:var(--muted)}
+.ea-suite .editor-section .caption {font-size:.887rem;margin:8px 0 12px;padding-inline:0;line-height:1.5}
+#modal .setup-draft-bar {display:flex;align-items:center;gap:.63rem;padding:0;margin:0 0 1rem;border:none;background:transparent;border-radius:0}
+#modal .setup-draft-bar #setupDraftStatus {color:var(--muted);font-size:.877rem;display:inline-flex;align-items:center;gap:.63rem}
+#modal #setupDraftStatus:before {content:"";width:.5rem;height:.5rem;border-radius:50%;background:var(--accent)}
+#modal .setup-draft-bar button {font-size:.88rem;padding:.39rem .69rem;min-height:2rem;color:var(--muted);background:var(--surface-soft)}
+#modal .setup-engines {padding:1rem 1.11rem;border:1px solid var(--border);background:var(--surface-soft);border-radius:10px;min-width:0}
+#modal .setup-engines summary {color:var(--text);font-weight:610;font-size:1rem}
+#modal .setup-engines .toolbar {background:transparent;border:0;padding:0;margin:.72rem 0}
+#modal .setup-engines #setupSearch {flex:1 1 14rem;min-width:10rem;max-width:28rem}
+#modal .setup-engines .toolbar button {font-size:.89rem;padding:.45rem .72rem;min-height:2.36rem}
+#modal .setup-engines #setupRoles {margin:.6rem 0;font-weight:540;color:var(--accent);font-size:.87rem}
+#modal .setup-engine-table {max-height:min(35vh,335px);border:1px solid var(--border);border-radius:8px;margin-bottom:0}
+#modal .setup-engine-table tr:has([data-pick]:checked) td {background:var(--ea-glow)}
+#modal .setup-engine-table th {font-weight:620;background:var(--surface-header);font-size:.8rem;padding:.56rem .86rem}
+#modal .setup-engine-table td {line-height:1.45;padding:.48rem .87rem}
+#modal .setup-engines .pager {padding:.5rem 0 0;margin:0;border:none}
+#modal .ea-quick-clocks {display:flex;gap:.45rem;flex-wrap:wrap;align-items:center;margin:.7rem 0 1.15rem}
+#modal .ea-quick-clocks span {margin-right:.52rem;color:var(--muted);font-size:.87rem}
+#modal .ea-quick-clocks button {min-height:2.1rem;font-size:.91rem;font-weight:590;font-variant-numeric:tabular-nums;background:var(--surface-soft);padding:.5rem .83rem}
+#modal .ea-quick-clocks button:hover {background:var(--ea-glow);color:var(--accent)}
+#modal:has(#tname) .modal-foot .schedule-summary {display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin:0 auto 0 0;background:transparent;border:none;box-shadow:none;flex:1 1 18rem;width:auto;min-width:12rem;order:0;padding:0;line-height:1.28}
+#modal .schedule-summary #totalPreview {font-size:1.26rem;color:var(--accent);font-weight:650}
+#modal .schedule-summary .ea-game-unit {font-size:.95rem;color:var(--text);font-weight:530}
+#modal .schedule-summary #resourcePreview {display:block;flex:1 1 100%;font-size:.82rem;color:var(--muted);line-height:1.3;overflow-wrap:anywhere}
+#modal:has(#tname) .modal-foot #createTournament {margin:0;order:2;font-size:.93rem}
+#modal:has(#tname) .modal-foot [data-close] {order:1;font-size:.93rem}
+@media(max-width:830px){
+ .ea-suite #modal:has(.dialog-index) #modalContent {display:flex;flex-direction:column}
+ .ea-suite #modal:has(.dialog-index) nav.dialog-index {flex-direction:row;width:100%;max-height:4rem;overflow-x:auto;padding:6px 10px;border-right:0;border-bottom:1px solid var(--border)}
+ .ea-suite #modal .dialog-index button {white-space:nowrap;padding:.45rem .65rem;min-height:2.35rem}
+}
+@media(max-height:760px) {
+ .ea-suite #modal:has(.dialog-index) .modal-body {padding:.95rem 1.28rem}
+ #modal .setup-draft-bar {margin-bottom:.47rem}
+ .ea-suite #modal:has(.dialog-index) :is(.modal-head,.modal-foot){padding-block:.56rem}
+}

@@ -10,6 +10,13 @@ function formatSettings(){
     ladder_distance:Number($('#fdistance')?.value??1),ladder_swap:$('#fmovement')?.value||'adjacent',...knockoutSettings()};
 }
 const baseTournamentEditor=newTournament;
+function participantPrompt(n,format,candidates){
+ if(!n)return ArenaI18n.t('Select engine profiles to preview the schedule.');
+ if(['match','sprt'].includes(format)&&n!==2)return ArenaI18n.t('Select exactly two engines for this format.');
+ if(format!=='self_play'&&n<2)return ArenaI18n.t('Select at least two engines.');
+ if(format==='gauntlet'&&!(candidates>0&&candidates<n))return ArenaI18n.t('Mark at least one candidate and one opponent.');
+ return '';
+}
 newTournament=async function(draft=null){
   await baseTournamentEditor(draft);
   const options=(values,selected)=>Object.entries(values).map(([v,label])=>ArenaI18n.h`<option value="${v}" ${v===selected?'selected':''}>${label}</option>`).join('');
@@ -39,6 +46,14 @@ newTournament=async function(draft=null){
     $('#createTournament').disabled=true;$('#totalPreview').textContent=ArenaI18n.t('Calculating…');
     try{
       const n=tournamentParticipantCount();
+      const prompt=participantPrompt(n,format,Number($('#tcandidates').value));
+      if(prompt){
+       $('#totalPreview').textContent='—';
+       $('#resourcePreview').textContent=prompt;
+       $('#resourceAdvice').textContent='';
+       $('#useRecommended').hidden=true;
+       return;
+      }
       const settings={...formatSettings(),format,cycles:Number($('#tcycles').value),paired:$('#tpaired').checked,rounds:Number($('#trounds').value),candidates:Number($('#tcandidates').value)};
       const r=await api('schedule-preview',{participants:n,settings});
       if(version!==previewVersion||$('#totalPreview')!==previewNode)return;

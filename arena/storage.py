@@ -35,6 +35,8 @@ def initialize(store):
 
 
 def progress(store,**values):
+    if values.get('busy') and not store.maintenance_state.get('busy'):
+        store.maintenance_state={}
     store.maintenance_state=store.maintenance_state|values
 
 

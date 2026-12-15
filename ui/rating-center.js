@@ -70,6 +70,7 @@ async function refreshRatings(){
   $('#rcVersions').querySelector('[value=best]').disabled=r.category==='all';$('#rcVersions').value=RatingDesk.versions;
   $('#rcRankNote').textContent=rcT(r.versions==='best'?'Ranks describe the selected best-version view; searching and sorting do not change them.':r.category==='all'?'Each time category has its own rating rank.':'Rank follows Elo within this category and filters; sorting or searching does not change it.');
   renderRatingRows(r);
+  globalThis.ArenaTools?.ratingsChanged(r);
   $('#rcPage').textContent=`${r.total?Math.min(RatingDesk.offset+1,r.total):0}–${Math.min(RatingDesk.offset+50,r.total)} / ${r.total}`;$('#rcPrev').disabled=!RatingDesk.offset;$('#rcNext').disabled=RatingDesk.offset+50>=r.total;
   $('#rcLoading').textContent=`${rcT('Updated')} ${new Date().toLocaleTimeString(ArenaI18n.locale)} · ${rcT(r.pool.automatic?'Automatic collection enabled':'Automatic collection paused')} · ${Math.round(r.elapsed_ms)} ms`;
  }catch(e){$('#rcLoading').textContent=e.message;throw e}finally{rcSchedule()}

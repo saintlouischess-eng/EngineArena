@@ -15,8 +15,9 @@ async function refreshStorage(){
  storagePolling=true;storageLastPoll=Date.now();
  try{
   const s=await api('storage'),m=s.maintenance;storageBusy=!!m.busy;
+  globalThis.ArenaStorage?.render(s);
   if(!storageLoaded){$('#backupCopies').value=s.settings.backup_copies;$('#backupMinutes').value=s.settings.backup_minutes;storageLoaded=true}
-  stableHtml('#storageUsage',[[ArenaI18n.t('Database'),s.database_bytes],[ArenaI18n.t('Recovery backups'),s.backup_bytes],[ArenaI18n.t('PGN files'),s.pgn_bytes],[ArenaI18n.t('Transaction journal'),s.wal_bytes],[ArenaI18n.t('Temporary cleanup files'),s.temporary_bytes],[ArenaI18n.t('Total managed storage'),s.total_bytes],[ArenaI18n.t('Free drive space'),s.free_disk_bytes]].map(([label,value])=>statTile(label,ArenaFormat.bytes(value),'')).join(''));
+  if(!globalThis.ArenaStorage)stableHtml('#storageUsage',[[ArenaI18n.t('Database'),s.database_bytes],[ArenaI18n.t('Recovery backups'),s.backup_bytes],[ArenaI18n.t('PGN files'),s.pgn_bytes],[ArenaI18n.t('Transaction journal'),s.wal_bytes],[ArenaI18n.t('Temporary cleanup files'),s.temporary_bytes],[ArenaI18n.t('Total managed storage'),s.total_bytes],[ArenaI18n.t('Free drive space'),s.free_disk_bytes]].map(([label,value])=>statTile(label,ArenaFormat.bytes(value),'')).join(''));
   $('#backupCadence').textContent=ArenaI18n.m`Effective backup interval: ${ArenaI18n.number(s.effective_backup_seconds/60,{maximumFractionDigits:1})} minutes after the previous backup finishes.`;
   const f=s.forecast;
   storageWarning.hidden=!f?.warning;
@@ -25,6 +26,7 @@ async function refreshStorage(){
   $('#storageForecastNote').textContent=!f?ArenaI18n.t('Available after storage maintenance.'):f.bytes_per_game===null?ArenaI18n.m`Estimate available after ${f.minimum_sample} official games. Growth depends on engines, game length and logging.`:ArenaI18n.m`${f.sample_games.toLocaleString(ArenaI18n.locale)} official games sampled · ${f.remaining_games.toLocaleString(ArenaI18n.locale)} scheduled games remaining`+(f.conditional?' · '+ArenaI18n.t('Conditional rounds, playoffs or early stopping can change this estimate.'):'');
   const message=m.error|| (m.busy?ArenaI18n.message(m.phase)+(m.attempts_packed?' · '+m.attempts_packed.toLocaleString(ArenaI18n.locale):'')+(m.lines_processed?' · '+m.lines_processed.toLocaleString(ArenaI18n.locale)+ArenaI18n.t(' log lines processed'):''):m.reclaimed_bytes!==undefined?ArenaI18n.t('Cleanup complete · ')+ArenaFormat.bytes(m.reclaimed_bytes)+ArenaI18n.t(' returned to Windows.'):ArenaI18n.m`${s.backup_count} recovery copies · ${ArenaFormat.bytes(s.reclaimable_bytes)} reusable database space${s.legacy_logs?ArenaI18n.t(' · older logs can be compressed'):''}.`);
   $('#storageProgress').textContent=message;
+  $('#storageProgress').hidden=['compact','verify'].includes(m.action);
   if($('#deleteProgress'))$('#deleteProgress').textContent=message;
   $('#optimizeStorage').disabled=storageBusy;$('#saveStorageSettings').disabled=storageBusy;
  }catch(e){$('#storageProgress').textContent=e.message}finally{storagePolling=false}

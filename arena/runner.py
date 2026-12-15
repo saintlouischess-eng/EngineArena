@@ -65,6 +65,7 @@ class Runner:
         self.slot_free=asyncio.Event()
         from .engine_pool import MatchPool
         self.pool=MatchPool()
+        self.worker_process=psutil.Process()
         self.search_histories={};self.external_resources={}
         from .shared_scheduler import FairShare
         self.fair_share=FairShare();self.scheduling_status={}
@@ -552,7 +553,7 @@ class Runner:
         return history.snapshot()|{'available':True,'attempt':aid,'game':view['game'],'side':side,
           'ply':search['ply'],'move_number':search['move_number'],'complete':search['complete']}
 
-    def status(self):
+    def status(self,*,compact=False):
         memory=psutil.virtual_memory()
         # Even cpu_percent(interval=None) can spend tens of milliseconds inside
         # Windows performance counters. Status polling shares the UCI event loop;
@@ -561,13 +562,22 @@ class Runner:
         cpu=None if hardware.get('stale',True) else hardware.get('metrics',{}).get('cpu_percent')
         views=[]
         for aid,v in self.live.items():
-            item=dict(v);item['attempt']=aid;item['search_elapsed']=max(0,time.monotonic()-v['search_started']) if 'search_started' in v else 0;views.append(item)
+            item=dict(v);item['attempt']=aid;item['search_elapsed']=max(0,time.monotonic()-v['search_started']) if 'search_started' in v else 0
+            if compact:
+                # Profile discovery can include hundreds of option definitions
+                # and local file paths. A board needs a name and a stable ID.
+                for side in ('white','black'):
+                    item[side]={k:v[side].get(k) for k in ('name','id','threads','hash','gpu_group') if k in v.get(side,{})}
+            views.append(item)
+        try:worker_rss=self.worker_process.memory_info().rss
+        except (OSError,psutil.Error):worker_rss=None
         return {'live':views,'recent_finished':list(self.recent_finished),'scheduling':{'used':self.resource_usage(),'waiting':dict(self.scheduling_status)},'player_active':bool(self.external_resources),'maintenance':self.maintenance,'error':self.error or self.db.store.failure,'cpu_percent':cpu,
           'memory_used_gb':round(memory.used/2**30,2),'memory_available_gb':round(memory.available/2**30,2),'logical_cpus':psutil.cpu_count(),
           'active_games':len(self.tasks),'max_active_games':self.max_active,'engine_process_bound':2*(len(self.tasks)+len(self.pool.idle)),
           'processes':self.pool.status(),
+          'worker_rss_bytes':worker_rss,
           'games_finished':self.completed,'uptime':time.monotonic()-self.started,'pgn_outputs':list(self.pgn_outputs.status.values()),
-          'durability':self.db.metrics(),
+          'durability':self.db.metrics() if hasattr(self.db,'metrics') else {},
           'backup':dict(self.db.store.backup_state)|{'retention':self.db.store.storage_settings['backup_copies'],'minimum_minutes':self.db.store.storage_settings['backup_minutes']}}
 
     async def delete_tournament(self,tid,name,keep_ratings=True):

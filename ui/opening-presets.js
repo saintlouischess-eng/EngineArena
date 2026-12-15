@@ -29,6 +29,8 @@ newTournament=async function(draft=null){
   if(!alive())return;const version=++revision;node.textContent=ArenaI18n.t('Counting unique positions… Large Polyglot books may take time; running games remain available.');
   node.classList.remove('capacity-warning');
   try{
+   const message=participantPrompt(tournamentParticipantCount(),$('#tformat').value,Number($('#tcandidates').value));
+   if(message){node.textContent=message;return}
    const source=startingPositionPayload();
    if($('#topeningSource').value==='file'&&!source.opening_file.trim())throw Error(ArenaI18n.t('Choose an opening file to calculate its capacity.'));
    const settings={...formatSettings(),...openingSettings(),format:$('#tformat').value,cycles:Number($('#tcycles').value),rounds:Number($('#trounds').value),candidates:Number($('#tcandidates').value),paired:$('#tpaired').checked,opening_order:$('#torder').value,chess960:tournamentChess960()};
@@ -40,6 +42,7 @@ newTournament=async function(draft=null){
   }catch(e){if(version===revision&&alive()){node.textContent=e.message;node.classList.add('capacity-warning')}}
  };
  const schedule=()=>{explain();++revision;clearTimeout(timer);node.textContent=ArenaI18n.t('Updating opening capacity…');timer=setTimeout(analyze,300)};
+ $('#analyzeOpenings').reschedule=schedule;
  $('#openingPreset').onchange=()=>{const p=$('#openingPreset').value;if(p==='game')$('#tpaired').checked=false;else if(p==='pair')$('#tpaired').checked=true;$('#tpaired').dispatchEvent(new Event('change',{bubbles:true}));explain();schedule()};
  $('#tpaired').addEventListener('change',()=>{if($('#openingPreset').value==='game'&&$('#tpaired').checked){$('#openingPreset').value='pair';explain()}});
  for(const id of ['topeningSource','tsavedPosition','tfile960','topening','tdepth','tseed','torder','tpaired','tformat','tcycles','trounds','tcandidates','tpreset','fknockout','fplayoffLimit','fplayoffCycles','fdistance']){

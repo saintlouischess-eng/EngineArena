@@ -15,6 +15,7 @@ function paintDrawRule(root,g){
  const p=ArenaDrawRule.progress(g.fen,g.claim_draws??state.snapshot?.settings?.claim_draws??true);
  el.hidden=displayPrefs.showDrawRule===false||!p;
  if(!p)return;
+ el.dataset.short=p.plies+' / '+p.limit;
  el.textContent=ArenaI18n.t(p.claims?'50-move rule: {0} / 100 plies · {1} remaining':'75-move rule: {0} / 150 plies · {1} remaining',p.plies,p.remaining);
  el.dataset.help=ArenaI18n.t('Half-moves since the last pawn move or capture; either resets the counter. Two plies equal one full move. This is not a time estimate. Checkmate and other game endings take precedence.')+(p.claims?'':' '+ArenaI18n.t('Fifty-move claims are disabled; showing the automatic seventy-five-move limit.'));
  el.title=el.dataset.help;el.classList.toggle('near-limit',p.remaining<=20);

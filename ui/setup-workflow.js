@@ -32,6 +32,7 @@
   const root=$('#modal .modal-body'),name=$('#tname'),dialog=$('#modal');
   if(!name)return;
   const controller=new AbortController(),signal=controller.signal;
+  const refreshStorageSetup=globalThis.ArenaStorage?.wireSetup(root,draft);
   const session={revision:saved?.revision,candidates:new Set((value?.candidates||[]).filter(id=>$('#allProfiles').checked||state.selected.has(id))),restoring:true,failed:false,dispose:()=>{clearTimeout(timer);clearTimeout(searchTimer);controller.abort()},save:()=>Promise.resolve()};active=session;
   root.insertAdjacentHTML('afterbegin',ArenaI18n.h`<div class="setup-draft-bar"><span id="setupDraftStatus" role="status">${draft?.id?ArenaI18n.t('Editing saved setup'):value?ArenaI18n.t('Unsaved setup restored'):ArenaI18n.t('Draft saves automatically')}</span><span class="spacer"></span>${!draft?.id?ArenaI18n.h('<button id="setupFresh">Start fresh</button><button id="setupLibrary">Engine library…</button>'):''}</div>`);
   const summary=$('#tParticipantSummary');if(summary)summary.parentElement.querySelector('small').textContent=ArenaI18n.t('Choose engines below without leaving tournament setup.');
@@ -63,7 +64,9 @@
    if(summary)summary.textContent=ArenaI18n.m`${tournamentParticipantCount()} participants`;
    $('#setupRoles').textContent=gauntlet?ArenaI18n.m`${session.candidates.size} candidates · ${Math.max(0,tournamentParticipantCount()-session.candidates.size)} opponents`:ArenaI18n.m`${tournamentParticipantCount()} participants`;
    $$('[data-role-cell]').forEach(e=>e.hidden=!gauntlet);
-   await name.refreshSetup();if($('#sprtSetup')?.refresh)await $('#sprtSetup').refresh();changed();
+   await name.refreshSetup();if($('#sprtSetup')?.refresh)await $('#sprtSetup').refresh();
+   if(!session.restoring)$('#analyzeOpenings')?.reschedule?.();
+   changed();
   };
   const load=async()=>{
    const gen=++request,keep=oldPayload().keep_participants,selected=$('#setupSelected').checked||keep,q=$('#setupSearch').value;
@@ -105,7 +108,9 @@
   root.addEventListener('input',changed,{signal});root.addEventListener('change',changed,{signal});root.addEventListener('ko-settings-change',changed,{signal});root.addEventListener('click',e=>{if(e.target.closest('.add-stage,.remove-stage'))changed()},{signal});
   dialog.addEventListener('close',()=>{session.save();session.dispose();if(active===session)active=null},{signal});
   window.addEventListener('beforeunload',()=>session.save(),{signal});
+  refreshStorageSetup?.();
   await refresh();await load();session.restoring=false;
+  globalThis.ArenaTools?.organizeSetup(root,signal);
   lastSelection=selectionKey();
   // Save a revised library selection too, so another restart cannot restore the
   // superseded participants. Other draft conditions have already been restored.

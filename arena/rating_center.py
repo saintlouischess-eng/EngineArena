@@ -51,6 +51,8 @@ def initialize(store):
     store.db.execute('INSERT OR IGNORE INTO rc_pools VALUES(?,?,?,?,?,?)', ('main', 'Engine Arena ratings', 1, time.time(), 0, encode(RULES)))
     from .rating_aliases import initialize as initialize_aliases
     initialize_aliases(store)
+    from .rating_feed import initialize as initialize_feed
+    initialize_feed(store.db)
 
 
 def control(value):

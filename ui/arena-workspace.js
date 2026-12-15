@@ -1,0 +1,410 @@
+'use strict';
+/* One set of standings, clocks, move lists and board renderers. The desk
+   arranges those panels without rewriting any saved Studio geometry. */
+window.ArenaDesk=(()=>{
+ const {icon,button,iconOnly,labelButton}=ArenaShell;
+ const t=(k,...a)=>ArenaI18n.t(k,...a);
+ const n=value=>Number(value||0).toLocaleString(ArenaI18n.locale);
+ const root=$('#overview'),host=$('#tournamentContent'),toolbar=$('.tournament-toolbar');
+ const metrics=$('#tournamentContent .metrics'),progress=$('.tournament-progress');
+ const selection=$('.tournament-selection'),queue=$('.queue-banner');
+ const current=$('#tournamentState'),results=$('.reports-menu');
+ let lastStatus=null,currentTab='standings',previewKey='',previewRow=null;
+ const el=(tag,cls='',text='')=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;return e};
+ const set=(e,value)=>{if(e.textContent!==String(value))e.textContent=value};
+ const tools=el('details','ea-actions');
+ const more=el('summary');more.append(icon('more'));labelButton(more,t('Tournament actions'));
+ const menu=el('div','ea-actions-menu');
+ const manage=el('div','ea-menu-label',t('Tournament actions'));
+ menu.append(manage,$('#editTournament'),$('#extendTournament'));
+ if(queue){
+  const add=$('#queueAddCurrent'),open=$('#queueOpen');
+  if(add)menu.append(add);if(open)menu.append(open);
+ }
+ menu.append($('#cancel'),$('#deleteTournament'));
+ tools.append(more,menu);toolbar.append(tools);
+ const toggle=(box,control)=>{
+  const open=box.open;
+  if(!open)return;
+  box.open=false;
+  if(control)box.querySelector('summary')?.focus({preventScroll:true});
+ };
+ for(const box of [tools,results]){
+  if(!box)continue;
+  box.addEventListener('toggle',()=>{
+   if(box.open)for(const other of [tools,results])if(other&&other!==box)toggle(other);
+  });
+  box.addEventListener('click',e=>{if(e.target.closest('button'))toggle(box)});
+ }
+ document.addEventListener('pointerdown',e=>{
+  for(const box of [tools,results])if(box&&!box.contains(e.target))toggle(box);
+ },true);
+ document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape'||document.querySelector('dialog[open]'))return;
+  for(const box of [tools,results])if(box?.open)toggle(box,true);
+  if(capacity.open)toggle(capacity,true);
+ });
+ const saveButton=button('','shield','ea-safe');
+ saveButton.id='eaSafe';saveButton.querySelector('span').replaceWith($('#saveMetric'));
+ saveButton.onclick=()=>$('aside [data-view="health"]').click();
+ if(metrics.children[3])metrics.children[3].classList.add('ea-old-save');
+ toolbar.insertBefore(saveButton,$('.tournament-run'));
+ const conditions=el('div','ea-conditions');
+ const conditionsText=el('span');
+ conditions.append(icon('presets'),conditionsText);
+ selection.append(conditions);
+ const settings=$('#formatStatus');
+ if(settings)menu.insertBefore(settings,manage);
+ const note=$('#tournamentNote');
+ const capacity=el('details','ea-capacity');
+ const edit=el('summary');edit.append(icon('gear'));labelButton(edit,t('Concurrent games'));
+ const editBody=el('div','ea-capacity-popup');
+ editBody.append($('.concurrency-control'),$('#concurrencyNote'));
+ capacity.append(edit,editBody);
+ $('#activeMetric').parentElement.append(capacity);
+ $('#applyConcurrency').addEventListener('click',()=>{
+  if($('#liveConcurrency').checkValidity())toggle(capacity);
+ });
+ $('#liveConcurrency').addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();$('#applyConcurrency').click()}
+ });
+ capacity.addEventListener('toggle',()=>{if(capacity.open){$('#liveConcurrency').focus();$('#liveConcurrency').select()}});
+ document.addEventListener('pointerdown',e=>{if(!capacity.contains(e.target))toggle(capacity)},true);
+ const runningBudget=el('span','ea-limit'),scheduled=el('span','ea-limit');
+ $('#activeMetric').after(runningBudget);$('#completedMetric').after(scheduled);
+ const balance=el('article','ea-balance');
+ const bars=el('div','ea-result-bar');bars.setAttribute('role','img');
+ const dots=el('div','ea-wdl');
+ const colors=[['white',t('White')],['draws',t('Draws')],['black',t('Black')]];
+ const wdl=colors.map(([key,label])=>{
+  const d=el('span','ea-outcome-'+key),total=el('b');
+  d.append(el('i'),el('span','',label),total);dots.append(d);
+  const b=el('span','ea-outcome-'+key);bars.append(b);
+  return {d,total,b,label,key};
+ });
+ balance.append(dots,bars);metrics.append(balance);
+ const throughput=el('article','ea-rate');
+ const rateLabel=el('label','',t('Games / hour')),rate=el('strong'),sub=el('small');
+ throughput.append(rateLabel,rate,sub);metrics.append(throughput);
+ const sublabels=[t('Official games'),t('Running now'),t('Opening pairs')];
+ for(let i=0;i<3;i++){
+  const a=metrics.children[i];
+  a.classList.add('ea-counter');set(a.querySelector('label'),sublabels[i]);
+ }
+ const progressWrap=el('div','ea-race');
+ progress.before(progressWrap);progressWrap.append(metrics,progress);
+ const deskTabs=el('div','ea-tabs');deskTabs.id='eaWorkspaceViews';
+ deskTabs.setAttribute('role','group');deskTabs.setAttribute('aria-label',t('Tournament views'));
+ const tabDefs=[
+  ['standings',t('Standings'),'standings'],['games',t('Games'),'history'],
+  ['live',t('Live boards'),'boards'],['search',t('Engine search'),'analysis'],['moves',t('Game moves'),'moves'],
+  ['studio',t('Custom layout'),'layout']
+ ];
+ const tabs={};
+ const wide=matchMedia('(min-width:2220px) and (min-height:960px)');
+ const ultra=matchMedia('(min-width:3400px) and (min-height:1080px)');
+ for(const [id,label,key] of tabDefs){
+  const b=button(label,key,'ea-tab');tabs[id]=b;b.dataset.deskTab=id;
+  b.onclick=()=>select(id,true);deskTabs.append(b);
+ }
+ const tabCount=el('b','ea-tab-count');tabs.live.append(tabCount);
+ const info=el('div','ea-desk-info');
+ const format=el('span'),estimate=el('span');
+ info.append(format,estimate);
+ deskTabs.insertBefore(info,tabs.studio);
+ dock.before(deskTabs);
+ const standings=panels.standings,focus=panels.focus;
+ function options(panel,cls,title){
+  const b=button(title,'gear','ea-options');
+  b.classList.add(cls);
+  b.setAttribute('aria-expanded','false');
+  b.onclick=()=>{
+   const show=panel.classList.toggle('ea-configuring');
+   b.setAttribute('aria-expanded',String(show));panel.scrollTop=0;measure();
+  };
+  panel.querySelector('.panel-title').append(b);return b;
+ }
+ const columns=options(standings,'ea-stand-options',t('Table options'));
+ const boardOptions=options(focus,'ea-board-options',t('Board tools'));
+ labelButton(boardOptions,t('Board tools'));
+ const expand=focus.querySelector('[data-expand]');
+ expand.classList.add('ea-expand-icon');
+ labelButton(expand,t('Expand'));
+ const previewTitle=el('strong','ea-preview-heading',t('Final position'));
+ boardOptions.before(previewTitle);
+ const explanation=el('span','ea-stand-explain');columns.before(explanation);
+ const allColumns=button(t('All columns'),'layout','ea-column-count');
+ allColumns.setAttribute('aria-pressed','false');
+ allColumns.onclick=()=>{
+  displayPrefs.dashboardAllColumns=!displayPrefs.dashboardAllColumns;
+  showColumns();saveDisplay();
+ };
+ standings.querySelector('.results-controls').prepend(allColumns);
+ function showColumns(){
+  const active=!!displayPrefs.dashboardAllColumns;
+  standings.classList.toggle('ea-all-columns',active);allColumns.setAttribute('aria-pressed',String(active));
+ }
+ const frozen=el('div','ea-frozen');frozen.hidden=true;
+ const gameLine=el('div','ea-finish-title'),score=el('strong','ea-finish-score'),gameNo=el('span'),replay=button(t('Replay'),'history','subtle');
+ gameLine.append(gameNo,score,replay);
+ const black=el('div','ea-nameplate ea-black'),white=el('div','ea-nameplate ea-white');
+ const frozenBoard=el('div','ea-frozen-board');frozen.append(gameLine,black,frozenBoard,white);
+ $('#focusContent').after(frozen);
+ replay.onclick=safely(async()=>{if(previewRow)await gameDetail(previewRow.id,previewRow.official)});
+ const previews=new Map();
+ function drawPreview(tournament,row,board){
+  previewRow=row;
+  set(previewTitle,row?t('Final position'):t('Starting position'));
+  const index=row?n(row.number+1):'';
+  set(gameNo,row?t('Game')+' '+index+' · '+ArenaI18n.message(row.reason.replaceAll('_',' ')):'');
+  set(score,row?row.result:'');replay.hidden=!row;
+  for(const [div,name] of [[white,t('White')],[black,t('Black')]]){
+   const key=div===white?'white':'black';
+   div.replaceChildren(el('i'),el('strong','',row?.[key]||name),el('span','',row?name:''));
+  }
+  frozen.insertBefore(state.flip?white:black,frozenBoard);
+  frozen.append(state.flip?black:white);
+  updateBoard(frozenBoard,board.fen,board.uci||'');
+  frozen.hidden=false;
+  focus.classList.add('ea-has-preview');
+ }
+ async function preview(tournament){
+  const row=tournament.featured_game;
+  const key=[tournament.id,row?.id,row?.official||'',Number(state.flip),state.pieceSet].join('/');
+  if(!['paused','completed'].includes(tournament.state)||state.live.some(g=>g.tid===tournament.id)){
+   previewKey='';frozen.hidden=true;focus.classList.remove('ea-has-preview');return;
+  }
+  if(key===previewKey)return;
+  previewKey=key;
+  const initial=tournament.initial_fen;
+  if(!row){
+   frozen.hidden=true;focus.classList.remove('ea-has-preview');
+   if(initial&&!tournament.official_games)drawPreview(tournament,null,{fen:initial});
+   return;
+  }
+  if(previewRow?.id!==row.id){frozen.hidden=true;focus.classList.remove('ea-has-preview')}
+  try{
+   let board=previews.get(row.official);
+   if(!board){
+    const d=await api('games/'+row.id+'/moves?after=last&limit=1&attempt='+encodeURIComponent(row.official));
+    if(d.attempt?.id!==row.official||!d.attempt.official)return;
+    const last=d.items.at(-1);
+    board={fen:last?.fen||row.fen,uci:last?.uci||''};previews.set(row.official,board);
+    if(previews.size>6)previews.delete(previews.keys().next().value);
+   }
+   if(key===previewKey&&state.tid===tournament.id)drawPreview(tournament,row,board);
+  }catch(error){
+   if(key===previewKey&&state.tid===tournament.id){
+    frozen.hidden=true;focus.classList.remove('ea-has-preview');
+    notify(ArenaI18n.message(error.message),true);
+   }
+  }
+ }
+ function measure(){
+  if(!host.offsetWidth||currentTab==='studio')return;
+  const top=Math.ceil(dock.getBoundingClientRect().top+window.scrollY);
+  const size=Math.max(390,Math.min(1440,innerHeight-top-14));
+  const value=size+'px';
+  if(root.style.getPropertyValue('--ea-deck-height')!==value)root.style.setProperty('--ea-deck-height',value);
+  fitGrid();
+ }
+ let pendingFrame=0;
+ function scheduleMeasure(){
+  if(!pendingFrame)pendingFrame=requestAnimationFrame(()=>{pendingFrame=0;measure()});
+ }
+ const watch=new ResizeObserver(scheduleMeasure);
+ for(const node of [deskTabs,toolbar,progressWrap,note,$('main>header'),queue,$('#error'),$('#notice'),$('#sprtPanel'),$('#storageWarning'),$('.completion-card')])if(node)watch.observe(node);
+ addEventListener('resize',scheduleMeasure);
+ const grid=$('#liveBoards'),maxBoards=$('#boardCount');
+ if(!maxBoards.querySelector('option[value="28"]'))maxBoards.add(new Option('28','28'),maxBoards.querySelector('option[value="32"]')||maxBoards.options[4]);
+ const fit=button(t('Fit boards'),'boards','ea-fit');
+ const fittedColumns=new Option(t('Automatic'),'fit');fittedColumns.disabled=true;
+ $('#liveBoardsAcross').add(fittedColumns);
+ fit.id='eaAutoFit';fit.title=t('Fit the visible boards to the available space');
+ $('#liveBoardsAcross').closest('label').before(fit);
+ const dotsCount=el('span','ea-how-many',t('Show'));
+ const countLabel=el('label','ea-board-count');maxBoards.before(countLabel);countLabel.append(dotsCount,maxBoards);
+ function wantsPanel(id){
+  if(state.view!=='overview')return false;
+  if(panels[id]?.classList.contains('floating-panel'))return true;
+  if(currentTab==='studio'||currentTab===id)return true;
+  if(id==='focus')return currentTab!=='live';
+  if(!root.classList.contains('ea-active-boards')||!['standings','games'].includes(currentTab))return false;
+  return (id==='live'&&ultra.matches)||(wide.matches&&['moves','search'].includes(id));
+ }
+ function autoFit(){
+  const card=displayPrefs.panels?.live||{};
+  return displayPrefs.fitLiveBoards??!(card.cardColumns||card.cardWidth);
+ }
+ function fitGrid(){
+  if(!grid.clientWidth||!grid.clientHeight||!wantsPanel('live'))return;
+  const on=autoFit()&&currentTab!=='studio';
+  grid.classList.toggle('ea-fit-grid',on);
+  fit.setAttribute('aria-pressed',String(on));
+  if(!on){
+   if($('#liveBoardsAcross').value==='fit')applyLiveCardSize();
+   return;
+  }
+  const count=Math.max(1,grid.querySelectorAll('.board-card').length);
+  const width=grid.clientWidth-22,height=grid.clientHeight-22;
+  const em=parseFloat(getComputedStyle(grid).fontSize)||14;
+  const all=$('#liveTournamentScope').value==='all';
+  const extra=em*6.55+13+(all?em*1.65:0);
+  let best=-1,columns=1;
+  const max=Math.min(count,16,Math.max(1,Math.floor(width/(10.5*em))));
+  let side=false;
+  for(let c=1;c<=max;c++){
+   const rows=Math.ceil(count/c);
+   const w=(width-(c-1)*10)/c,h=(height-(rows-1)*10)/rows;
+   const card=Math.min(w-22,h-extra);
+   if(card>best){best=card;columns=c;side=false}
+   const small=w<390||h<em*15;
+   const horizontal=Math.min(w-Math.max(em*(small?7.6:13),small?111:190)-(small?36:44),h-18-(all?em*1.65:0));
+   if(horizontal>best+12&&horizontal>=em*9&&w>=290&&h>=em*11.5){
+    best=horizontal;columns=c;side=true;
+   }
+  }
+  const min=(count>12?5.9:9)*em;
+  if(best<min){columns=max;best=Math.min((width-(columns-1)*10)/columns-22,min*1.35);side=false}
+  const square=Math.max(80,Math.floor(best));
+  const signature=[columns,square,count,side].join('/');
+  const title=t('Auto · {0} across',n(columns));
+  if(fittedColumns.textContent!==title)fittedColumns.textContent=title;
+  if($('#liveBoardsAcross').value!=='fit')$('#liveBoardsAcross').value='fit';
+  if(grid.dataset.fitted===signature)return;
+  grid.dataset.fitted=signature;
+  grid.classList.toggle('ea-side-clocks',side);
+  grid.classList.toggle('ea-tight-cards',square<200);
+  grid.style.setProperty('--ea-boards-across',columns);
+  grid.style.setProperty('--ea-board-size',square+'px');
+ }
+ fit.onclick=()=>{displayPrefs.fitLiveBoards=!autoFit();fitGrid();saveDisplay()};
+ $('#liveBoardsAcross').addEventListener('change',()=>{displayPrefs.fitLiveBoards=false;fitGrid();saveDisplay()});
+ maxBoards.addEventListener('change',scheduleMeasure);
+ $('#liveTournamentScope').addEventListener('change',scheduleMeasure);
+ new ResizeObserver(scheduleMeasure).observe(grid);
+ function paintCard(card,g){
+  const name=card.querySelectorAll('.clock-name');
+  for(const label of name){
+   const side=label.parentElement.dataset.clockSide;
+   if(label.dataset.name!==g[side]?.name){
+    label.dataset.name=g[side]?.name||'';
+    label.title=label.textContent;
+   }
+  }
+  let telemetry=card.querySelector('.ea-card-facts');
+  if(!telemetry){
+   telemetry=el('div','ea-card-facts');
+   for(const label of [t('Last move'),t('Depth'),t('Evaluation')]){
+    const slot=el('div');slot.append(el('span','',label),el('b'));telemetry.append(slot);
+   }
+   card.append(telemetry);
+  }
+  const fields=telemetry.querySelectorAll('b');
+  const info=g.info||{};
+  set(fields[0],g.san||'—');
+  set(fields[1],info.depth??'—');
+  set(fields[2],Number.isFinite(info.mate)?'#'+info.mate:Number.isFinite(info.cp)?(info.cp>0?'+':'')+(info.cp/100).toFixed(2):'—');
+  telemetry.title=t('White perspective');
+ }
+ for(const media of [wide,ultra])media.addEventListener('change',()=>{renderBoards();scheduleMeasure()});
+ function select(id,persist=false){
+  if(!tabs[id])id='standings';
+  currentTab=id;root.dataset.desk=id;
+  if(id==='studio')grid.classList.remove('ea-fit-grid');
+  for(const [k,b] of Object.entries(tabs))b.setAttribute('aria-pressed',String(id===k));
+  if(persist){
+   displayPrefs.workspaceMode=id==='studio'?'studio':'desk';displayPrefs.deskTab=id;
+   if(id!=='studio'){
+    // Do not overwrite a user's saved geometry just because a panel was hidden.
+    for(const panel of [panels[id],focus])if(panel&&!panel.classList.contains('floating-panel'))panel.hidden=false;
+   }else applyDisplay();
+   saveDisplay();
+   if(id==='games'||id==='studio')safely(refreshGames)();
+   if(state.tid)renderBoards();
+  }
+  scheduleMeasure();
+ }
+ function sync(){
+  focus.classList.toggle('ea-custom-clock',!!displayPrefs.panels?.focus?.clocks);
+  const floating=Object.values(displayPrefs.panels||{}).some(p=>p?.floating||p?.maximized);
+  const studio=displayPrefs.workspaceMode==='studio'||(!displayPrefs.workspaceMode&&floating);
+  const id=studio?'studio':displayPrefs.deskTab&&displayPrefs.deskTab!=='studio'?displayPrefs.deskTab:'standings';
+  select(id);
+  if(!studio)for(const panel of [panels[id],focus])if(panel&&!panel.classList.contains('floating-panel'))panel.hidden=false;
+  showColumns();
+  if(state.snapshot&&state.snapshot.id===state.tid)preview(state.snapshot);
+ }
+ function status(s){
+  lastStatus=s;
+  const count=state.live.filter(g=>g.tid===state.tid).length;
+  root.classList.toggle('ea-active-boards',!!count);
+  set(tabCount,n(count));tabCount.hidden=count===0;
+  if(queue){
+   const q=s.tournament_queue||{};
+   queue.classList.toggle('ea-queued',q.mode==='running'||q.mode==='finish_current'||Number(q.remaining)>0);
+  }
+  current.classList.toggle('ea-disconnected',state.connected===false);
+ }
+ function render(s){
+  if(!s||state.tid!==s.id)return;
+  root.dataset.run=s.state;
+  const selected=$('#tournamentPicker').selectedOptions[0];
+  if(selected&&selected.value===s.id)set(selected,s.name);
+  const tc=tcText(s.settings.time_control);
+  set(conditionsText,tc+' · '+n(s.participants)+' '+t('participants'));
+  const text=s.settings.format.replaceAll('_',' ');
+  set(format,ArenaI18n.message(text.charAt(0).toUpperCase()+text.slice(1)));
+  set(estimate,s.settings.recording_mode==='lean'?t('Competition logs'):
+      s.recording==='archive'?t('Compact archive'):t('Classic storage'));
+  note.classList.toggle('ea-has-warning',!!(s.warning||s.dependency||s.note||s.settings.rr_withdrawn_retained?.length));
+  if(s.warning&&!s.note&&!s.dependency)set(note,ArenaI18n.message(s.warning));
+  set(scheduled,' / '+n(s.total));set(runningBudget,' / '+n(s.settings.concurrency));
+  saveButton.classList.toggle('ea-save-error',!!s.saving_error);
+  saveButton.title=s.saving_error||t('Worker & recovery');
+  const outcome=s.outcomes;
+  balance.hidden=!outcome;
+  if(outcome){
+   let a11y=[];
+   for(const item of wdl){
+    const count=outcome[item.key];
+    set(item.total,n(count));item.b.style.flexGrow=String(count);
+    const pct=s.official_games?(100*count/s.official_games).toLocaleString(ArenaI18n.locale,{maximumFractionDigits:1}):'0';
+    item.d.title=item.label+' · '+n(count)+' ('+pct+'%)';a11y.push(item.d.title);
+   }
+   bars.setAttribute('aria-label',a11y.join(', '));bars.title=a11y.join(' · ');
+  }
+  if(s.progress?.games_per_hour){
+   set(rateLabel,t('Games / hour'));set(rate,n(Math.round(s.progress.games_per_hour)));
+   set(sub,t('Recent pace'));
+  }else{
+   set(rateLabel,t('Draw rate'));
+   set(rate,outcome&&s.official_games?(100*outcome.draws/s.official_games).toLocaleString(ArenaI18n.locale,{maximumFractionDigits:1})+'%':'—');
+   set(sub,t('Official games'));
+  }
+  const detail=$('#paceMetric').textContent;
+  progress.title=detail;throughput.title=detail;
+  set(explanation,(s.confidence??95)+'% '+t('CI')+' · '+(s.settings.paired?t('Opening pairs'):t('Games')));
+  standings.classList.toggle('ea-is-ko',!!s.knockout);
+  for(const [i,r] of [...$('#standings tbody').rows].entries()){
+   const rank=s.standings[i]?.rank;
+   if(rank&&rank<=3)r.dataset.podium=String(rank);else delete r.dataset.podium;
+  }
+  preview(s);
+  scheduleMeasure();
+ }
+ const beforeReveal=revealFocusPanel;
+ revealFocusPanel=function(id){
+  if(currentTab!=='studio'&&tabs[id])select(id,true);
+  return beforeReveal(id);
+ };
+ document.addEventListener('click',e=>{
+  if(!e.target.closest)return;
+  if(e.target.closest('#addGraph')&&currentTab!=='studio')select('studio',true);
+  if(e.target.closest('#loadLayout')){displayPrefs.workspaceMode='studio';select('studio')}
+  if(e.target.closest('aside [data-view=overview]'))scheduleMeasure();
+  if(e.target.closest('[data-focus-flip],#flipBoards')&&state.snapshot)requestAnimationFrame(()=>preview(state.snapshot));
+ },true);
+ sync();
+ return {render,status,sync,select,wantsPanel,paintCard,wantsGames:()=>wantsPanel('games'),tab:()=>currentTab,measure:scheduleMeasure};
+})();
