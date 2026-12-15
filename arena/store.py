@@ -151,6 +151,8 @@ class Store:
         initialize_edit(self)
         from .tournament_edit import upgrade_unstarted_opening_clocks
         upgrade_unstarted_opening_clocks(self)
+        from . import run_settings
+        run_settings.initialize(self)
         from .rr_roster import initialize as initialize_rr_roster
         initialize_rr_roster(self)
         from .events import initialize as initialize_events
@@ -246,7 +248,7 @@ class Store:
         if not g:raise ValueError('Game not found')
         g['opening']=json.loads(g['opening'])
         from .knockout import game_label
-        g['competition_label']=game_label(self.tournament(g['tid'])['settings'],g['round'],g['opening'])
+        g['competition_label']=game_label(self.runtime_tournament(g['tid'])['settings'],g['round'],g['opening'])
         g['attempts']=self.rows('SELECT * FROM attempts WHERE gid=? ORDER BY seq',(gid,))
         for a in g['attempts']:
             a['moves']=self.rows('SELECT * FROM moves WHERE aid=? ORDER BY ply',(a['id'],))
@@ -257,7 +259,7 @@ class Store:
         return g
 
     def set_state(self,tid,state):
-        t=self.tournament(tid)
+        t=self.runtime_tournament(tid)
         if state=='running' and (t['dependency'] or self.failure):raise ValueError(t['dependency'] or self.failure)
         if state=='running' and t['settings']['format']=='sprt':
             from .sequential import get,diagnostics
@@ -532,6 +534,14 @@ class Store:
     def tournament(self,tid):
         t=self.one('SELECT * FROM tournaments WHERE id=?',(tid,))
         if not t:raise ValueError('Tournament not found')
+        return self._describe_tournament(t)
+
+    def runtime_tournament(self,tid):
+        from .run_settings import tournament
+        return tournament(self,tid)
+
+    def _describe_tournament(self,t):
+        tid=t['id']
         t['settings']=json.loads(t['settings']);t['participants']=self.db.execute('SELECT count(*) FROM participants WHERE tid=?',(tid,)).fetchone()[0]
         t['slot_count']=t['participants']
         from .rr_roster import standing_slots
@@ -556,6 +566,9 @@ class Store:
 
     def _insert_pair(self,tid,pair_no,a,b,round_no,s,fixed_colors=False,stage='regular',cycle=0,playoff_stage=None,playoff_time_control=None,opening_assignment=None,schedule_index=None):
         legs=2 if s['paired'] else 1
+        if 'openings' not in s:
+            from .run_settings import openings
+            s=s|{'openings':openings(self,tid)}
         record=json.loads(self._opening(s,pair_no,round_no,cycle,opening_assignment))|{'competition_stage':stage}
         # Scheduling owns these fields; imported opening metadata cannot set clocks.
         record.pop('playoff_stage',None);record.pop('playoff_time_control',None)
@@ -568,7 +581,7 @@ class Store:
                 (uid(),tid,pair_no*legs+leg,pair_no,leg,a,b,w,bk,round_no,opening,(pair_no if schedule_index is None else schedule_index)*legs+leg))
 
     def fill_queue(self,tid,window,defer_pairing=False):
-        t=self.tournament(tid);s=t['settings']
+        t=self.runtime_tournament(tid);s=t['settings']
         if t['dependency'] or t['state']!='running':return
         from .sequential import frozen
         if s['format']=='sprt' and frozen(self,tid):return
@@ -601,7 +614,7 @@ class Store:
 
     def claim(self,tid,gid=None):
         with self.tx():
-            t=self.one('SELECT state,dependency,settings FROM tournaments WHERE id=?',(tid,))
+            t=self.one('SELECT t.state,t.dependency,r.body settings FROM tournaments t JOIN run_settings r ON r.tid=t.id WHERE t.id=?',(tid,))
             if not t or t['state']!='running' or t['dependency']:return None
             clause=' AND id=?' if gid is not None else ''
             active=json.loads(t['settings']).get('rr_active_slots')
@@ -709,7 +722,7 @@ class Store:
         if attempt['adjudication']:
             decision=json.loads(attempt['adjudication'])
             result=decision['result'];reason='manual_adjudication';detail=decision['note']
-        g=self.one('SELECT * FROM games WHERE id=?',(attempt['gid'],));t=self.tournament(g['tid']);s=t['settings']
+        g=self.one('SELECT * FROM games WHERE id=?',(attempt['gid'],));t=self.runtime_tournament(g['tid']);s=t['settings']
         if result not in ('1-0','0-1','1/2-1/2','*'):raise ValueError('Invalid result')
         with self.tx():
             from .log_storage import pack_attempt
@@ -854,8 +867,9 @@ class Store:
             self.audit(tid,'rating_anchor',{'slot':slot,'rating':rating})
         return {'slot':slot,'rating':rating}
 
-    def snapshot(self,tid,offset=0,limit=100,sort='rank',direction='asc',confidence=95,method='normal'):
-        t=self.tournament(tid);paired=t['settings']['paired']
+    def snapshot(self,tid,offset=0,limit=100,sort='rank',direction='asc',confidence=95,method='normal',*,compact=False):
+        t=self.runtime_tournament(tid) if compact else self.tournament(tid)
+        paired=t['settings']['paired']
         from .standings import page
         competition=None
         if t['settings']['format'] in ('knockout','double_elimination'):
@@ -878,7 +892,7 @@ class Store:
         return t
 
     def h2h(self,tid,slot):
-        paired=self.tournament(tid)['settings']['paired']
+        paired=self.runtime_tournament(tid)['settings']['paired']
         results=[{'opponent':r['b'],'name':self.participant(tid,r['b'])['name'],**summarize(r['w'],r['d'],r['l'],[r[f'p{i}'] for i in range(5)] if paired else None)} for r in self.rows('SELECT * FROM aggregates WHERE tid=? AND a=? AND b>=0',(tid,slot))]
         for r in results:
             if r['opponent']==slot:r.update(elo=None,ci95=None,ci95_conservative=None,los=None,model='Self-play, White perspective; no between-engine inference')
@@ -888,7 +902,7 @@ class Store:
         if offset<0:raise ValueError('Invalid head-to-head page')
         selected=self.one("SELECT slot,json_extract(profile,'$.name') name FROM participants WHERE tid=? AND slot=?",(tid,slot))
         if not selected:raise ValueError('Tournament participant not found')
-        paired=self.one("SELECT json_extract(settings,'$.paired') paired FROM tournaments WHERE id=?",(tid,))['paired']
+        paired=self.one("SELECT json_extract(body,'$.paired') paired FROM run_settings WHERE tid=?",(tid,))['paired']
         clause="FROM aggregates a JOIN participants p ON p.tid=a.tid AND p.slot=a.b WHERE a.tid=? AND a.a=? AND a.b>=0 AND a.w+a.d+a.l>0 AND json_extract(p.profile,'$.name') LIKE ?"
         args=(tid,slot,'%'+search+'%');total=self.one('SELECT count(*) n '+clause,args)['n']
         records=self.rows("SELECT a.*,json_extract(p.profile,'$.name') name "+clause+' ORDER BY a.b LIMIT 50 OFFSET ?',(*args,offset));items=[]

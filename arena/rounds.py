@@ -180,7 +180,7 @@ def materialize(store,t,window):
         if remaining<=0:break
 
 def apply_plan(store,plan,allow_paused=False):
-    t=store.tournament(plan['tid']);current=context(store,t,allow_paused)
+    t=store.runtime_tournament(plan['tid']);current=context(store,t,allow_paused)
     if not current or current['signature']!=plan['signature']:return False
     tid=t['id'];s=t['settings'];kind=plan['kind'];round_no=plan['round']
     with store.tx():
@@ -222,10 +222,10 @@ def apply_plan(store,plan,allow_paused=False):
     return True
 
 def advance_round(store,t,window=64,defer=False):
-    materialize(store,t,window);ctx=context(store,store.tournament(t['id']))
+    materialize(store,t,window);ctx=context(store,store.runtime_tournament(t['id']))
     if ctx is None:return None
     if defer:return ctx
-    apply_plan(store,build_plan(ctx));materialize(store,store.tournament(t['id']),window)
+    apply_plan(store,build_plan(ctx));materialize(store,store.runtime_tournament(t['id']),window)
 
 def manual_round(store,tid,matches,byes,allow_rematches=False,signature=None):
     t=store.tournament(tid)

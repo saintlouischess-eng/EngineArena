@@ -102,10 +102,9 @@ def inventory(store):
             db.execute('BEGIN')
             result['reclaimable_bytes']=db.execute('PRAGMA freelist_count').fetchone()[0]*db.execute('PRAGMA page_size').fetchone()[0]
             result['legacy_logs']=bool(db.execute('SELECT 1 FROM logs LIMIT 1').fetchone())
-            if not result['legacy_logs']:
-                result['legacy_logs']=bool(db.execute('''SELECT 1 FROM attempts a WHERE a.ended IS NOT NULL
-                    AND NOT EXISTS(SELECT 1 FROM log_packing p WHERE p.aid=a.id)
-                    AND EXISTS(SELECT 1 FROM log_blocks b WHERE b.aid=a.id) LIMIT 1''').fetchone())
+            if not result['legacy_logs'] and db.execute("SELECT 1 FROM sqlite_schema WHERE name='log_backlog'").fetchone():
+                result['legacy_logs']=bool(db.execute('''SELECT 1 FROM log_backlog pending
+                    CROSS JOIN attempts a ON a.id=pending.aid WHERE a.ended IS NOT NULL LIMIT 1''').fetchone())
             from .storage_forecast import collect
             result['forecast']=collect(db,result)
     return result

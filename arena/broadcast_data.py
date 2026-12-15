@@ -7,9 +7,10 @@ import sqlite3
 def read(path, tid):
     with closing(sqlite3.connect(Path(path).as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
         db.row_factory=sqlite3.Row;db.execute('PRAGMA query_only=ON');db.execute('BEGIN')
-        t=db.execute('SELECT settings FROM tournaments WHERE id=?',(tid,)).fetchone()
+        from .run_settings import settings_row
+        t=settings_row(db,tid)
         if not t:raise ValueError('Tournament not found')
-        cfg=json.loads(t[0]);excluded=set(cfg.get('rr_withdrawn_excluded',[]))
+        cfg=json.loads(t[1]);excluded=set(cfg.get('rr_withdrawn_excluded',[]))
         people={}
         for row in db.execute('SELECT slot,profile FROM participants WHERE tid=?',(tid,)):
             if row['slot'] in excluded:continue

@@ -19,7 +19,8 @@ def tournament_series(path,tid,slot=0,limit=600,confidence=95):
     if limit<2:raise ValueError('Chart resolution must be at least two points')
     db=connect(path)
     try:
-        t=db.execute('SELECT name,settings FROM tournaments WHERE id=?',(tid,)).fetchone()
+        from .run_settings import settings_row
+        t=settings_row(db,tid)
         if not t:raise ValueError('Tournament not found')
         profile=db.execute("SELECT json_extract(profile,'$.name') FROM participants WHERE tid=? AND slot=?",(tid,slot)).fetchone()
         if not profile:raise ValueError('Participant not found')

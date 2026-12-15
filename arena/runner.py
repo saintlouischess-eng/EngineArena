@@ -133,7 +133,7 @@ class Runner:
                     shared=(event_schedule['execution_mode']=='parallel') if event_schedule else self.db.store.queue_status.get('execution_mode')=='parallel'
                     if shared:await self._schedule_shared(event_schedule)
                     for item in ([] if shared else tournaments):
-                        tid=item['id'];t=await self.db.call('tournament',tid)
+                        tid=item['id'];t=await self.db.call('runtime_tournament',tid)
                         active=sum(v['tid']==tid for v in self.live.values())
                         if item['state']=='draining':
                             if not active:await self.db.call('set_state',tid,'paused')
@@ -165,11 +165,12 @@ class Runner:
                                 break
                             wp=selected['white'];bp=selected['black']
                             self._launch(g,t,wp,bp)
-                        snap=await self.db.call('snapshot',tid,0,1)
-                        if t['settings']['format']=='sprt' and snap.get('sprt',{}).get('decision') in ('H0','H1') and not snap['sprt_status']['can_diagnostic_start']:
-                            await self.db.call('set_state',tid,'draining')
+                        if t['settings']['format']=='sprt':
+                            snap=await self.db.call('snapshot',tid,0,1,compact=True)
+                            if snap.get('sprt',{}).get('decision') in ('H0','H1') and not snap['sprt_status']['can_diagnostic_start']:
+                                await self.db.call('set_state',tid,'draining')
                         if not any(v['tid']==tid for v in self.live.values()):
-                            t=await self.db.call('tournament',tid)
+                            t=await self.db.call('runtime_tournament',tid)
                             unfinished=await self.db.call('one',"SELECT count(*) n FROM games WHERE tid=? AND invalid=0 AND state IN ('running','pending')",(tid,))
                             if not unfinished['n'] and t['cursor']*(2 if t['settings']['paired'] else 1)>=t['schedule_total'] and t['settings']['format'] not in ('swiss','knockout','double_elimination','ladder'):
                                 await self.db.call('execute',"UPDATE tournaments SET state='completed' WHERE id=?",(tid,))
@@ -226,7 +227,7 @@ class Runner:
                 self.scheduling_status[tid]='Reserving resources for the next game';continue
             if c['state']=='paused':
                 await self.db.call('set_state',tid,'running');c['state']='running'
-            t=cache.get(tid) or await self.db.call('tournament',tid);cache[tid]=t;s=t['settings']
+            t=cache.get(tid) or await self.db.call('runtime_tournament',tid);cache[tid]=t;s=t['settings']
             budget=s['concurrency']
             if tid not in self.memory_budgets:self.memory_budgets[tid]=int(psutil.virtual_memory().available/2**20*.85)
             local=s|{'memory_budget_mb':s.get('memory_budget_mb') or self.memory_budgets[tid]}
@@ -272,7 +273,7 @@ class Runner:
                 pending=await self.db.call('one',"SELECT 1 FROM games WHERE tid=? AND invalid=0 AND mode='diagnostic' AND state='pending' LIMIT 1",(tid,))
                 if not pending:await self.db.call('set_state',tid,'draining')
         if not any(v['tid']==tid for v in self.live.values()):
-            t=await self.db.call('tournament',tid)
+            t=await self.db.call('runtime_tournament',tid)
             unfinished=await self.db.call('one',"SELECT 1 FROM games WHERE tid=? AND invalid=0 AND state IN ('running','pending') LIMIT 1",(tid,))
             if not unfinished and t['cursor']*(2 if settings['paired'] else 1)>=t['schedule_total'] and settings['format'] not in ('swiss','knockout','double_elimination','ladder'):
                 await self.db.call('execute',"UPDATE tournaments SET state='completed' WHERE id=?",(tid,))

@@ -168,7 +168,8 @@ def pool_report(path,tid,offset=0,limit=50,search='',export='',confidence=95,sor
     started=time.monotonic();db=sqlite3.connect(Path(path).as_uri()+'?mode=ro',uri=True,timeout=30);db.row_factory=sqlite3.Row
     try:
         db.execute('BEGIN')
-        tournament=db.execute('SELECT name,settings FROM tournaments WHERE id=?',(tid,)).fetchone()
+        from .run_settings import settings_row
+        tournament=settings_row(db,tid)
         if not tournament:raise ValueError('Tournament not found')
         settings=json.loads(tournament['settings']);paired=settings['paired']
         anchor=db.execute('SELECT slot,rating FROM rating_anchors WHERE tid=?',(tid,)).fetchone()

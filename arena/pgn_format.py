@@ -64,7 +64,8 @@ class PgnContext:
     def __init__(self, db, tid):
         self.db = db
         self.has_ratings = bool(db.execute("SELECT 1 FROM sqlite_master WHERE name='rc_games'").fetchone())
-        row = db.execute('SELECT name,settings FROM tournaments WHERE id=?', (tid,)).fetchone()
+        from .run_settings import settings_row
+        row = settings_row(db, tid)
         if row is None: raise ValueError('Tournament not found')
         self.tid, self.name = tid, row[0]
         self.settings = json.loads(row[1])

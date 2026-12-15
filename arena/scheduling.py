@@ -21,7 +21,7 @@ def no_more_capacity(new,old):
 
 
 def dispatch(store,tid,used,admission,scan=None,limit=256,dry_run=False):
-    t=store.tournament(tid);s=t['settings'];legs=2 if s['paired'] else 1
+    t=store.runtime_tournament(tid);s=t['settings'];legs=2 if s['paired'] else 1
     empty={'game':None,'scan':None,'exhausted':True,'reason':''}
     if t['state']!='running' or t['dependency']:return empty
     from .sequential import frozen
@@ -81,7 +81,7 @@ def dispatch(store,tid,used,admission,scan=None,limit=256,dry_run=False):
     total=t['schedule_total']//legs;decoder=round_pair if s.get('opening_policy')=='round' else static_pair
     # With shared-round openings, matchups repeat every single schedule cycle.
     # If every pairing fails admission for a full cycle, later cycles cannot fit.
-    period=scheduled_pairs(t['slot_count'],s['format'],1,s['candidates']) if s['format']!='custom' else None if s['format']!='custom' else None
+    period=scheduled_pairs(t['slot_count'],s['format'],1,s['candidates']) if s['format']!='custom' else None
     checked=0
     while scan['future']<total and checked<limit:
         from .custom_matchups import pair,decode

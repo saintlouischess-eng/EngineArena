@@ -41,7 +41,10 @@ def collect(db, usage):
         WHERE invalid=0 AND has_official=1 GROUP BY tid'''))
     remaining = 0
     conditional = False
-    for tid, total, settings in db.execute("SELECT id,total,settings FROM tournaments WHERE state IN ('paused','running','draining')"):
+    from .run_settings import present
+    source = ("SELECT t.id,t.total,r.body FROM tournaments t JOIN run_settings r ON r.tid=t.id"
+              if present(db) else "SELECT id,total,settings FROM tournaments")
+    for tid, total, settings in db.execute(source + " WHERE state IN ('paused','running','draining')"):
         remaining += max(0, total - counts.get(tid, 0))
         conditional |= json.loads(settings).get('format') in ('swiss','knockout','double_elimination','ladder','sprt')
     pages = db.execute('PRAGMA page_count').fetchone()[0]

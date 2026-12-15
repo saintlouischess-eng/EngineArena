@@ -390,8 +390,8 @@ def candidates(store):
     q=control(store)
     waiting=q['mode']=='running' and q['not_before']<=time.time() and not store.one("SELECT 1 FROM events WHERE state='running' LIMIT 1")
     return store.rows('''SELECT t.id,t.name,t.state,t.dependency,coalesce(q.priority,2) priority,
-      coalesce(q.position,0) position,json_extract(t.settings,'$.concurrency') game_limit
-      FROM tournaments t LEFT JOIN tournament_queue q ON q.tid=t.id
+      coalesce(q.position,0) position,json_extract(r.body,'$.concurrency') game_limit
+      FROM tournaments t JOIN run_settings r ON r.tid=t.id LEFT JOIN tournament_queue q ON q.tid=t.id
       WHERE t.state IN ('running','draining') OR (? AND q.finished=0 AND q.held=0 AND t.state='paused' AND t.dependency='')
       ORDER BY coalesce(q.position,0),t.created,t.id''',(waiting,))
 

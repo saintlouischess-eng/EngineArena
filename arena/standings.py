@@ -87,9 +87,5 @@ def read_snapshot(path,tid,offset=0,limit=100,sort='rank',direction='asc',confid
     view.db.row_factory=sqlite3.Row;view.revision=0;view.failure='';view.warning=''
     try:
         view.db.execute('BEGIN')
-        result=view.snapshot(tid,offset,limit,sort,direction,confidence,method)
-        if compact:
-            result['settings']=dict(result['settings'])
-            result['opening_count']=len(result['settings'].pop('openings',[]))
-        return result
+        return view.snapshot(tid,offset,limit,sort,direction,confidence,method,compact=compact)
     finally:view.db.close()

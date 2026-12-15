@@ -142,7 +142,9 @@ def sync(store, g, aid, pool_id=None):
         return
     a = store.one('SELECT * FROM attempts WHERE id=?', (aid,))
     if not a or a['result'] not in ('1-0', '0-1', '1/2-1/2') or a['mode'] == 'diagnostic' or g['invalid'] or min(g['white'],g['black']) < 0: return
-    t = store.one('SELECT name,settings FROM tournaments WHERE id=?',(g['tid'],)); s = json.loads(t['settings']); context = s.get('event_context') or {}
+    from .run_settings import settings_row
+    t = settings_row(store.db, g['tid'])
+    s = json.loads(t['settings']); context = s.get('event_context') or {}
     first = store.one('SELECT started FROM attempts WHERE gid=? ORDER BY seq LIMIT 1', (g['id'],))['started']
     recorded = store.one("SELECT min(ended) stamp FROM attempts WHERE gid=? AND result IN ('1-0','0-1','1/2-1/2') AND mode<>'diagnostic'",(g['id'],))['stamp']
     profiles = [json.loads(store.one('SELECT profile FROM participants WHERE tid=? AND slot=?', (g['tid'], slot))['profile']) for slot in (g['white'],g['black'])]

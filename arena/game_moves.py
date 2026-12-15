@@ -14,7 +14,11 @@ def tournament_variant(path,tid):
     # Conditions are immutable once games exist; avoid parsing large opening
     # inventories on every committed-move poll.
     db=sqlite3.connect(Path(path).resolve().as_uri()+'?mode=ro',uri=True,timeout=10)
-    try:return bool(db.execute("SELECT json_extract(settings,'$.chess960') FROM tournaments WHERE id=?",(tid,)).fetchone()[0])
+    try:
+        from .run_settings import settings_row
+        row=settings_row(db,tid)
+        if not row:raise ValueError('Tournament no longer exists')
+        return bool(json.loads(row[1]).get('chess960',False))
     finally:db.close()
 
 

@@ -12,6 +12,28 @@ def initialize(db):
         CREATE INDEX IF NOT EXISTS log_blocks_attempt ON log_blocks(aid,id);
         CREATE INDEX IF NOT EXISTS log_blocks_last ON log_blocks(last_id);''')
     db.execute('CREATE TABLE IF NOT EXISTS log_packing(aid TEXT PRIMARY KEY,last_id INTEGER NOT NULL)')
+    if db.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='log_backlog'").fetchone():
+        return
+    # The storage widget is polled while games are running. Checking every
+    # completed attempt on every refresh was the most expensive part of it.
+    # Track only attempts with work left, in the same transaction as the logs.
+    db.execute('SAVEPOINT log_migration')
+    try:
+        db.execute('CREATE TABLE log_backlog(aid TEXT PRIMARY KEY) WITHOUT ROWID')
+        db.execute('''INSERT INTO log_backlog SELECT DISTINCT b.aid
+            FROM log_blocks b INDEXED BY log_blocks_attempt LEFT JOIN log_packing p ON p.aid=b.aid
+            WHERE p.aid IS NULL OR p.last_id<b.id''')
+        db.execute('''CREATE TRIGGER log_backlog_add AFTER INSERT ON log_blocks
+                    BEGIN INSERT OR IGNORE INTO log_backlog VALUES(new.aid); END''')
+        db.execute('''CREATE TRIGGER log_backlog_clear AFTER INSERT ON log_packing
+                    BEGIN DELETE FROM log_backlog WHERE aid=new.aid; END''')
+        db.execute('''CREATE TRIGGER log_backlog_cleanup AFTER DELETE ON attempts
+                    BEGIN DELETE FROM log_backlog WHERE aid=old.id; END''')
+    except BaseException:
+        db.execute('ROLLBACK TO log_migration')
+        raise
+    finally:
+        db.execute('RELEASE log_migration')
 
 
 def insert(db,aid,rows):
@@ -73,10 +95,9 @@ def pack_attempt(db,aid):
 def pack_completed(db,progress=lambda **kw:None,transaction=None):
     initialize(db);after='';processed=0
     while True:
-        attempts=db.execute('''SELECT a.id FROM attempts a WHERE a.ended IS NOT NULL AND a.id>?
-            AND coalesce((SELECT max(last_id) FROM log_blocks WHERE aid=a.id),0)>
-                coalesce((SELECT last_id FROM log_packing WHERE aid=a.id),0)
-            ORDER BY a.id LIMIT 128''',(after,)).fetchall()
+        attempts=db.execute('''SELECT pending.aid FROM log_backlog pending
+            CROSS JOIN attempts a ON a.id=pending.aid WHERE a.ended IS NOT NULL
+            AND pending.aid>? ORDER BY pending.aid LIMIT 128''',(after,)).fetchall()
         if not attempts:return
         # Maintenance runs only when idle. Amortize FULL fsync over a bounded
         # batch; a crash rolls back just this batch and earlier cursors survive.

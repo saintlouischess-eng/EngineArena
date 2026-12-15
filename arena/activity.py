@@ -53,7 +53,7 @@ def close(store):
 def report(store,tid='',offset=0):
     offset=int(offset)
     if offset<0:raise ValueError('Invalid activity page')
-    if tid:store.tournament(tid)
+    if tid:store.runtime_tournament(tid)
     if tid:
         rows=store.rows('SELECT a.*,s.outcome FROM activity_spans a JOIN activity_sessions s ON s.id=a.session WHERE tid=? ORDER BY a.started DESC LIMIT 50 OFFSET ?',(tid,offset))
         totals=store.rows('SELECT state,sum(max(0,last_seen-started)) seconds FROM activity_spans WHERE tid=? GROUP BY state',(tid,))

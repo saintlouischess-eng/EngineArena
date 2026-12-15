@@ -16,7 +16,8 @@ def crosstable(path,tid,row=0,column=0,search='',confidence=95):
     db=sqlite3.connect(Path(path).as_uri()+'?mode=ro',uri=True,timeout=30);db.row_factory=sqlite3.Row
     try:
         db.execute('BEGIN')
-        tournament=db.execute('SELECT settings FROM tournaments WHERE id=?',(tid,)).fetchone()
+        from .run_settings import settings_row
+        tournament=settings_row(db,tid)
         if not tournament:raise ValueError('Tournament not found')
         settings=json.loads(tournament['settings']);where="FROM participants WHERE tid=? AND json_extract(profile,'$.name') LIKE ? AND slot IN (SELECT slot FROM rankings WHERE tid=participants.tid)";args=(tid,'%'+search+'%')
         total=db.execute('SELECT count(*) '+where,args).fetchone()[0]
@@ -43,7 +44,8 @@ def opening_report(path,tid,slot=-1,offset=0,limit=50,export=False):
     db=sqlite3.connect(Path(path).as_uri()+'?mode=ro',uri=True,timeout=30);db.row_factory=sqlite3.Row
     try:
         db.execute('BEGIN')
-        tournament=db.execute('SELECT name,settings FROM tournaments WHERE id=?',(tid,)).fetchone()
+        from .run_settings import settings_row
+        tournament=settings_row(db,tid)
         if not tournament:raise ValueError('Tournament not found')
         settings=json.loads(tournament['settings']);profile=None
         if slot>=0:
