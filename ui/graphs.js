@@ -101,11 +101,14 @@ function graphSvg(data,frame=null){
 }
 
 async function refreshGraphs(){
-  if(graphBusy||state.view!=='overview')return;graphBusy=true;const tid=state.tid,requests=new Map();
+  if(graphBusy||document.hidden||state.view!=='overview')return;graphBusy=true;const tid=state.tid,requests=new Map();
+  // A docked graph can be covered by another desk tab without being hidden
+  // in the saved layout. A history scan shares the worker used for ratings.
+  const visible=id=>!document.hidden&&state.view==='overview'&&panels[id]&&!panels[id].hidden&&globalThis.ArenaDesk?.wantsPanel(id)!==false;
   const fetchOnce=path=>{if(!requests.has(path))requests.set(path,api(path));return requests.get(path);};
   try{
     await Promise.all((displayPrefs.graphs||[]).map(async cfg=>{
-      const panel=panels[cfg.id];if(!panel||panel.hidden||!graphTypes[cfg.kind])return;const category=graphTypes[cfg.kind][2];
+      const panel=panels[cfg.id];if(!visible(cfg.id)||!graphTypes[cfg.kind])return;const category=graphTypes[cfg.kind][2];
       try{
         let data={points:[]};
         if(category!=='hardware'){
@@ -117,7 +120,7 @@ async function refreshGraphs(){
             if(!number){panel.querySelector('.graph-status').textContent=ArenaI18n.t('No active game. Choose a recorded game number to view saved telemetry.');return;}
             path=`tournaments/${tid}/series?game=${number}`;
           }
-          data=await fetchOnce(path);if(state.tid!==tid||panels[cfg.id]!==panel||(displayPrefs.graphs||[]).find(g=>g.id===cfg.id)!==cfg)return;
+          data=await fetchOnce(path);if(state.tid!==tid||panels[cfg.id]!==panel||!visible(cfg.id)||(displayPrefs.graphs||[]).find(g=>g.id===cfg.id)!==cfg)return;
         }
         const chart=chartSeries(cfg,data);graphData.set(cfg.id,chart);panel.querySelector('.graph-status').textContent=chart.note;
         const plot=panel.querySelector('.graph-plot'),fontSize=Math.max(11,Number(displayPrefs.fontSize)*.8),light=document.body.classList.contains('light');

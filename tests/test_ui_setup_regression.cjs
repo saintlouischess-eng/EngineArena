@@ -5,6 +5,33 @@ const ArenaFormat=require('../ui/format.js'),ArenaI18n=require('../ui/i18n.js');
 const source=name=>fs.readFileSync(path.join(__dirname,'..','ui',name+'.js'),'utf-8');
 const line=(name,prefix)=>source(name).split(/\r?\n/).find(row=>row.startsWith(prefix));
 
+test('an off-tab or minimized Elo graph makes no history requests and resumes when visible',async()=>{
+ const src=source('graphs');
+ const code=src.slice(src.indexOf('async function refreshGraphs('),src.indexOf('function exportGraph('))+'\nrefreshGraphs';
+ const plot={clientWidth:500,clientHeight:300,querySelector:()=>null},status={};
+ const panel={_tournament:'test',hidden:false,querySelector:key=>key==='.graph-plot'?plot:status};
+ const cfg={id:'chart',kind:'elo',slot:17};
+ const requests=[],painted=[];
+ let wanted=false;
+ const ctx={document:{hidden:false,body:{classList:{contains:()=>false}}},
+  graphBusy:false,state:{view:'overview',tid:'test'},panels:{chart:panel},
+  displayPrefs:{graphs:[cfg],fontSize:14},graphTypes:{elo:['','','tournament']},
+  ArenaDesk:{wantsPanel:id=>wanted&&id==='chart'},graphData:new Map(),
+  api:async url=>{requests.push(url);return {}},
+  chartSeries:()=>{painted.push(true);return {series:[],note:'Elo'}},graphSvg:()=>'',ArenaI18n};
+ const refresh=vm.runInNewContext(code,ctx);
+ await refresh();assert.equal(requests.length,0);
+ wanted=true;ctx.document.hidden=true;
+ await refresh();assert.equal(requests.length,0);
+ ctx.document.hidden=false;
+ await refresh();assert.deepEqual(requests,['tournaments/test/series?slot=17']);assert.equal(painted.length,1);
+ assert.equal(status.textContent,'Elo');assert.match(plot.innerHTML,/graph-legend/);
+ ctx.api=async url=>{requests.push(url);wanted=false;return {}};
+ await refresh();assert.equal(requests.length,2);assert.equal(painted.length,1);
+ wanted=true;ctx.api=async url=>{requests.push(url);return {}};
+ await refresh();assert.equal(requests.length,3);assert.equal(painted.length,2);
+});
+
 test('UCI button activation is different from an absent option, even for null',()=>{
  const code=line('app','function optionsHtml(');
  const profile={advertised:{'Clear Hash':{type:'button',name:'Clear Hash'}},options:{}};
