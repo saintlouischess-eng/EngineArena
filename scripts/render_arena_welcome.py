@@ -1,7 +1,7 @@
 """Render the offline welcome image from the app's existing 1849 set.
 
 Blender 5, background mode. No external textures, lights, or cameras.
-Usage: blender -b -t 6 -P scripts/render_arena_welcome.py -- <file.webp> [width] [samples]
+Usage: blender -b -t 6 -P scripts/render_arena_welcome.py -- <file.webp> [width] [samples] [installer]
 """
 from pathlib import Path
 import sys
@@ -15,6 +15,7 @@ args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 dest=Path(args[0]) if args else root/'ui'/'arena-table.webp'
 width=int(args[1]) if len(args)>1 else 1800
 samples=int(args[2]) if len(args)>2 else 48
+installer=len(args)>3 and args[3]=='installer'
 rng=random.Random(1849)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene
@@ -125,6 +126,13 @@ camera.data.dof.use_dof=True
 camera.data.dof.focus_distance=(Vector((0,-.05,.87))-camera.location).length
 camera.data.dof.aperture_fstop=.97
 camera.data.dof.aperture_blades=9
+if installer:
+    # The tall Setup panel needs its own projection and focus plane.
+    camera.location=(1.58,-5.2,1.62)
+    face(camera,(-.017,-.01,.768))
+    camera.data.lens=90
+    camera.data.dof.focus_distance=(Vector((0,-.05,.79))-camera.location).length
+    camera.data.dof.aperture_fstop=1.46
 sc.render.engine='CYCLES';sc.cycles.device='CPU'
 sc.cycles.samples=samples;sc.cycles.use_denoising=True
 sc.cycles.max_bounces=6;sc.cycles.diffuse_bounces=2
@@ -134,6 +142,7 @@ sc.view_settings.view_transform='AgX'
 sc.view_settings.look='AgX - Medium High Contrast'
 sc.view_settings.exposure=-.5
 sc.render.resolution_x=width;sc.render.resolution_y=round(width*.55)
+if installer:sc.render.resolution_y=round(width*314/164)
 sc.render.resolution_percentage=100
 sc.render.image_settings.file_format='WEBP' if dest.suffix.lower()=='.webp' else 'PNG'
 sc.render.image_settings.quality=93;sc.render.image_settings.color_mode='RGB'

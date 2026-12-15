@@ -22,7 +22,7 @@ Pause and drain any active games, close Engine Arena and let saving finish befor
 ## Keep a marathon intact
 
 1. In the old version, pause play and drain active boards. Pause linked events and the queue. Close the workspace. If it was interrupted, complete recovery first.
-2. After installation, launch **Engine Arena Workspace Manager**. If setup offers to open Engine Arena, leave that option off for now.
+2. Open **Engine Arena Workspace Manager**. Setup offers it when a startup preference, a database in the default location or its backup folder is present. Otherwise, finish setup without opening the main app and choose Workspace Manager in the Start menu.
 3. Check **Original workspace**. Select the folder containing `arena.sqlite3`. Choose an unused destination outside that folder, preferably on a fast local drive with room for the copy and its backups.
 4. Select **Create or resume copy**. The manager builds a separate workspace, checks its data and creates a verified recovery copy. **Stop at checkpoint** lets you resume with the same destination. Changes to the source games or roster require a fresh destination.
 5. Select **Open copy**. Compare the official game count, completed opening pairs, standings and Rating Center. Inspect sample games, a diagnostic attempt and a roster revision if available.

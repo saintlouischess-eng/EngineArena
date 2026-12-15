@@ -10,7 +10,7 @@ Designed by Mark Young. Coding and implementation by OpenAI Codex, under Mark Yo
 
 1. In your current version, pause and drain play, then close every Engine Arena window. Keep the entire original workspace.
 2. Run `EngineArenaSetup-2.0.0-win-x64.exe` in the existing program folder, or extract `EngineArena-2.0.0-win-x64.zip` to a new program folder. The installer includes the WebView2 prerequisite and matching source. The portable ZIP uses an existing WebView2 runtime.
-3. For a large workspace, open **Engine Arena Workspace Manager** from the Start menu before launching the main application. With the ZIP, start **Workspace Manager.cmd**. You can also run `EngineArena.exe --workspaces`.
+3. Open **Engine Arena Workspace Manager** from the last setup screen or the Start menu. With the ZIP, start **Workspace Manager.cmd**. You can also run `EngineArena.exe --workspaces`.
 4. Choose the original workspace and a new destination on a drive with enough room. Select **Create or resume copy**. You can stop at a checkpoint and use the same destination later. Keep games and the roster unchanged until you finish the copy.
 5. Open the copy. Check the official game count, completed pairs, standings, Rating Center and a few replays. In **Worker & recovery**, select **Use at startup** if you want this copy to be your usual workspace. Reconnect any external PGN output you want to continue.
 

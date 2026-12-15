@@ -4,10 +4,10 @@ To upgrade a large workspace, pause and drain play in the old version,
 then close all Engine Arena windows. Install in the current program folder.
 Your tournament data lives separately.
 
-For a compact copy of an existing marathon, clear Launch Engine Arena at
-the end of setup. Open Engine Arena Workspace Manager from the Start menu.
-Choose the original workspace and a new destination, then select Create
-or resume copy. The converter preserves the original folder.
+If setup detects a saved workspace, it offers to open Workspace Manager.
+You can also open Engine Arena Workspace Manager from the Start menu.
+For a large tournament, choose the original workspace and a new destination,
+then select Create or resume copy. The original folder stays in place.
 
 Open the copy and check your official games, completed pairs and ratings.
 Use Worker & recovery to choose which workspace opens at startup. Reconnect

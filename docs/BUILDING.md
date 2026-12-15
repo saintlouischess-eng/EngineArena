@@ -39,6 +39,10 @@ Use this launcher instead of directly opening an old executable under `desktop\b
 
 ## Single offline installer
 
+The included image assets are sufficient for a normal build. The tall installer panel was rendered from the bundled 1849 set. To regenerate it, run `blender -b --factory-startup -t 6 -P scripts/render_arena_welcome.py -- installer/arena-portrait.png 656 72 installer` from the root using Blender 5. The small badge is the 256-pixel PNG entry in `ui/engine-arena.ico`.
+
+Setup looks for a startup workspace preference, the original database or its backup folder using filesystem presence checks. On a machine with those indicators the finish screen offers Workspace Manager. On a fresh machine it offers the main app. Silent setup launches neither. No saved workspace is converted by Setup.
+
 Install the official [Inno Setup 6.7.3 compiler](https://github.com/jrsoftware/issrc/releases/tag/is-6_7_3), checking its Pyrsys signature and SHA-256 against `installer/prerequisites.json`.
 
 ```powershell

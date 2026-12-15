@@ -37,6 +37,11 @@ Compression=lzma2
 SolidCompression=yes
 DiskSpanning=no
 WizardStyle=modern
+DisableWelcomePage=no
+SetupIconFile=..\ui\engine-arena.ico
+WizardImageFile=arena-portrait.png
+WizardSmallImageFile=arena-badge.png
+WizardImageStretch=yes
 SetupLogging=yes
 InfoBeforeFile=release-info.txt
 UninstallLogMode=append
@@ -59,13 +64,23 @@ Name: "{userdesktop}\Engine Arena"; Filename: "{app}\EngineArena.exe"; WorkingDi
 
 [Run]
 Filename: "{app}\Optional\PawnIO_setup.exe"; Description: "Set up optional CPU temperature and core-clock driver (administrator approval)"; Flags: postinstall unchecked shellexec waituntilterminated skipifsilent
-Filename: "{app}\EngineArena.exe"; Description: "Launch Engine Arena"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent
+Filename: "{app}\EngineArena.exe"; Parameters: "--workspaces"; Description: "Open Workspace Manager to choose or compact your saved workspace"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent; Check: HasSavedWorkspace
+Filename: "{app}\EngineArena.exe"; Description: "Launch Engine Arena"; WorkingDir: "{app}"; Flags: postinstall nowait skipifsilent; Check: not HasSavedWorkspace
 
 [Code]
 #include "WebView2Probe.iss"
 
 const
   WebViewKey = 'SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+
+// Offer an explicit choice before an upgrade opens an existing database.
+// Keep the check local. Setup never opens SQLite or follows a saved path.
+function HasSavedWorkspace: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{localappdata}\EngineArena\startup-workspace.json')) or
+            FileExists(ExpandConstant('{localappdata}\EngineArena\Data\arena.sqlite3')) or
+            DirExists(ExpandConstant('{localappdata}\EngineArena\Data\backups'));
+end;
 
 function HasRuntimeVersion(Root: Integer): Boolean;
 var
@@ -104,7 +119,7 @@ end;
 
 procedure InitializeWizard;
 begin
-  WizardForm.WelcomeLabel2.Caption := 'Install Engine Arena 2.0.0 for this Windows account.' + #13#10#13#10 +
-    'The app, Python, .NET and the offline Microsoft WebView2 installer are included. Chess engines and opening books are added separately.' + #13#10#13#10 +
-    'Close Engine Arena before updating. Existing tournaments and settings are preserved.';
+  WizardForm.WelcomeLabel2.Caption := 'Set up Engine Arena 2.0.0 for this Windows account.' + #13#10#13#10 +
+    'Pause and drain active games, then close Engine Arena before updating. Keep a backup of the whole workspace.' + #13#10#13#10 +
+    'Setup includes the desktop, local worker and offline WebView2 installer. Add your own chess engines and opening books.';
 end;

@@ -31,3 +31,39 @@ def test_installer_guide_and_notice_are_shipped():
     for name in ('USER_GUIDE.html','USER_GUIDE.md','V1_REVIEW.md'):
         assert name in docs and (ROOT/'docs'/name).is_file()
     assert r'\User guide"; Filename: "{app}\docs\USER_GUIDE.html"' in setup
+
+
+def test_setup_keeps_existing_workspaces_behind_explicit_choice():
+    setup=(ROOT/'installer/EngineArena.iss').read_text(encoding='utf-8')
+    commands=setup.split('[Run]',1)[1].split('[Code]',1)[0].splitlines()
+    starts=[x for x in commands if 'EngineArena.exe' in x]
+    assert len(starts)==2 and all("skipifsilent" in x for x in starts)
+    assert 'Parameters: "--workspaces"' in starts[0] and starts[0].endswith('Check: HasSavedWorkspace')
+    assert '--workspaces' not in starts[1] and starts[1].endswith('Check: not HasSavedWorkspace')
+    for item in ('startup-workspace.json',r'Data\arena.sqlite3',r'Data\backups'):
+        assert '{localappdata}\\EngineArena\\'+item in setup
+    for item in ('arena-badge.png','arena-portrait.png'):
+        assert (ROOT/'installer'/item).read_bytes().startswith(b'\x89PNG\r\n\x1a\n')
+    assert (ROOT/'installer/arena-badge.png').read_bytes() in (ROOT/'ui/engine-arena.ico').read_bytes()
+
+
+def test_offline_guide_is_current_and_all_package_inputs_resolve(tmp_path):
+    from scripts import render_user_guide as guide
+    from unittest.mock import patch
+    import shutil
+    docs=ROOT/'docs'
+    work=tmp_path/'docs'
+    work.mkdir()
+    for inventory,folder in [('source-scripts.txt','scripts'),('public-docs.txt','docs')]:
+        names=(ROOT/'installer'/inventory).read_text(encoding='utf-8').splitlines()
+        assert len(names)==len(set(n.casefold() for n in names))
+        for name in names:
+            source=ROOT/folder/Path(name.replace('\\','/'))
+            assert source.is_file() and source.resolve().is_relative_to(ROOT/folder)
+            if folder=='docs':shutil.copyfile(source,work/source.name)
+    expected=(docs/'USER_GUIDE.html').read_text(encoding='utf-8')
+    with patch.object(guide,'DOC',work):
+        guide.main()
+    assert (work/'USER_GUIDE.html').read_text(encoding='utf-8')==expected
+    assert '<h1>Engine Arena '+__version__+'</h1>' in expected
+    assert 'http' not in ''.join(re.findall(r'<(?:img|script)[^>]+src="([^"]+)"',expected))

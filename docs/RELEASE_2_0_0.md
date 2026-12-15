@@ -8,7 +8,7 @@ Designed by Mark Young. Coding and implementation by OpenAI Codex, under Mark Yo
 
 Pause and drain play, close Engine Arena and keep the whole data folder. Install over the existing program or extract the portable ZIP to a fresh program folder. The installer and ZIP contain the same worker and desktop interface.
 
-For a large tournament, launch **Engine Arena Workspace Manager** from the Start menu, **Workspace Manager.cmd** from the ZIP or `EngineArena.exe --workspaces`. Select the original folder and a new destination, then choose **Create or resume copy**. Keep the original closed while copying. You can pause at a checkpoint and resume using the same destination. New results or a roster change in the original require a fresh destination.
+For a large tournament, launch **Engine Arena Workspace Manager** from the final setup screen or the Start menu, **Workspace Manager.cmd** from the ZIP or `EngineArena.exe --workspaces`. Setup offers the manager when it detects a saved workspace. Select the original folder and a new destination, then choose **Create or resume copy**. Keep the original closed while copying. You can pause at a checkpoint and resume using the same destination. New results or a roster change in the original require a fresh destination.
 
 Open the verified copy and compare game counts, pairs, ratings, saved conditions and replays. External PGN destinations are disconnected in a copy to prevent two workspaces writing the same files. Reconnect them deliberately. Choose **Worker & recovery → Use at startup** only after deciding which workspace to use going forward.
 
