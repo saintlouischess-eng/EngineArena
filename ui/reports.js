@@ -22,7 +22,14 @@ async function showTournamentReport({all=false,technical=false,performance=false
       if(r.state==='complete'){finished=true;break}
       if(r.state==='failed')throw Error(r.error);
       if(r.state==='cancelled')return;
-      if(r.total)root.textContent=ArenaI18n.t('Analyzing saved games: {0} / {1} ({2}%).',r.done.toLocaleString(ArenaI18n.locale),r.total.toLocaleString(ArenaI18n.locale),(100*r.done/r.total).toFixed(1));
+      const elapsed=Math.floor(r.elapsed||0);
+      const clock=Math.floor(elapsed/60)+':'+String(elapsed%60).padStart(2,'0');
+      const count=()=>r.done.toLocaleString(ArenaI18n.locale)+' / '+r.total.toLocaleString(ArenaI18n.locale);
+      let message=ArenaI18n.t('Preparing report…');
+      if(r.stage==='results'&&r.total)message=ArenaI18n.t('Reading official results…')+' '+count();
+      else if(r.stage==='conditions')message=ArenaI18n.t('Checking playing conditions and saved engine settings…');
+      else if(r.total)message=ArenaI18n.t('Analyzing saved games: {0} / {1} ({2}%).',r.done.toLocaleString(ArenaI18n.locale),r.total.toLocaleString(ArenaI18n.locale),(100*r.done/r.total).toFixed(1));
+      root.textContent=message+' · '+clock;
       await new Promise(resolve=>setTimeout(resolve,500));
     }
   }catch(error){if(alive())root.textContent=ArenaI18n.t('The report could not be prepared. Resolve the error above, then choose Refresh snapshot.');throw error}

@@ -196,3 +196,17 @@ def test_read_only_views_share_committed_rows_during_open_write(tmp_path):
         assert read_snapshot(s.path,tid)['name']=='Uncommitted'
     finally:
         s.close()
+
+
+def test_report_progress_counts_official_game_rows(tmp_path):
+    from arena import report_ledger
+    s=Store(tmp_path)
+    try:
+        tid=completed(s)
+        stages=[]
+        with patch.object(report_ledger, 'progress', lambda n,m:stages.append(('official',n,m))), \
+             patch.object(engine_readout, 'progress', lambda n,m:stages.append(('moves',n,m))):
+            render(s.path,tid,technical=True)
+        assert stages==[('official',0,2),('official',2,2),('moves',0,2),('moves',2,2)]
+    finally:
+        s.close()

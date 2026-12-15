@@ -18257,5 +18257,32 @@
   ],
   "Panel text size": [
     "ui/appearance-plus.js"
+  ],
+  "1 node per move, no chess clock": [
+    "arena/tournament_report.py"
+  ],
+  "1 move in": [
+    "arena/tournament_report.py"
+  ],
+  "1 second": [
+    "arena/tournament_report.py"
+  ],
+  "1 second per move": [
+    "arena/tournament_report.py"
+  ],
+  "1 second increment": [
+    "arena/tournament_report.py"
+  ],
+  "; {0} 1 second": [
+    "arena/tournament_report.py"
+  ],
+  "Preparing report…": [
+    "ui/reports.js"
+  ],
+  "Reading official results…": [
+    "ui/reports.js"
+  ],
+  "Checking playing conditions and saved engine settings…": [
+    "ui/reports.js"
   ]
 }

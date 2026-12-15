@@ -42,7 +42,12 @@ def test_reports_agree_after_official_replacement(tmp_path):
 
 def test_staged_conditions_are_readable_and_los_tail_is_preserved():
     text=time_description({'kind':'staged','stages':[{'moves':40,'seconds':120,'increment':1},{'moves':20,'seconds':60,'increment':2}],'repeat':True})
-    assert text=='40 moves in 120 seconds + 1 seconds per move; then 20 moves in 60 seconds + 2 seconds per move; repeat final stage'
+    assert text=='40 moves in 120 seconds + 1 second per move; then 20 moves in 60 seconds + 2 seconds per move; repeat final stage'
+    assert time_description({'kind':'fischer','seconds':1.0,'increment':1})=='1 second + 1 second increment'
+    assert time_description({'kind':'movetime','seconds':1})=='1 second per move'
+    assert time_description({'kind':'delay','seconds':1,'delay':1})=='1 second; delay 1 second'
+    assert time_description({'kind':'nodes','nodes':1})=='1 node per move, no chess clock'
+    assert time_description({'kind':'staged','stages':[{'moves':1,'seconds':491.123456,'increment':.000125}],'repeat':True})=='1 move in 491.123456 seconds + 0.000125 seconds per move; repeat final stage'
     assert math.isclose(summarize(40,0,160)['los'],1.843767874407613e-24,rel_tol=1e-12)
 
 

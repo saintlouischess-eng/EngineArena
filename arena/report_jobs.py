@@ -10,10 +10,13 @@ def _render(pipe, args):
     try:
         from .ratings import background_priority
         from .i18n import render_report
-        from . import engine_readout
+        from . import engine_readout, report_ledger
         background_priority()
-        engine_readout.progress = lambda done, total: pipe.send({'state': 'running', 'done': done, 'total': total})
-        pipe.send({'state': 'running', 'done': 0, 'total': 0})
+        def stage(name, done, total):
+            pipe.send({'state':'running','stage':name,'done':done,'total':total})
+        report_ledger.progress = lambda done, total: stage('results' if done < total else 'conditions', done, total)
+        engine_readout.progress = lambda done, total: stage('measurements', done, total)
+        stage('snapshot', 0, 0)
         pipe.send({'state': 'complete', 'html': render_report(*args)})
     except Exception as error:
         with contextlib.suppress(OSError):pipe.send({'state': 'failed', 'error': str(error)})

@@ -12,7 +12,7 @@ import uuid
 # Numerical-summary version. Bump when measurements or their structure change.
 VERSION = 4
 # Presentation changes must refresh HTML without forcing another move scan.
-RENDER_VERSION = 17
+RENDER_VERSION = 18
 MAX_FILE = 16 * 1024 * 1024
 
 

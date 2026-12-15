@@ -27,23 +27,47 @@ def number(value,digits=1):
     return localized_number(value,digits) if isinstance(value,(int,float)) else str(value)
 
 
+def _clock_value(value):
+    # Use the shortest round-trippable decimal. The general :g formatter
+    # silently rounds to six significant figures for staged controls.
+    result = str(value)
+    if result.endswith('.0'):
+        result = result[:-2]
+    return result
+
+
 def time_description(control):
-    kind=control.get('kind','fischer')
-    if kind=='nodes':return _t('{0} nodes per move; no chess clock' ,f"{control.get('nodes', 10000):,}")
-    if kind=='depth':return _t('Depth {0}; no chess clock' ,f"{control.get('depth', 12)}")
-    if kind=='movetime':return _t('{0} seconds per move' ,f"{control.get('seconds', 180)}")
-    if kind=='staged':
-        stages=[]
-        for stage in control.get('stages',[]):
-            moves=stage.get('moves',0)
-            text=_t('{0} moves in' ,f'{moves}') if moves else _t('Rest of game in')
-            text+=_t(' {0} seconds' ,f"{stage.get('seconds', 0):g}")
-            if stage.get('increment',0):text+=_t(' + {0} seconds per move' ,f"{stage['increment']:g}")
+    kind = control.get('kind', 'fischer')
+    if kind == 'nodes':
+        nodes = control.get('nodes', 10000)
+        return _t('1 node per move, no chess clock') if nodes == 1 else _t('{0} nodes per move; no chess clock', f'{nodes:,}')
+    if kind == 'depth':
+        return _t('Depth {0}; no chess clock', control.get('depth', 12))
+    if kind == 'staged':
+        stages = []
+        for stage in control.get('stages', []):
+            moves = stage.get('moves', 0)
+            if moves == 1:
+                text = _t('1 move in')
+            else:
+                text = _t('{0} moves in', moves) if moves else _t('Rest of game in')
+            budget = stage.get('seconds', 0)
+            text += ' ' + (_t('1 second') if budget == 1 else _t('{0} seconds', _clock_value(budget)))
+            increment = stage.get('increment', 0)
+            if increment:
+                text += ' + ' + (_t('1 second per move') if increment == 1 else _t('{0} seconds per move', _clock_value(increment)))
             stages.append(text)
-        return _t('; then ').join(stages)+(_t('; repeat final stage') if control.get('repeat') else '')
-    text=_t('{0} seconds' ,f"{control.get('seconds', 180)}")
-    if kind=='fischer':text+=_t(' + {0} seconds increment' ,f"{control.get('increment', 2)}")
-    if kind in ('delay','bronstein'):text+=_t('; {0} {1} seconds' ,f'{kind}',f"{control.get('delay', 0)}")
+        return _t('; then ').join(stages) + (_t('; repeat final stage') if control.get('repeat') else '')
+    seconds = control.get('seconds', 180)
+    if kind == 'movetime':
+        return _t('1 second per move') if seconds == 1 else _t('{0} seconds per move', _clock_value(seconds))
+    text = _t('1 second') if seconds == 1 else _t('{0} seconds', _clock_value(seconds))
+    if kind == 'fischer':
+        increment = control.get('increment', 2)
+        text += ' + ' + _t('1 second increment') if increment == 1 else _t(' + {0} seconds increment', _clock_value(increment))
+    if kind in ('delay', 'bronstein'):
+        delay = control.get('delay', 0)
+        text += _t('; {0} 1 second', kind) if delay == 1 else _t('; {0} {1} seconds', kind, _clock_value(delay))
     return text
 
 

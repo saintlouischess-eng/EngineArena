@@ -4945,7 +4945,16 @@
     "Rating configuration references": "Verwijzingen naar ratingconfiguraties",
     "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts.": "TF telt de officiële nederlagen door tijdsoverschrijding die nu meetellen. Vervangen en uitgesloten uitslagen tellen niet mee. Klik voor alle eerdere pogingen.",
     "Explain rank": "Rang uitleggen",
-    "Panel text size": "Tekstgrootte in paneel"
+    "Panel text size": "Tekstgrootte in paneel",
+    "1 node per move, no chess clock": "1 knoop per zet, zonder schaakklok",
+    "1 move in": "1 zet in",
+    "1 second": "1 seconde",
+    "1 second per move": "1 seconde per zet",
+    "1 second increment": "1 seconde extra per zet",
+    "; {0} 1 second": "; {0} 1 seconde",
+    "Preparing report…": "Rapport voorbereiden…",
+    "Reading official results…": "Officiële resultaten lezen…",
+    "Checking playing conditions and saved engine settings…": "Speelomstandigheden en opgeslagen engine-instellingen controleren…"
   },
   "TF counts": "TF-telling",
   "Official results": "Officiële resultaten",

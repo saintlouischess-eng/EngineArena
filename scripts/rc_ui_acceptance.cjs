@@ -54,6 +54,8 @@ const {chromium}=require(path.join(process.env.USERPROFILE,'.cache/codex-runtime
    assert.equal(await (await checkPreview()).locator('[data-report-performance]').count(),0);
    await page.locator('#tournamentReportText').click();await page.waitForSelector('#textExportPreview');
    const txt=await page.locator('#textExportPreview').inputValue();assert.ok(txt.length>1000);
+   const explanation=await page.evaluate(()=>ArenaI18n.t('Tiebreak values and ranking explanation'));
+   if(await page.evaluate(()=>!state.snapshot?.knockout))assert.ok(txt.includes(explanation),language+' ranking explanation in TXT');
    await page.locator('#modal [data-close]').first().click();
    const missing=await page.evaluate(()=>[...missingMessages]);assert.deepEqual(missing,[],language+' missing translations');
    checks.push({language,largeTextWidths:[1100,1550],pgnPresets:4,reportTextCharacters:txt.length,missing});

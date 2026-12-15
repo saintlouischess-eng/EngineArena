@@ -14,9 +14,10 @@ async function textExport(title,producer,{name=title,paths=false}={}){
 
 function htmlReportText(html){
  const doc=new DOMParser().parseFromString(html,'text/html'),T=ArenaText,blocks=[];
- // Include expandable engine details; omit only raw settings/evidence JSON.
+ // Include the expandable ranking explanation and all engine tables.
+ // The remaining disclosure blocks are the raw settings and evidence JSON.
  function visit(el){
-  if(['SCRIPT','STYLE','NAV'].includes(el.tagName)||el.tagName==='DETAILS'&&!el.hasAttribute('data-report-details'))return;
+  if(['SCRIPT','STYLE','NAV'].includes(el.tagName)||el.tagName==='DETAILS'&&!el.hasAttribute('data-report-details')&&!el.querySelector('table'))return;
   if(el.tagName==='TABLE'){
    if(el.hasAttribute('data-report-crosstable')){
     const rows=[...el.rows].map(r=>[...r.cells].map(c=>c.textContent));

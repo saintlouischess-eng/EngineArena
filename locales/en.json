@@ -4944,7 +4944,16 @@
     "Rating configuration references": "Rating configuration references",
     "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts.": "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts.",
     "Explain rank": "Explain rank",
-    "Panel text size": "Panel text size"
+    "Panel text size": "Panel text size",
+    "1 node per move, no chess clock": "1 node per move, no chess clock",
+    "1 move in": "1 move in",
+    "1 second": "1 second",
+    "1 second per move": "1 second per move",
+    "1 second increment": "1 second increment",
+    "; {0} 1 second": "; {0} 1 second",
+    "Preparing report…": "Preparing report…",
+    "Reading official results…": "Reading official results…",
+    "Checking playing conditions and saved engine settings…": "Checking playing conditions and saved engine settings…"
   },
   "TF counts": "TF counts",
   "Official results": "Official results",

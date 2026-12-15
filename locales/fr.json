@@ -4945,7 +4945,16 @@
     "Rating configuration references": "Références de configuration du classement",
     "TF counts current official time-forfeit losses. Replaced and excluded results do not count. Click to inspect all historical attempts.": "TF compte les pertes au temps officiellement retenues. Les résultats remplacés ou exclus sont ignorés. Cliquez pour examiner toutes les tentatives passées.",
     "Explain rank": "Expliquer le rang",
-    "Panel text size": "Taille du texte du panneau"
+    "Panel text size": "Taille du texte du panneau",
+    "1 node per move, no chess clock": "1 nœud par coup, sans pendule",
+    "1 move in": "1 coup en",
+    "1 second": "1 seconde",
+    "1 second per move": "1 seconde par coup",
+    "1 second increment": "1 seconde d’incrément",
+    "; {0} 1 second": "; {0} 1 seconde",
+    "Preparing report…": "Préparation du rapport…",
+    "Reading official results…": "Lecture des résultats officiels…",
+    "Checking playing conditions and saved engine settings…": "Vérification des conditions de jeu et des paramètres enregistrés des moteurs…"
   },
   "TF counts": "Comptage TF",
   "Official results": "Résultats officiels",

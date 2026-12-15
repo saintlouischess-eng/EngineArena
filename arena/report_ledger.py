@@ -8,6 +8,9 @@ from collections import Counter,defaultdict
 from heapq import heappush,heappop
 from time import time
 
+# Optional observer installed only inside a cancellable report process.
+progress = None
+
 
 class Ledger:
     def __init__(self,view,tid,selected):
@@ -24,6 +27,10 @@ class Ledger:
         total=official=running=interrupted=archived=0
         ends=[]
         outcomes={'1-0':0,'1/2-1/2':1,'0-1':2}
+        if progress:
+            target=view.one('''SELECT coalesce(sum(n),0) n FROM game_counts
+                WHERE tid=? AND invalid=0 AND has_official=1''',(tid,))['n']
+            progress(0,target)
         # Small, explicit projection. Sorting the full attempts table (with
         # clocks, machine identities, etc.) would multiply temporary space.
         rows=view.db.execute('''SELECT g.white,g.black,coalesce(a.id=g.official AND g.invalid=0,0),
@@ -54,6 +61,8 @@ class Ledger:
                 if ended is not None and result in outcomes:archived+=1
                 continue
             official+=1
+            if progress and not official%4096:
+                progress(official,target)
             results[result]+=1
             reasons[reason]+=1
             outcome=outcomes[result]
@@ -72,3 +81,5 @@ class Ledger:
         self.terminations=[{'reason':k,'n':v} for k,v in sorted(reasons.items(),key=lambda kv:(-kv[1],kv[0] or ''))]
         self.attempts=[{'mode':k,'n':v} for k,v in sorted(modes.items())]
         self.interrupted=interrupted
+        if progress:
+            progress(official,target)
