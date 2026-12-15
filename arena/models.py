@@ -92,7 +92,10 @@ class Clock:
                 self.remaining+=self.tc.stages[self.stage]['seconds']
 
     def snapshot(self):
-        return {'remaining':self.remaining if self.tc.clocked else None,'stage':self.stage,'moves':self.moves,'control':asdict(self.tc)}
+        # Flat controls have no shared mutable state after replacing the empty
+        # stages array. Staged clocks still deep-copy the period definitions.
+        control=asdict(self.tc) if self.tc.stages else vars(self.tc)|{'stages':[]}
+        return {'remaining':self.remaining if self.tc.clocked else None,'stage':self.stage,'moves':self.moves,'control':control}
 
 def go_command(active:Clock,white:Clock,black:Clock)->str:
     tc=active.tc

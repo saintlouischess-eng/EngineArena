@@ -73,6 +73,8 @@ class UciEngine:
         self.pondering=False;self.ponder_position=None;self.ponder_candidate=None;self.info_hook=None;self.last_update={};self.info_position=None
         self.runtime={};self.runtime_hook=None;self.process_started=None;self.process_ended=None;self.search_started=None
         self.info_received=None
+        self.game_origin=None
+        self.next_search_fen=None
 
     def runtime_changed(self,line=None):
         from .runtime_evidence import observe_line
@@ -204,14 +206,16 @@ class UciEngine:
         hang=self.settings['hang_timeout'];chess_deadline=(clock_budget+self.settings['tolerance']) if clock_budget is not None else None
         if chess_deadline is not None and chess_deadline<=0:
             raise EngineFailure('timeout',f'Chess clock and tolerance exhausted before search; budget {clock_budget:.6f}s, tolerance {self.settings["tolerance"]:.6f}s')
-        hit=self.pondering and self.ponder_position==board.fen()
+        position=self.next_search_fen or board.fen()
+        self.next_search_fen=None
+        hit=self.pondering and self.ponder_position==position
         if hit:
             receipt=getattr(self.search,'receipt',None)
             if self.search.done() or (receipt is not None and receipt.snapshot() is not None):raise EngineFailure('protocol_error','Engine ended pondering before ponderhit/stop')
             self.pondering=False;started=self.search_started=time.perf_counter();sent=await self.send('ponderhit')
         else:
             if self.pondering:await self.stop_ponder()
-            self.last_info={};self.last_update={};self.info_position=board.fen();self.search=asyncio.get_running_loop().create_future()
+            self.last_info={};self.last_update={};self.info_position=position;self.search=asyncio.get_running_loop().create_future()
             await self.position(board)
             if self.process and hasattr(self.process.stdout,'arm'):self.search.receipt=self.process.stdout.arm()
             started=self.search_started=time.perf_counter();sent=await self.send(command)
@@ -244,8 +248,9 @@ class UciEngine:
         return parsed,elapsed,info
 
     async def position(self,board):
-        root=board.root();history=' '.join(m.uci() for m in board.move_stack)
-        await self.send('position fen '+root.fen(shredder=board.chess960)+(' moves '+history if history else ''))
+        origin=self.game_origin or board.root().fen(shredder=board.chess960)
+        history=' '.join(m.uci() for m in board.move_stack)
+        await self.send('position fen '+origin+(' moves '+history if history else ''))
 
     async def begin_ponder(self,board,command):
         if not self.settings.get('ponder') or not self.ponder_candidate or board.is_game_over():return

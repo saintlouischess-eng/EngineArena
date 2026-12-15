@@ -72,10 +72,12 @@ class PgnContext:
         self.settings.pop('openings', None)
         self.settings.pop('rr_extensions', None)  # Schedule audit metadata is not a playing condition.
         # Small cache only; exporting many participants does not retain all profiles.
-        self.profile = lru_cache(maxsize=128)(self._profile)
-
-    def _profile(self, slot):
-        return json.loads(self.db.execute('SELECT profile FROM participants WHERE tid=? AND slot=?', (self.tid, slot)).fetchone()[0])
+        # Capture the two reader arguments, never a bound method referencing
+        # this cache. Disposable per-game exports can be released immediately.
+        @lru_cache(maxsize=128)
+        def profile(slot):
+            return json.loads(db.execute('SELECT profile FROM participants WHERE tid=? AND slot=?', (tid, slot)).fetchone()[0])
+        self.profile=profile
 
 
 def render_attempt(db, aid, style='compact', perspective='engine', annotations=None, context=None, *, export_options=None):

@@ -330,6 +330,8 @@ class Runner:
         profiles={chess.WHITE:white,chess.BLACK:black};engines=lease['engines'];clocks=tournament_clocks(s,g['opening'],white,black)
         board=chess.Board(g['opening']['fen'],chess960=s['chess960']);result='*';reason='interrupted';detail='';identity={};tablebase=None;turn=board.turn;save_failed=False;referee_notes=set()
         elapsed_by_side={}
+        current_fen=board.fen()
+        root_command=board.fen(shredder=True) if board.chess960 else current_fen
         from .crown_marks import opening_marks
         crown_marks=opening_marks(g['opening'],s['chess960'])
         recorders=[]
@@ -339,7 +341,7 @@ class Runner:
         self.search_histories[aid]={}
         try:
             if not g.get('starting_clocks_saved'):
-                await self.db.start_commits.save(aid,clock_snapshot())
+                await self.db.start_commits.save(aid,view['clocks'])
             engines.update(await self.pool.take(g,t,profiles))
             for color in (chess.WHITE,chess.BLACK):
                 from .runtime_evidence import EngineRecorder
@@ -371,12 +373,21 @@ class Runner:
                 else:
                     recorder.changed()
                 identity['white' if color else 'black']=dict(e.identity)
+                # All searches in this game share the same root, including
+                # pondering. The full move list still travels with every command.
+                e.game_origin=root_command
                 def telemetry(info,color=color,engine=e):
                     view=self.live.get(aid)
                     if view and view.get('status')==('White thinking' if color else 'Black thinking') and engine.info_position==view.get('fen'):
                         data=white_info(info,color)
                         from .search_history import intention
-                        data['intention']=intention(board,data.get('pv'))
+                        pv=data.get('pv')
+                        candidate=(pv or '').partition(' ')[0]
+                        previous=(view.get('info') or {}).get('intention')
+                        if previous and previous['fen']==view['fen'] and previous['uci']==candidate:
+                            data['intention']=previous
+                        else:
+                            data['intention']=intention(board,pv,fen=view['fen'])
                         side='white' if color else 'black'
                         history=self.search_histories[aid][side];history.record(white_info(engine.last_update,color))
                         view['info']=data;view['info_side']=side
@@ -415,7 +426,7 @@ class Runner:
                         if book_move is None:book_exited.add(side)
                 search={'ply':len(board.move_stack)+1,'move_number':board.fullmove_number,'info':{},'complete':False,'history_revision':0}
                 history=SearchHistory();self.search_histories[aid][side]=history
-                view.update(status='White thinking' if turn else 'Black thinking',clock_active=side,fen=board.fen(),clocks=clock_snapshot(),search_started=time.monotonic(),command=cmd,info={},info_side=side,searches={**view['searches'],side:search})
+                view.update(status='White thinking' if turn else 'Black thinking',clock_active=side,fen=current_fen,search_started=time.monotonic(),command=cmd,info={},info_side=side,searches={**view['searches'],side:search})
                 # Preserve clock debt: tolerance is a bound on the overrun, not
                 # a fresh allowance for every move after the clock reaches zero.
                 if book_move:
@@ -424,7 +435,9 @@ class Runner:
                     if engines[turn].pondering:await engines[turn].stop_ponder()
                     engines[turn].ponder_candidate=None
                     move,elapsed,info=book_move,0,{'source':'book','book_id':book['id'],'book_name':book['name'],'book_policy':book['policy']}
-                else:move,elapsed,info=await engines[turn].play(board,cmd,None if clocks[turn].budget is None else clocks[turn].budget-s['overhead'])
+                else:
+                    engines[turn].next_search_fen=current_fen
+                    move,elapsed,info=await engines[turn].play(board,cmd,None if clocks[turn].budget is None else clocks[turn].budget-s['overhead'])
                 history.finish(board.uci(move),info)
                 view['searches']={**view['searches'],side:{**search,'info':info,'complete':True,'elapsed':elapsed,'history_revision':history.revision}}
                 san=board.san(move);clocks[turn].consume(elapsed,0 if book_move else s['overhead']);crown_marks.advance(board,move);board.push(move)
@@ -432,8 +445,9 @@ class Runner:
                 view.pop('search_started',None)
                 view.update(clock_active=None,status='Saving move',clocks=clock_snapshot())
                 lines=list(engines[turn].log);engines[turn].log.clear()
-                await self.db.save_move(aid,len(board.move_stack),move.uci(),san,board.fen(),elapsed,clock_snapshot(),info,lines)
-                view.update(fen=board.fen(),ply=len(board.move_stack),last_move=move.uci(),san=san,info=info,clocks=clock_snapshot(),crown_squares=crown_marks.snapshot(),knight_facings=crown_marks.knight_snapshot(),captured=crown_marks.capture_snapshot())
+                current_fen=board.fen()
+                await self.db.save_move(aid,len(board.move_stack),move.uci(),san,current_fen,elapsed,view['clocks'],info,lines)
+                view.update(fen=current_fen,ply=len(board.move_stack),last_move=move.uci(),san=san,info=info,crown_squares=crown_marks.snapshot(),knight_facings=crown_marks.knight_snapshot(),captured=crown_marks.capture_snapshot())
                 if s['ponder'] and not book_move:await engines[turn].begin_ponder(board,go_command(clocks[turn],clocks[chess.WHITE],clocks[chess.BLACK]))
                 streak.append(info.get('cp'));streak=streak[-max(s['resign_plies'],s['draw_plies']):]
                 if s['resign_cp'] and len(streak)>=s['resign_plies']:
@@ -473,10 +487,12 @@ class Runner:
             for engine in engines.values():
                 engine.info_hook=None
                 engine.runtime_hook=None
+                engine.game_origin=None
+                engine.next_search_fen=None
             for error in captured:
                 if isinstance(error,BaseException):save_failed=True;self.error='Saving engine runtime evidence failed: '+str(error)
             if not save_failed:
-                committed=await self.db.result_commits.save(aid,result,reason,detail,identity,clock_snapshot(),
+                committed=await self.db.result_commits.save(aid,result,reason,detail,identity,view['clocks'],
                                                           [list(e.log) for e in engines.values()])
                 self.completed+=1
                 if committed and committed['ended'] is not None:
