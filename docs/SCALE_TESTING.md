@@ -15,9 +15,19 @@ gcc -std=c11 -O2 -Wall -Wextra scripts\scale_fixture.c -o scale-fixture.exe
 
 For the endurance test use a new folder, `--games 1000002 --boards 28 --interval 45 --reuse`. Use an even game count. The fixture’s three-position cycle and color reversal divide 1,000,002 games into 500,001 opening pairs and exactly 333,334 games of each result. The clock is one second per side, zero increment, zero configured overhead and zero time tolerance. The worker records full compact history. Omit `--reuse` for a separate fresh-process run.
 
-The script starts the specified packaged worker on localhost and uses its normal authenticated API to discover both test profiles, create the match, start the worker and sample its progress. It does not inject game rows. It reports the worker and fixture hashes, clock, settings, memory, handle count, observed concurrency, commit queues, database and archive sizes. It checks the field, ratings, shutdown and reopening, seeks the last game, then verifies the completed results, opening assignments and reversed colors against the expected sequence. The output `verified.json` is written only after the checks finish.
+The script starts the specified packaged worker on localhost and uses its normal authenticated API to discover the test profiles, create the event, start the worker and sample its progress. It does not inject game rows. It reports the worker and fixture hashes, clock, settings, memory, handle count, observed concurrency, commit queues, database and archive sizes. It checks the field, ratings, shutdown and reopening, seeks the last game, then verifies the completed results, opening assignments and reversed colors against the expected sequence. The output `verified.json` is written only after the checks finish.
 
 Create a file named `pause-after-drain` in the test workspace to request a clean pause. Remove it and add `--resume` to the same command to continue. The identity marker must match. A resumed run reports the number already played separately. Keep the temporary worker log and readiness files private.
+
+## Large field with fresh processes
+
+For a full 450-profile round robin, omit `--reuse`. The packaged API registers distinct fixture profiles, each with a different argument and advertised identity. The same compiled UCI peer supplies their fixed replies. Each game starts two fresh processes. The five double round robins contain 1,010,250 games, 505,125 opening pairs and 101,025 distinct matchups. Each profile plays 4,490 games.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\prove_package.py "$env:LOCALAPPDATA\Programs\Engine Arena\worker\ArenaWorker.exe" ".\scale-fixture.exe" "D:\Arena QA\Field-01" --engines 450 --games 1010250 --boards 28 --interval 45
+```
+
+The `--engines` option accepts 2 to 1,000 profiles. Choose a game count divisible by N × (N − 1), where N is the number of profiles. For a small check use `--engines 25 --games 600`. The driver checks all rating pages and every participant’s number of distinct opponents after play.
 
 ## Source-worker test
 
@@ -29,13 +39,13 @@ This path uses the source worker and real UCI subprocesses. Never point either s
 
 ## Independent record check
 
-After the worker and test script have closed, run the following on a completed proof. Keep the files together. The checker expects the supplied two-profile fixture, uninterrupted play, full compact recording and a multiple of six games. It accepts either fresh or reused processes. It reads a closed snapshot and never launches an engine.
+After the worker and test script have closed, run the following on a completed proof. Keep the files together. The checker expects the supplied UCI fixture, uninterrupted play, full compact recording, whole paired cycles and a multiple of six games. It accepts two-player matches and larger round robins. It reads a closed snapshot and never launches an engine.
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\verify_scale_records.py "D:\Arena QA\Trial-01"
 ```
 
-This separate reader uses Python, python-chess and Zstandard without importing Engine Arena modules. It reconstructs the three legal lines, then checks every attempt against the expected line. It verifies the PGN stream byte by byte, the saved positions and clocks, the engine protocol, process evidence, color reversals, rating links and the archive checksums. A million-game run should produce 500,001 pairs, 5,666,678 half-moves and 333,334 games of each outcome. The checker targets this particular fixture. General workspaces have their own **Verify files** action.
+This separate reader uses Python, python-chess and Zstandard without importing Engine Arena modules. It reconstructs the three legal lines, then checks every attempt against the expected line. It verifies the PGN stream byte by byte, saved positions and clocks, the engine protocol, process evidence, color reversals, rating links, matchup counts and archive checksums. The 1,000,002-game match should produce 500,001 pairs, 5,666,678 half-moves and 333,334 games of each outcome. The 1,010,250-game field should produce 5,724,750 half-moves and 336,750 games of each outcome. The checker targets this particular fixture. General workspaces have their own **Verify files** action.
 
 ## Stored-history stress test
 

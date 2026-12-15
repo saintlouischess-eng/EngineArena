@@ -1,5 +1,6 @@
 """Bounded newcomer admission, using the ordinary resource checks and claims."""
 import json
+from contextlib import nullcontext
 
 
 def admission_rules(store,t):
@@ -34,7 +35,7 @@ def admission_rules(store,t):
     return rules
 
 
-def choose(store,t,eligible,claim,limit,dry_run=False):
+def choose(store,t,eligible,claim,limit,dry_run=False,*,in_transaction=False):
     tid=t['id'];s=t['settings'];rules=admission_rules(store,t)
     if not rules:return None
     active=set(s.get('rr_active_slots',range(t['slot_count'])))
@@ -65,7 +66,7 @@ def choose(store,t,eligible,claim,limit,dry_run=False):
     budget=max(1,limit//max(1,len(candidates)))
     for _,rule,lagging in candidates:
         def allowed(a,b):return (lagging is None or a in lagging or b in lagging) and eligible(a,b)
-        result=choose_rule(store,t,rule,allowed,claim,budget,dry_run,lagging)
+        result=choose_rule(store,t,rule,allowed,claim,budget,dry_run,lagging,in_transaction=in_transaction)
         if result:
             if result.get('game') and not dry_run:
                 rotation=getattr(store,'rr_priority_last',{});rotation[tid]=rule['start'];store.rr_priority_last=rotation
@@ -73,7 +74,7 @@ def choose(store,t,eligible,claim,limit,dry_run=False):
     return None
 
 
-def choose_rule(store,t,rule,eligible,claim,limit,dry_run,lagging=None):
+def choose_rule(store,t,rule,eligible,claim,limit,dry_run,lagging=None,*,in_transaction=False):
     tid=t['id'];s=t['settings'];turns=getattr(store,'rr_turns',{})
     def picked(gid):
         result=claim(gid,True)
@@ -104,7 +105,8 @@ def choose_rule(store,t,rule,eligible,claim,limit,dry_run,lagging=None):
         if store.one('SELECT 1 FROM games WHERE tid=? AND pair_no=? LIMIT 1',(tid,k)):continue
         if not eligible(a,b):continue
         if dry_run:return {'game':{'planned_pair':k},'white':store.participant(tid,a),'black':store.participant(tid,b),'scan':None,'exhausted':False,'reason':''}
-        with store.tx():store._insert_pair(tid,k,a,b,r,s,fixed_colors=True,schedule_index=pos)
+        with (nullcontext() if in_transaction else store.tx()):
+            store._insert_pair(tid,k,a,b,r,s,fixed_colors=True,schedule_index=pos)
         g=store.one('SELECT id FROM games WHERE tid=? AND pair_no=? ORDER BY leg LIMIT 1',(tid,k))
         return picked(g['id'])
     if not dry_run and stop>=rule['end']:cursors[key]=rule['start'];store.rr_priority_cursors=cursors

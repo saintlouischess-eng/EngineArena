@@ -701,7 +701,11 @@ class Store:
                     end=position+1;break
             self.db.execute('UPDATE tournaments SET cursor=? WHERE id=?',(end,tid))
 
-    def dispatch(self,tid,used,admission,scan=None,limit=256,dry_run=False):
+    def dispatch(self,tid,used,admission,scan=None,limit=256,dry_run=False,*,reservations=0):
+        if reservations:
+            if dry_run:raise ValueError('Cannot reserve during a dry run.')
+            from .scheduling import dispatch_round_robin
+            return dispatch_round_robin(self,tid,used,admission,reservations,scan,limit)
         from .scheduling import dispatch
         return dispatch(self,tid,used,admission,scan,limit,dry_run)
 

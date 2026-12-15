@@ -5,6 +5,9 @@ colors and its original number/opening. The ordinary cursor later catches up.
 Scan cursors are disposable: recovery needs only existing games and settings.
 """
 from functools import lru_cache
+from contextlib import nullcontext
+import time
+import json
 
 from .models import static_pair,scheduled_pairs
 from .opening_policy import round_pair
@@ -27,7 +30,6 @@ def dispatch_match(store,tid,used,admission,count):
     does not participate in queue sharing or adaptive scheduling.
     """
     import chess
-    import json
     from .store import encode
     from .openings import tournament_clocks
     if count<=0:
@@ -68,8 +70,90 @@ def dispatch_match(store,tid,used,admission,count):
     return batch,reason
 
 
-def dispatch(store,tid,used,admission,scan=None,limit=256,dry_run=False):
-    t=store.runtime_tournament(tid);s=t['settings'];legs=2 if s['paired'] else 1
+class RoundReservations:
+    """A single transaction on the store actor. This state never crosses an await."""
+    def __init__(self, store, tournament):
+        self.store = store
+        self.t = tournament
+        self.profiles = {}
+
+    def profile(self, slot):
+        if slot not in self.profiles:
+            self.profiles[slot] = self.store.participant(self.t['id'], slot)
+        return self.profiles[slot]
+
+    def take(self, gid):
+        from .store import encode
+        from .openings import tournament_clocks
+        import chess
+        # The same single-writer transaction just checked resource eligibility,
+        # active slots, dependency and tournament state for this game.
+        row = self.store.one("""SELECT * FROM games
+            WHERE id=? AND tid=? AND state='pending' AND invalid=0""", (gid, self.t['id']))
+        if not row:
+            raise RuntimeError('Selected round-robin game is no longer pending.')
+        opening = json.loads(row['opening'])
+        clocks = tournament_clocks(self.t['settings'], opening,
+                                   self.profile(row['white']), self.profile(row['black']))
+        initial = encode({side: clocks[color].snapshot() | {'elapsed': 0}
+                          for side, color in (('white', chess.WHITE), ('black', chess.BLACK))})
+        result = self.store._claim_row(row, opening, initial)
+        return result | {'starting_clocks_saved': True}
+
+
+def dispatch_round_robin(store, tid, used, admission, count, scan=None, limit=256):
+    """Use the ordinary scheduler for every decision, grouping only the commit.
+
+    Later decisions can see the running games reserved earlier in the batch.
+    That matters for newly admitted players that catch up to a moving average.
+    Limit both the number of reservations and time before yielding the writer.
+    Parallel queues and other tournament formats retain their own dispatch.
+    """
+    t = store.runtime_tournament(tid)
+    if t['settings']['format'] != 'round_robin' or '_local_used' in admission:
+        raise ValueError('Round-robin reservations require a standalone resource budget.')
+    if count <= 0 or t['state'] != 'running' or t['dependency']:
+        return dict(game=None, scan=None, exhausted=True, reason='')
+    batch = RoundReservations(store, t)
+    occupied = used
+    chosen = []
+    # These optional cursors track fairness across successive admissions.
+    # Restore them along with the SQLite rollback if a write fails.
+    keys = ('rr_priority_pending', 'rr_priority_cursors', 'rr_turns', 'rr_priority_last')
+    prior = {key: getattr(store, key, {}).copy() for key in keys}
+    try:
+        with store.tx():
+            started = time.monotonic()
+            for _ in range(min(32, count)):
+                selected = dispatch(store, tid, occupied, admission, scan, limit, group=batch)
+                scan = selected['scan']
+                if not selected['game']:
+                    break
+                wp, bp = selected['white'], selected['black']
+                chosen.append((selected['game'], wp, bp))
+                cost = game_cost(wp, bp, t['settings']['ponder'])
+                gpu = dict(occupied['gpu'])
+                for key, value in cost['gpu'].items():
+                    gpu[key] = gpu.get(key, 0) + value
+                # Keep the earlier signature immutable for the lookahead cursor.
+                occupied = dict(threads=occupied['threads'] + cost['threads'],
+                                memory_mb=occupied['memory_mb'] + cost['memory_mb'], gpu=gpu)
+                if time.monotonic() - started >= .025:
+                    break
+    except BaseException:
+        for key, value in prior.items():
+            setattr(store, key, value)
+        raise
+    if not chosen:
+        return selected
+    game, white, black = chosen[0]
+    return dict(game=game, white=white, black=black, additional=chosen[1:],
+                scan=scan, exhausted=False, reason='')
+
+
+def dispatch(store,tid,used,admission,scan=None,limit=256,dry_run=False,*,group=None):
+    t=group.t if group is not None else store.runtime_tournament(tid)
+    s=t['settings'];legs=2 if s['paired'] else 1
     empty={'game':None,'scan':None,'exhausted':True,'reason':''}
     if t['state']!='running' or t['dependency']:return empty
     from .sequential import frozen
@@ -85,7 +169,7 @@ def dispatch(store,tid,used,admission,scan=None,limit=256,dry_run=False):
         scan['future']=max(scan['future'],t['cursor'])
 
     @lru_cache(maxsize=256)
-    def profile(slot):return store.participant(tid,slot)
+    def profile(slot):return group.profile(slot) if group is not None else store.participant(tid,slot)
 
     def eligible(a,b):
         if active_slots is not None and (a not in active_slots or b not in active_slots):return False
@@ -104,7 +188,7 @@ def dispatch(store,tid,used,admission,scan=None,limit=256,dry_run=False):
         if dry_run:
             g=store.one('SELECT * FROM games WHERE id=?',(gid,))
             return empty|{'game':g,'white':profile(g['white']),'black':profile(g['black'])}
-        g=store.claim(tid,gid)
+        g=group.take(gid) if group is not None else store.claim(tid,gid)
         # A GPU finishing and immediately being replaced should not discard an
         # in-progress lookahead under the occupied-GPU budget. The next dispatch
         # revalidates its budget before reusing it. Always recheck pending games.
@@ -112,7 +196,7 @@ def dispatch(store,tid,used,admission,scan=None,limit=256,dry_run=False):
         return empty|{'game':g,'scan':rewind_pending(resume),'white':profile(g['white']),'black':profile(g['black'])} if g else empty
 
     from .rr_priority import choose
-    priority=choose(store,t,eligible,claim,limit,dry_run)
+    priority=choose(store,t,eligible,claim,limit,dry_run,in_transaction=group is not None)
     if priority:return priority
 
     # Prefer the earliest eligible recorded game, including retries and replays.
@@ -152,7 +236,8 @@ def dispatch(store,tid,used,admission,scan=None,limit=256,dry_run=False):
         scan['blocked_run']=0;scan['future']=position+1
         if store.one('SELECT id FROM games WHERE tid=? AND pair_no=? LIMIT 1',(tid,k)):continue
         if dry_run:return empty|{'game':{'planned_pair':k},'white':profile(a),'black':profile(b)}
-        with store.tx():store._insert_pair(tid,k,a,b,rep,s,fixed_colors=s['format']=='custom' or bool(s.get('rr_extensions')),schedule_index=position)
+        with (nullcontext() if group is not None else store.tx()):
+            store._insert_pair(tid,k,a,b,rep,s,fixed_colors=s['format']=='custom' or bool(s.get('rr_extensions')),schedule_index=position)
         g=store.one('SELECT id FROM games WHERE tid=? AND pair_no=? ORDER BY leg LIMIT 1',(tid,k))
         return claim(g['id'])
     exhausted=scan['future']>=total

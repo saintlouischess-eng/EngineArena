@@ -183,9 +183,22 @@ class Runner:
                                 await self.db.call('execute',"UPDATE tournaments SET state='paused',note=? WHERE id=?",('No remaining game fits the resource budgets: '+why+'. Adjust profile resources or tournament budgets.',tid))
                             if not batch and self.pool.idle:
                                 await self.pool.clear()
+                        # A swarm of very short games can free boards faster than
+                        # the scheduler can fill them. Bound a turn even when the
+                        # board limit is never reached. Pause, backup, PGN output
+                        # and the disk-space reserve must all get another turn.
+                        launches=0
+                        pass_started=time.monotonic()
                         while not simple_match and len(self.tasks)<budget:
+                            if launches>=32 or (launches and time.monotonic()-pass_started>=.10):
+                                self.slot_free.set()
+                                break
                             used=self.resource_usage()
-                            selected=await self.db.call('dispatch',tid,used,admission,self.admission_scans.get(tid))
+                            if t['settings']['format']=='round_robin':
+                                selected=await self.db.call('dispatch',tid,used,admission,self.admission_scans.get(tid),
+                                                            reservations=min(32-launches,budget-len(self.tasks)))
+                            else:
+                                selected=await self.db.call('dispatch',tid,used,admission,self.admission_scans.get(tid))
                             self.admission_scans[tid]=selected['scan']
                             g=selected['game']
                             if not g:
@@ -197,6 +210,10 @@ class Runner:
                                 break
                             wp=selected['white'];bp=selected['black']
                             self._launch(g,t,wp,bp)
+                            launches+=1
+                            for extra,wp,bp in selected.get('additional',()):
+                                self._launch(extra,t,wp,bp)
+                                launches+=1
                         if t['settings']['format']=='sprt':
                             snap=await self.db.call('snapshot',tid,0,1,compact=True)
                             if snap.get('sprt',{}).get('decision') in ('H0','H1') and not snap['sprt_status']['can_diagnostic_start']:

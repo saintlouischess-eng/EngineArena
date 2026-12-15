@@ -26,6 +26,8 @@ Open the verified copy and compare game counts, pairs, ratings, saved conditions
 
 ## High-throughput play
 
+In standalone round robins the scheduler can reserve several boards and their initial clocks in one transaction. It checks processor, memory and GPU limits for every game. Catch-up scheduling includes reservations already made in that group when it checks the field average. A short limit on each scheduling turn gives pause requests, backups and PGN output a chance to run even if new games finish as fast as they start.
+
 The writer groups independent moves and results into durable transactions. Each board waits for its previous move to commit before the next timed search. The worker avoids repeatedly loading large opening lists, transmitting complete engine option catalogs to live boards or recomputing every search position from scratch.
 
 Fresh engine processes remain the default. An optional two-engine CPU match mode reuses eligible processes, clears hash, sends `ucinewgame` and checks readiness. Pondering must be off. The worker retires a pair after at most 64 games per process. Unsupported or stale engines use fresh processes. Clear Hash cannot guarantee that all engine-specific state is reset. Rating identities, testing PGNs and reports distinguish this policy.

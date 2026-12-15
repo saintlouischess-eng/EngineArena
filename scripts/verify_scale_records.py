@@ -1,6 +1,6 @@
-"""Independently audit a closed two-profile scale proof without importing Arena.
+"""Independently audit a closed UCI scale proof without importing Arena.
 
-The two UCI peers must have played the supplied three-position fixture without
+The UCI peers must have played the supplied three-position fixture without
 interruptions. This checker reads the archive, PGN and SQLite formats directly.
 It neither runs an engine nor opens a workspace for writing.
 """
@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, OrderedDict
+from array import array
 from contextlib import closing, ExitStack
 from dataclasses import dataclass
 import hashlib
@@ -183,10 +184,13 @@ ORDER BY o.id
 
 
 class Audit:
-    def __init__(self, db, folder, num, reuse_allowed):
+    def __init__(self, db, folder, num, reuse_allowed, entrants):
         self.folder = folder
         self.n = num
         self.seen = bytearray(num)
+        self.entrants = entrants
+        self.legs = array('I', [0]) * (num // 2)
+        self.matchups = Counter()
         self.plans = list(expected_games())
         self.ctx = zstandard.ZstdDecompressor()
         self.totals, self.results = Counter(), Counter()
@@ -203,7 +207,8 @@ class Audit:
         (self.tid, state, total, raw), = db.execute('SELECT id,state,total,settings FROM tournaments')
         assert HEX_ID.fullmatch(self.tid) and state == 'completed' and total == num
         settings = json.loads(raw)
-        assert settings['paired'] and settings['format'] == 'match'
+        assert settings['paired'] and settings['format'] == ('match' if entrants == 2 else 'round_robin')
+        assert settings['cycles'] * entrants * (entrants - 1) == num
         assert settings['recording_mode'] == 'archive' and not settings['ponder']
         assert settings['overhead'] == settings['tolerance'] == 0
         assert bool(settings.get('reuse_engines')) == reuse_allowed
@@ -244,7 +249,17 @@ class Audit:
          end, plies, lines, omitted, wr, br, conditions, we, be, fen, selection) = row
         assert 0 <= number < self.n and not self.seen[number]
         self.seen[number] = 1
-        assert (pair, leg) == divmod(number, 2) and (white, black) == (leg, 1 - leg)
+        assert (pair, leg) == divmod(number, 2)
+        assert 0 <= white < self.entrants and 0 <= black < self.entrants and white != black
+        if self.entrants == 2:
+            assert (white, black) == (leg, 1 - leg)
+        sides = (black, white) if leg else (white, black)
+        code = 1 + self.entrants * sides[0] + sides[1]
+        if self.legs[pair]:
+            assert self.legs[pair] == code
+            self.matchups[min(sides), max(sides)] += 1
+        else:
+            self.legs[pair] = code
         assert not omitted and selection == pair % 3
         line = self.plans[selection]
         assert (fen, result, reason, plies) == (line.initial, line.result, line.reason, len(line.moves))
@@ -301,12 +316,17 @@ class Audit:
 
     def finish(self, journal):
         assert not journal.read(1)
-        assert all(self.seen) and len(self.ratings) == 2 and len(self.conditions) == 1
+        assert all(self.seen) and len(self.ratings) == self.entrants and len(self.conditions) == 1
+        assert len(set(self.ratings.values())) == self.entrants
+        assert len(self.matchups) == self.entrants * (self.entrants - 1) // 2
+        cycles = self.n // (self.entrants * (self.entrants - 1))
+        assert all(cnt == cycles for cnt in self.matchups.values())
         assert len(self.results) == 3 and all(k == self.n // 3 for k in self.results.values())
         assert self.totals['plies'] == 17 * (self.n // 3)
         for key, item in self.records.items():
             assert tuple(item) == self.archives[key][2:]
-        return dict(self.totals, pairs=self.n // 2, outcomes=dict(self.results), pgn_sha256=self.digest.hexdigest())
+        return dict(self.totals, pairs=self.n // 2, outcomes=dict(self.results), pgn_sha256=self.digest.hexdigest(),
+                    identities=self.entrants, matchups=len(self.matchups), cycles=cycles)
 
 
 def verify(folder):
@@ -322,8 +342,9 @@ def verify(folder):
     parameters = json.loads(config.read_text(encoding='utf-8'))
     settings = parameters.get('settings', parameters)
     n = parameters['games']
-    if not 6 <= n <= 100_000_000 or n % 6 or settings.get('engine_count', 2) != 2:
-        raise ValueError('Use exactly two test profiles and a multiple of six games.')
+    entrants = parameters.get('engine_count', 2)
+    if not 2 <= entrants <= 1000 or not 6 <= n <= 100_000_000 or n % 6 or n % (entrants * (entrants - 1)):
+        raise ValueError('Use whole paired cycles with a total divisible by six.')
     if settings.get('recording_mode', settings.get('recording')) != 'archive':
         raise ValueError('This verification requires full compact recording.')
     completed = json.loads(proof.read_text(encoding='utf-8'))
@@ -342,7 +363,7 @@ def verify(folder):
         db.execute('PRAGMA trusted_schema=OFF')
         db.execute('PRAGMA cache_size=-32768')
         reuse_allowed = bool(settings.get('reuse_engines', settings.get('reuse')))
-        checker = stack.enter_context(closing(Audit(db, folder, n, reuse_allowed)))
+        checker = stack.enter_context(closing(Audit(db, folder, n, reuse_allowed, entrants)))
         journal = stack.enter_context((folder / 'games.pgn').open('rb', buffering=1024 * 1024))
         for idx, row in enumerate(db.execute(OFFICIAL), 1):
             try:

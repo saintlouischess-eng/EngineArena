@@ -93,12 +93,13 @@ def begin(c,args,config):
     else:
         assert not c.api('tournaments')
         profiles=[]
-        for player in (1,2):
+        for player in range(1,config.get('engine_count',2)+1):
             p=c.api('profiles',dict(name=f'Fixture {player}',path=str(args.fixture),args=[str(player)],threads=1,
                     hash=1,extra_memory_mb=4,options={},discover=True))
             if (p.get('identity') or {}).get('name')!=f'Scale Fixture {player}':
                 raise ValueError('Run only with the compiled Engine Arena scale fixture.')
             profiles.append(p['id'])
+            if player%100==0:emit(phase='profiles',discovered=player)
         t=c.api('tournaments',dict(name=NAME,profiles=profiles,settings=config['settings'],openings=roots()))
         tid=t['id']
     info=c.api('tournaments/'+tid+'?compact=1&limit=2')
@@ -115,14 +116,20 @@ def run(args):
     worker=args.worker.resolve(strict=True)
     args.fixture=args.fixture.resolve(strict=True)
     folder=args.workspace.resolve()
-    if args.games<2 or args.games%2 or not 1<=args.boards<=128 or not .5<=args.interval<=300:
-        raise ValueError('Choose an even positive game count, 1–128 boards and a 0.5–300 second sample period')
+    if not 2<=args.engines<=1000:
+        raise ValueError('Choose between 2 and 1,000 test profiles.')
+    per_cycle=args.engines*(args.engines-1)
+    if args.games<per_cycle or args.games%per_cycle or not 1<=args.boards<=128 or not .5<=args.interval<=300:
+        raise ValueError('Choose a whole number of paired cycles, 1–128 boards and a 0.5–300 second sample period')
+    if args.engines!=2 and args.reuse:
+        raise ValueError('Process reuse is available for two-engine matches only.')
     if worker.name.lower()!='arenaworker.exe' or args.fixture.name.lower()!='scale-fixture.exe':
         raise ValueError('Expected ArenaWorker.exe and scale-fixture.exe')
     config=dict(worker_sha256=checksum(worker),fixture_sha256=checksum(args.fixture),games=args.games,settings=dict(
-         format='match',paired=True,cycles=args.games//2,concurrency=args.boards,
+         format='match' if args.engines==2 else 'round_robin',paired=True,cycles=args.games//per_cycle,concurrency=args.boards,
          recording_mode=args.recording,reuse_engines=args.reuse,retry_limit=0,overhead=0,tolerance=0,
          time_control=dict(kind='fischer',seconds=1,increment=0)))
+    if args.engines>2:config['engine_count']=args.engines
     if args.resume:
         if not (folder/MARKER).is_file() or json.loads((folder/MARKER).read_text())!=config:
             raise ValueError('Resume requires the matching test worker, fixture, workspace and configuration')
@@ -175,10 +182,18 @@ def run(args):
             time.sleep(min(1.,args.interval) if near else args.interval)
         proof=c.api('tournaments/'+tid+'/coverage?limit=2')
         assert proof['official']==args.games and proof['pairs']==args.games//2 and not proof['faults']
-        assert proof['complete_links']==1
-        estimate=c.api('rating-center?category=bullet')
-        assert estimate['total']==2 and len(estimate['items'])==2
-        assert all(entry['games']==args.games for entry in estimate['items'])
+        assert proof['complete_links']==per_cycle//2 and not proof['unmatched']
+        eligible=2*args.games//args.engines
+        assert all(p['games']==eligible and p['completed_opponents']==args.engines-1 for p in proof['entries'])
+        identities=set()
+        while len(identities)<args.engines:
+            estimate=c.api('rating-center?category=bullet&offset='+str(len(identities)))
+            assert estimate['total']==args.engines and estimate['items']
+            for entry in estimate['items']:
+                assert entry['id'] not in identities and entry['games']==eligible
+                identities.add(entry['id'])
+        assert len(identities)==args.engines
+        emit(phase='field',entrants=len(identities),rated_games_per_entrant=eligible,matchups=proof['complete_links'])
         stop=time.perf_counter()
     shutdown_seconds=time.perf_counter()-stop
     emit(phase='closed',seconds=round(shutdown_seconds,3))
@@ -208,7 +223,8 @@ def run(args):
     report=dict(**config,**results,**measures,**sizes(folder),peak_sample_rss=peak_rss,max_active=max_active,
         elapsed_seconds=elapsed,close=shutdown_seconds,reopen=reopen,idle_close=idle,
         already=already,verify_seconds=time.perf_counter()-verified,wall_seconds=time.perf_counter()-start,
-        tested_games_per_second=(args.games-already)/elapsed,pool=status['processes'],durability=metrics)
+        tested_games_per_second=(args.games-already)/elapsed,pool=status['processes'],durability=metrics,
+        rated_profiles=len(identities),matchups=proof['complete_links'],games_per_entrant=eligible)
     (folder/'verified.json').write_text(json.dumps(report,indent=2))
     emit(phase='verified',games=args.games,seconds=round(report['wall_seconds'],3),outcomes=report['outcomes'])
 
@@ -219,6 +235,7 @@ if __name__=='__main__':
     parser.add_argument('fixture',type=Path)
     parser.add_argument('workspace',type=Path)
     parser.add_argument('--games',type=int,default=600)
+    parser.add_argument('--engines',type=int,default=2,help='Distinct fixture profiles. Use N*(N-1) games per cycle.')
     parser.add_argument('--boards',type=int,default=28)
     parser.add_argument('--recording',choices=('archive','lean','classic'),default='archive')
     parser.add_argument('--interval',type=float,default=30)
