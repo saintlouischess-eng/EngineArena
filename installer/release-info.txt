@@ -1,4 +1,4 @@
-Engine Arena 1.12.11
+Engine Arena 2.0.0
 
 Recorded opening moves now count toward staged time controls. With 12
 recorded moves per side, a 40-move stage has 28 moves left for each player.

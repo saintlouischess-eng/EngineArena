@@ -115,6 +115,8 @@ def entry(profile, evidence, settings, tc, handicap=False, hardware=None, scope=
     configuration = {'options': options, 'args': profile.get('args', []), 'affinity': profile.get('affinity'),
         'move_book': profile.get('move_book') if settings.get('use_engine_books') else None,
         'limit': control(tc) if tc['kind'] in ('nodes','depth','movetime') or handicap else None}
+    if settings.get('reuse_engines'):
+        configuration['process_policy']='clear_hash_v1'
     body = {'version': version, 'sha256': sha, 'networks': sorted(n.get('sha256', '') for n in fingerprints.get('networks', [])),
         'observed_network': (evidence.get('network') or {}).get('sha256'), **configuration}
     if not sha: body['unverified_identity'] = profile.get('id') or profile.get('path') or profile.get('name')
@@ -162,6 +164,8 @@ def sync(store, g, aid, pool_id=None):
         'adaptive': s.get('format') in ('sprt','knockout','double_elimination','swiss')}
     if s.get('staged_opening_moves') and any(tc['kind']=='staged' for tc in controls):
         condition_body['staged_opening_moves'] = True
+    if s.get('reuse_engines'):
+        condition_body['process_policy']='clear_hash_v1'
     condition_key = digest(condition_body); hardware_key = digest(hardware)
     for pool in pools:
         pid = pool['id']; source = store.one('SELECT * FROM rc_sources WHERE pool=? AND tid=?', (pid,g['tid']))

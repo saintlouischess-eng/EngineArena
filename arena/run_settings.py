@@ -27,16 +27,16 @@ def initialize(store):
         db.execute(f'''CREATE TRIGGER IF NOT EXISTS run_settings_{op} AFTER {action} ON tournaments
           BEGIN
             INSERT INTO run_settings VALUES(
-              NEW.id, json_remove(NEW.settings,'$.openings'),
-              coalesce(json_array_length(NEW.settings,'$.openings'),0),randomblob(16))
+              NEW.id, json_remove(NEW.settings,'$.openings','$._opening_catalog'),
+              coalesce(json_array_length(NEW.settings,'$.openings'),json_extract(NEW.settings,'$._opening_catalog.count'),0),randomblob(16))
             ON CONFLICT(tid) DO UPDATE SET body=excluded.body,
               opening_count=excluded.opening_count,generation=excluded.generation;
           END''')
     db.execute('''CREATE TRIGGER IF NOT EXISTS run_settings_delete AFTER DELETE ON tournaments
                   BEGIN DELETE FROM run_settings WHERE tid=OLD.id; END''')
     db.execute('''INSERT INTO run_settings
-        SELECT id,json_remove(settings,'$.openings'),
-               coalesce(json_array_length(settings,'$.openings'),0),randomblob(16)
+        SELECT id,json_remove(settings,'$.openings','$._opening_catalog'),
+               coalesce(json_array_length(settings,'$.openings'),json_extract(settings,'$._opening_catalog.count'),0),randomblob(16)
           FROM tournaments t WHERE NOT EXISTS (SELECT 1 FROM run_settings s WHERE s.tid=t.id)''')
 
 
@@ -89,7 +89,9 @@ def openings(store, tid):
         pools.move_to_end(tid)
         return pools[tid][2]
     raw = store.db.execute('SELECT settings FROM tournaments WHERE id=?', (tid,)).fetchone()[0]
-    items = json.loads(raw)['openings']
+    from .opening_catalog import MARKER, PageList
+    settings=json.loads(raw)
+    items = PageList(store.db,tid,settings[MARKER]) if MARKER in settings else settings['openings']
     weight = len(raw.encode('utf-8'))
     pools.pop(tid, None)
     while pools and (len(pools) >= MAX_POOLS or sum(r[1] for r in pools.values()) + weight > POOL_BYTES):

@@ -40,6 +40,8 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
         except Exception as e:return web.json_response({'error':str(e)},status=500)
     app=web.Application(middlewares=[guard],client_max_size=64*1024*1024)
     app['db']=db;app['runner']=runner
+    from .copy_service import StorageOperation
+    storage_operation=StorageOperation(runner)
     from .player import PlayerArena
     player=PlayerArena(db,runner);app['player']=player
     from .report_jobs import ReportJobs
@@ -607,6 +609,7 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
         if runner.tasks or (runner.experiment_task and not runner.experiment_task.done()):raise ValueError('Stop active games and experiments before retrying storage recovery')
         await db.call('retry_saving');runner.error='';return web.json_response({'ok':True})
     async def shutdown(request):
+        storage_operation.stop()
         asyncio.get_running_loop().call_later(.5,lambda:app['stop'].set());return web.json_response({'ok':True})
     async def bulk_profiles(request):
         return web.json_response(await db.call('bulk_profiles',await request.json()))
@@ -646,9 +649,18 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
         return web.json_response({'ok':True})
     async def storage(request):
         from .storage import inventory,ensure_idle
-        if request.method=='GET':return web.json_response(await asyncio.to_thread(inventory,db.store))
-        if runner.storage_task and not runner.storage_task.done():raise ValueError('Storage cleanup is already in progress')
+        if request.method=='GET':
+            info=await asyncio.to_thread(inventory,db.store)
+            info['copy_suggestion']=str(db.store.folder.with_name(db.store.folder.name+'-Compact')) if db.store.folder.name else ''
+            info['last_copy']=storage_operation.last_copy
+            info['workspace_folder']=str(db.store.folder)
+            return web.json_response(info)
         body=await request.json()
+        if body.get('action')=='stop':
+            return web.json_response({'stopping':storage_operation.stop()})
+        if runner.storage_task and not runner.storage_task.done():raise ValueError('Storage cleanup is already in progress')
+        if body.get('action') in ('compact','verify'):
+            return web.json_response(await storage_operation.start(body))
         if body.get('action')=='optimize':
             async with runner.lifecycle_lock:
                 if runner.tasks or (runner.experiment_task and not runner.experiment_task.done()):raise ValueError('Stop or pause and drain all games and experiments first')
@@ -802,6 +814,7 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
     async def shutdown_reports(app):await report_jobs.close()
     app.on_shutdown.append(shutdown_reports)
     async def cleanup(app):
+        storage_operation.stop()
         await player.close()
         await report_jobs.close()
         await hardware.close()
@@ -830,7 +843,17 @@ async def main_async(args):
     finally:await server.cleanup()
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--data',default='data');parser.add_argument('--port',type=int,default=0);parser.add_argument('--token');parser.add_argument('--ready');args=parser.parse_args()
+    parser=argparse.ArgumentParser();parser.add_argument('--data',default='data');parser.add_argument('--port',type=int,default=0);parser.add_argument('--token');parser.add_argument('--ready')
+    parser.add_argument('--compact-copy',type=Path,metavar='NEW_FOLDER',
+                        help='Build a verified compact copy of a closed workspace. Never replaces the source.')
+    parser.add_argument('--copy-workers',type=int,choices=range(1,9),default=4)
+    args=parser.parse_args()
+    if args.compact_copy:
+        from .compact_copy import convert,offline_lock
+        with offline_lock(args.data):
+            convert(args.data,args.compact_copy.resolve(),workers=args.copy_workers,
+                    notify=lambda **v:print(json.dumps(v),flush=True))
+        return
     try:asyncio.run(main_async(args))
     except KeyboardInterrupt:pass
 

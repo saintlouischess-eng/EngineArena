@@ -89,7 +89,8 @@ def edit(store,tid,name,settings,revision,profiles=None,openings=None,*,keep_ope
         bind(store,tid,output)
         for table in ('participants','aggregates','rankings','ranking_meta','rating_anchors'):
             store.db.execute(f'DELETE FROM {table} WHERE tid=?',(tid,))
-        store.db.execute('UPDATE tournaments SET name=?,settings=?,total=?,setup_revision=setup_revision+1 WHERE id=?',(name,encode(s),total,tid))
+        from .opening_catalog import serialize
+        store.db.execute('UPDATE tournaments SET name=?,settings=?,total=?,setup_revision=setup_revision+1 WHERE id=?',(name,serialize(store.db,tid,s),total,tid))
         store.db.executemany('INSERT INTO participants VALUES(?,?,?)',((tid,i,encode(p)) for i,p in enumerate(profiles)))
         create(store,tid,s)
         store.db.executemany('INSERT INTO aggregates(tid,a,b) VALUES(?,?,-1)',((tid,i) for i in range(len(profiles))))

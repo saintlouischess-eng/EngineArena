@@ -78,10 +78,14 @@ def scratch_files(folder):
 
 def prune(store):
     # Only called after a new, fully verified snapshot has been published.
-    for path in snapshots(store.folder)[store.storage_settings['backup_copies']:]:path.unlink()
+    from .archive_recovery import published
+    for path in snapshots(store.folder)[store.storage_settings['backup_copies']:]:
+        path.unlink()
+        published(path,{})
 
 
 def inventory(store):
+    from .archive_recovery import files_size,archive_root,snapshot_size
     def size(path):
         try:return path.stat().st_size
         except FileNotFoundError:return 0
@@ -90,16 +94,25 @@ def inventory(store):
             'effective_backup_seconds':backup_interval(store.storage_settings,store.backup_state),
             'last_backup_seconds':store.backup_state.get('duration_seconds'),
             'database_bytes':size(store.path),'wal_bytes':size(Path(str(store.path)+'-wal')),
-            'backup_bytes':sum(size(p) for p in files),'backup_count':len(files),
+            'backup_bytes':sum(snapshot_size(p) for p in files if p.exists()),'backup_count':len(files),
+            'archive_bytes':files_size(archive_root(store.path)),
+            'archive_copied_bytes':store.backup_state.get('history_copied_bytes',0),
+            'archive_reused_bytes':store.backup_state.get('history_reused_bytes',0),
             'pgn_bytes':sum(size(store.folder/name) for name in ('games.pgn','interrupted.pgn')),
             'temporary_bytes':sum(size(p) for p in scratch_files(store.folder)),
             'free_disk_bytes':shutil.disk_usage(store.folder).free,'reclaimable_bytes':None}
-    result['total_bytes']=sum(result[k] for k in ('database_bytes','wal_bytes','backup_bytes','pgn_bytes','temporary_bytes'))
+    result['total_bytes']=sum(result[k] for k in ('database_bytes','archive_bytes','wal_bytes','backup_bytes','pgn_bytes','temporary_bytes'))
     result['forecast']=None
     # Skip SQL while maintenance is working; its state stays available immediately.
     if not result['maintenance'].get('busy'):
         with closing(sqlite3.connect(store.path.as_uri()+'?mode=ro',uri=True,timeout=1)) as db:
             db.execute('BEGIN')
+            from .game_archive import supported
+            if supported(db):
+                summary=db.execute('''SELECT count(*),coalesce(sum(attempts),0),coalesce(sum(plies),0),
+                    coalesce(sum(log_lines),0),coalesce(sum(omitted),0),coalesce(sum(moves_size),0),
+                    coalesce(sum(logs_size),0),coalesce(sum(pgn_size),0) FROM game_archives''').fetchone()
+                result['archive']=dict(zip(('files','attempts','plies','lines','omitted','move_bytes','log_bytes','pgn_bytes'),summary))
             result['reclaimable_bytes']=db.execute('PRAGMA freelist_count').fetchone()[0]*db.execute('PRAGMA page_size').fetchone()[0]
             result['legacy_logs']=bool(db.execute('SELECT 1 FROM logs LIMIT 1').fetchone())
             if not result['legacy_logs'] and db.execute("SELECT 1 FROM sqlite_schema WHERE name='log_backlog'").fetchone():
@@ -177,7 +190,8 @@ def optimize(store):
             for path in scratch_files(store.folder):path.unlink(missing_ok=True)
             store.backup_revision=-1
             files=snapshots(store.folder)
-            store._backup_progress(backup_count=len(files),total_bytes=sum(p.stat().st_size for p in files))
+            from .archive_recovery import snapshot_size
+            store._backup_progress(backup_count=len(files),total_bytes=sum(snapshot_size(p) for p in files))
         progress(store,busy=False,phase='Complete',duration_seconds=round(time.monotonic()-started,2))
         after=inventory(store)
         progress(store,after_bytes=after['total_bytes'],reclaimed_bytes=max(0,before['total_bytes']-after['total_bytes']))

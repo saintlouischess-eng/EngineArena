@@ -12,6 +12,13 @@ class StartupProgress:
     def __call__(self,phase):
         print('ARENA_STARTUP '+json.dumps({'phase':phase,'seconds':round(time.monotonic()-self.started,3)}),flush=True)
 
+    def history(self,done,total):
+        try:
+            print('ARENA_STARTUP '+json.dumps({'phase':'Verifying completed game history',
+                  'seconds':round(time.monotonic()-self.started,3),'percent':round(done*100/total,1)}),flush=True)
+        except OSError:
+            pass
+
 
 def desktop_defer_request():
     marker = os.environ.get('ENGINE_ARENA_DEFER_CHECK_FILE')

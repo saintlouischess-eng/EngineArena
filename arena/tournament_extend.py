@@ -84,8 +84,9 @@ def extend(store,tid,profiles,expected,scheduling='catch_up',*,in_transaction=Fa
             store.db.execute('INSERT INTO participants VALUES(?,?,?)',(tid,i,encode(profile)))
             store.db.execute('INSERT INTO rankings(tid,slot,seed) VALUES(?,?,?)',(tid,i,i))
             store.db.execute('INSERT INTO aggregates(tid,a,b) VALUES(?,?,-1)',(tid,i))
+        from .opening_catalog import serialize
         store.db.execute("UPDATE tournaments SET settings=?,total=?,cursor=?,state='paused',note='',started_once=1,setup_revision=setup_revision+1 WHERE id=?",
-                         (encode(s),p['total_games'],t['cursor'],tid))
+                         (serialize(store.db,tid,s),p['total_games'],t['cursor'],tid))
         # Extension is always a deliberate paused setup, including in an active queue.
         store.db.execute('UPDATE tournament_queue SET finished=0,held=1 WHERE tid=?',(tid,))
         store.db.execute('INSERT INTO report_revisions VALUES(?,1) ON CONFLICT(tid) DO UPDATE SET revision=revision+1',(tid,))

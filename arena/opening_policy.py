@@ -24,7 +24,7 @@ def reserve_ko_suite(store,t,states,round_no,stage,count):
                 old_stage=c.get('playoff_stage',0)
                 if c['phase']=='playoff' and not old_stage:
                     old_stage=next((i+1 for spans in state.get('playoffs',{}).values() for i,span in enumerate(spans) if span['start']==c['start']),1)
-                start=select(s,c['start'],r,0)['assignment']
+                start=assignment_index(s,c['start'],r,0)
                 from .knockout import round_cycles
                 width=1 if s['opening_policy']=='round' else min(c['count'],round_cycles(s,r))
                 store.db.execute('INSERT OR IGNORE INTO opening_suites VALUES(?,?,?,?,?,1)',(tid,r,old_stage,start,width))
@@ -64,8 +64,8 @@ def round_pair(index,n,fmt,cycles,candidates=1):
     return static_pair(index,n,fmt,cycles,candidates)
 
 
-def select(settings,pair_no,round_no,cycle=0,assignment=None):
-    policy=settings.get('opening_policy','legacy');items=settings['openings']
+def assignment_index(settings,pair_no,round_no,cycle=0,assignment=None):
+    policy=settings.get('opening_policy','legacy')
     if assignment is not None:index=assignment
     elif policy=='fixed':index=0
     elif policy=='round':index=round_no
@@ -75,7 +75,12 @@ def select(settings,pair_no,round_no,cycle=0,assignment=None):
             index=sum(round_cycles(settings,r) for r in range(round_no))+cycle
         else:index=round_no*settings['cycles']+cycle if settings['format'] in ('swiss','ladder','knockout','double_elimination') else round_no
     else:index=pair_no
-    index+=settings.get('event_opening_offset',0)
+    return index+settings.get('event_opening_offset',0)
+
+
+def select(settings,pair_no,round_no,cycle=0,assignment=None):
+    policy=settings.get('opening_policy','legacy');items=settings['openings']
+    index=assignment_index(settings,pair_no,round_no,cycle,assignment)
     k=index
     if settings['opening_order']=='random':k=int.from_bytes(hashlib.sha256(f"{settings['seed']}:{index}".encode()).digest()[:8],'big')
     result=items[k%len(items)]|{'seed':settings['seed'],'selection':k%len(items),'assignment':index,'opening_policy':policy,'pool_pass':index//len(items)}

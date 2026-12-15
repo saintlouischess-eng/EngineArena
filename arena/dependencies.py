@@ -3,7 +3,7 @@ import json
 from .rounds import match_key
 
 def effects(store,tid,games):
-    t=store.tournament(tid);first=min(g['round'] for g in games);states={r['round']:json.loads(r['body']) for r in store.rows('SELECT round,body FROM round_state WHERE tid=?',(tid,))};source={}
+    first=min(g['round'] for g in games);states={r['round']:json.loads(r['body']) for r in store.rows('SELECT round,body FROM round_state WHERE tid=?',(tid,))};source={}
     for g in games:
         key=match_key(g['a'],g['b']);state=states.get(g['round'],{});stage=0
         for i,span in enumerate(state.get('playoffs',{}).get(key,[])):
@@ -29,7 +29,8 @@ def invalidate_playoffs(store,tid,effect):
         for item in items:
             spans=item['spans'];key=item['match']
             for span in spans:
-                for g in store.rows('SELECT * FROM games WHERE tid=? AND invalid=0 AND pair_no>=? AND pair_no<?',(tid,span['start'],span['end'])):
+                from .replay_selection import affected_games
+                for g in affected_games(store,tid,'pair_no>=? AND pair_no<?',(span['start'],span['end'])):
                     if g['official']:store._set_official(g,None)
                     store.db.execute("UPDATE games SET invalid=1,state='invalidated' WHERE id=?",(g['id'],))
             state['chunks']=[c for c in state.get('chunks',[]) if not any(span['start']<=c['start']<span['end'] for span in spans)]
@@ -41,7 +42,7 @@ def invalidate_playoffs(store,tid,effect):
 
 def update_total(store,tid):
     from .knockout import base_pairs
-    t=store.tournament(tid);s=t['settings'];legs=2 if s['paired'] else 1
+    t=store.runtime_tournament(tid);s=t['settings'];legs=2 if s['paired'] else 1
     base=base_pairs(t['participants'],s);regular=playoffs=0
     for row in store.rows('SELECT body FROM round_state WHERE tid=?',(tid,)):
         state=json.loads(row['body'])

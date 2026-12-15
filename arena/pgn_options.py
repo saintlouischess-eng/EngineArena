@@ -6,7 +6,7 @@ STRUCTURAL=('SetUp','FEN','Variant','OpeningHistory')
 GROUPS=(
     ('Game and result',('TimeControl','Termination','TerminationDetails','PlyCount','UTCDate','UTCTime')),
     ('Opening information',('ECO','Opening','Variation','OpeningBook','BookPlyCount','OpeningPosition','OpeningSeed','OpeningPolicy','OpeningAssignment',*(side+key for side in ('White','Black') for key in ('Book','BookSHA256','BookPolicy','BookMaxPly')))),
-    ('Engine identities and resources',('WhiteEngine','BlackEngine','WhiteThreads','BlackThreads','WhiteHashMB','BlackHashMB','Ponder')),
+    ('Engine identities and resources',('WhiteEngine','BlackEngine','WhiteThreads','BlackThreads','WhiteHashMB','BlackHashMB','Ponder','ProcessPolicy','WhiteProcess','BlackProcess')),
     ('Independent engine controls',('WhiteTimeControl','BlackTimeControl','WhiteSearchControl','BlackSearchControl','OpeningClockRule')),
     ('Networks and GPU',tuple(side+key for side in ('White','Black') for key in ('Network','NetworkSHA256','Backend','GPU','GPUGroup','NNCachePositions'))),
     ('Game and attempt tracking',('TournamentId','GameId','GameNumber','AttemptId','Attempt','AttemptMode','OpeningPair','OpeningLeg','CompetitionStage','PlayoffStage','EventId','EventStage','LeagueSeason')),

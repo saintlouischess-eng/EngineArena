@@ -99,7 +99,8 @@ def collect(view, tid, settings, displayed, sessions):
             b['wins' if won else 'losses' if lost else 'draws'] += 1
             if lost and row['reason'] in FAILURES:
                 b['failures'][row['reason']] = b['failures'].get(row['reason'], 0) + 1
-        for m in view.db.execute('SELECT ply,elapsed,clocks,info FROM moves WHERE aid=? ORDER BY ply', (row['aid'],)):
+        from .game_archive import all_moves
+        for m in all_moves(view.db,row['aid']):
             side = 'white' if (m['ply'] % 2 == 1) == first_white else 'black'
             if side not in sides:
                 continue

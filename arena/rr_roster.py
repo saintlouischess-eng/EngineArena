@@ -13,6 +13,8 @@ def initialize(store):
       CREATE TABLE IF NOT EXISTS rr_revisions(tid TEXT,revision INTEGER,created REAL,body TEXT,PRIMARY KEY(tid,revision));
       CREATE TABLE IF NOT EXISTS rr_revision_games(tid TEXT,revision INTEGER,gid TEXT,aid TEXT,PRIMARY KEY(tid,revision,gid));
     ''')
+    from .roster_history import initialize as initialize_snapshots
+    initialize_snapshots(store.db)
 
 
 def archive(store,tid):
@@ -23,17 +25,25 @@ def archive(store,tid):
     body={'name':t['name'],'state':t['state'],'total':t['total'],'settings':t['settings'],
       'participants':[dict(slot=r['slot'],name=json.loads(r['profile'])['name'],withdrawn=r['slot'] in t['settings'].get('rr_withdrawn_retained',[])) for r in store.rows('SELECT slot,profile FROM participants WHERE tid=? ORDER BY slot',(tid,)) if r['slot'] in shown],
       'standings':page(store,tid,t['settings'],0,max(1,t['participants']))}
-    store.db.execute('INSERT INTO rr_revisions VALUES(?,?,?,?)',(tid,revision,time.time(),json.dumps(body)))
-    store.db.execute('INSERT INTO rr_revision_games SELECT tid,?,id,official FROM games WHERE tid=? AND invalid=0 AND official IS NOT NULL',(revision,tid))
+    policy=t['settings'].get('recording_mode','archive' if store.archive_converted else 'classic')
+    if policy!='classic':
+        from .roster_history import write
+        rows=store.db.execute('''SELECT number,id,official FROM games
+                WHERE tid=? AND invalid=0 AND official IS NOT NULL ORDER BY number''',(tid,))
+        write(store.db,tid,revision,time.time(),json.dumps(body),rows)
+    else:
+        store.db.execute('INSERT INTO rr_revisions VALUES(?,?,?,?)',(tid,revision,time.time(),json.dumps(body)))
+        store.db.execute('INSERT INTO rr_revision_games SELECT tid,?,id,official FROM games WHERE tid=? AND invalid=0 AND official IS NOT NULL',(revision,tid))
     return revision
 
 
 def history(store,tid,revision=None):
-    store.tournament(tid)
+    store.runtime_tournament(tid)
     if revision is None:return store.rows('SELECT revision,created,json_extract(body,\'$.name\') name,json_extract(body,\'$.total\') total FROM rr_revisions WHERE tid=? ORDER BY revision DESC',(tid,))
     r=store.one('SELECT * FROM rr_revisions WHERE tid=? AND revision=?',(tid,int(revision)))
     if not r:raise ValueError('Roster revision not found')
-    return dict(revision=r['revision'],created=r['created'],**json.loads(r['body']))
+    from .roster_history import full_text
+    return dict(revision=r['revision'],created=r['created'],**json.loads(full_text(store.db,tid,r['revision'],r['body'])))
 
 
 def checked(store,tid,removed,profiles,scheduling='after_existing',result_policy=None):
@@ -111,7 +121,7 @@ def change(store,tid,removed,profiles,expected,scheduling='after_existing',resul
             store.db.execute("UPDATE games SET invalid=1,state='invalidated' WHERE "+affected+' AND official IS NULL',args)
             store.db.execute("UPDATE games SET state='completed' WHERE "+affected+" AND official IS NOT NULL AND state<>'completed'",args)
         else:
-            for row in store.rows('SELECT DISTINCT pair_no FROM games WHERE '+affected,args):store._pair_delta(tid,row['pair_no'],-1)
+            for row in store.db.execute('SELECT DISTINCT pair_no FROM games WHERE '+affected,args):store._pair_delta(tid,row['pair_no'],-1)
             cursor=store.db.execute('SELECT * FROM games WHERE '+affected,args)
             while batch:=cursor.fetchmany(100):
                 for row in batch:
@@ -128,7 +138,8 @@ def change(store,tid,removed,profiles,expected,scheduling='after_existing',resul
             s['rr_withdrawn_excluded']=sorted(set(s.get('rr_withdrawn_excluded',[]))|set(affected_slots))
         if rule:=s.get('rr_admission'):
             for key in ('old_slots','new_slots'):rule[key]=[v for v in rule[key] if v in p['remaining']]
-        store.db.execute('UPDATE tournaments SET settings=?,total=?,started_once=1,setup_revision=setup_revision+1 WHERE id=?',(json.dumps(s),p['existing_schedule'],tid))
+        from .opening_catalog import serialize
+        store.db.execute('UPDATE tournaments SET settings=?,total=?,started_once=1,setup_revision=setup_revision+1 WHERE id=?',(serialize(store.db,tid,s),p['existing_schedule'],tid))
         if profiles:
             from .tournament_extend import preview as add_preview,extend
             new=add_preview(store,tid,profiles,scheduling)

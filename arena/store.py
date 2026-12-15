@@ -37,13 +37,15 @@ class Store:
     Scheduling stores a cursor plus only a small ready window. Tournament profiles
     are immutable snapshots; editing the registry never changes a running test.
     """
-    def __init__(self,folder,*,defer_maintenance=False,startup_progress=None,defer_periodic_check=None):
+    def __init__(self,folder,*,defer_maintenance=False,startup_progress=None,defer_periodic_check=None,_checking_copy=False):
         def progress(phase):
             if startup_progress:
                 try:startup_progress(phase)
                 except Exception:pass # Diagnostics must never change storage/recovery behavior.
         progress('Opening saved workspace')
         self.folder=Path(folder).resolve();self.folder.mkdir(parents=True,exist_ok=True)
+        if not _checking_copy and (self.folder/'.copy-in-progress.json').exists():
+            raise SavingError('This is an unfinished compact copy. Resume conversion from the original workspace.')
         self.path=self.folder/'arena.sqlite3';self.warning='';self.failure='';self.revision=0;self.backup_lock=threading.Lock()
         self.backup_revision=-1;self.backup_file=None;self.backup_signature=None
         self.backup_state={'phase':'waiting','percent':None,'completed_at':None,'duration_seconds':None}
@@ -62,6 +64,7 @@ class Store:
         from .clean_shutdown import consume,CHECK_INTERVAL,restore_backup_hint,verify_database
         receipt=consume(self.folder,self.path)
         self.checked_at=receipt.get('checked_at',0) if receipt else 0
+        verified_now=False
         self.db=sqlite3.connect(self.path,isolation_level=None,timeout=30)
         self.db.row_factory=sqlite3.Row
         try:
@@ -72,15 +75,22 @@ class Store:
                 progress('Checking database integrity (routine)' if request is not None else 'Checking database integrity')
                 if verify_database(self.db, request):
                     self.checked_at = now()
+                    verified_now=True
                 else:
                     progress('Routine database check deferred')
         except sqlite3.DatabaseError:
             progress('Recovering the verified backup')
             self.db.close(); self._restore()
             self.db=sqlite3.connect(self.path,isolation_level=None,timeout=30);self.db.row_factory=sqlite3.Row
-            receipt=None;self.checked_at=now()
+            receipt=None;self.checked_at=now();verified_now=True
         progress('Loading workspace tables')
+        from . import game_archive
+        game_archive.register(self.db)
         self.db.execute('PRAGMA journal_mode=WAL');self.db.execute('PRAGMA synchronous=FULL')
+        # Bound the writer's working set independently of tournament length.
+        # SQLite allocates on demand. Small readers retain the default cache.
+        self.db.execute('PRAGMA cache_size=-16384')
+        self.db.execute('PRAGMA journal_size_limit=33554432')
         self.db.execute('PRAGMA foreign_keys=ON');self.db.execute('PRAGMA busy_timeout=30000')
         self.db.executescript('''
         CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY,name TEXT NOT NULL,body TEXT NOT NULL);
@@ -129,6 +139,16 @@ class Store:
         restore_backup_hint(self,receipt)
         from .storage import initialize as initialize_storage
         initialize_storage(self)
+        game_archive.initialize(self)
+        self.archive_converted=bool(self.one("SELECT 1 FROM preferences WHERE name='archive_converted_v1'"))
+        if self.db.execute('SELECT 1 FROM game_archives LIMIT 1').fetchone():
+            from .archive_recovery import verify_open
+            progress('Verifying completed game history')
+            try:
+                verify_open(self,verified_now,getattr(startup_progress,'history',None))
+            except (OSError,sqlite3.Error) as exc:
+                self.db.close();self.lock.close()
+                raise SavingError(str(exc)) from exc
         from .adjudication import initialize as initialize_adjudication
         initialize_adjudication(self)
         from .runtime_evidence import initialize as initialize_runtime
@@ -151,7 +171,8 @@ class Store:
         initialize_edit(self)
         from .tournament_edit import upgrade_unstarted_opening_clocks
         upgrade_unstarted_opening_clocks(self)
-        from . import run_settings
+        from . import run_settings,opening_catalog
+        opening_catalog.initialize(self.db)
         run_settings.initialize(self)
         from .rr_roster import initialize as initialize_rr_roster
         initialize_rr_roster(self)
@@ -251,7 +272,11 @@ class Store:
         g['competition_label']=game_label(self.runtime_tournament(g['tid'])['settings'],g['round'],g['opening'])
         g['attempts']=self.rows('SELECT * FROM attempts WHERE gid=? ORDER BY seq',(gid,))
         for a in g['attempts']:
-            a['moves']=self.rows('SELECT * FROM moves WHERE aid=? ORDER BY ply',(a['id'],))
+            from .game_archive import all_moves, find
+            record=find(self.db,a['id'])
+            a['moves']=list(all_moves(self.db,a['id'],record))
+            if record and record.omitted:
+                a['diagnostic_lines_omitted']=record.omitted
             from .telemetry import clean
             for move in a['moves']:move['info']=encode(clean(json.loads(move['info']),move['elapsed']))
             from .log_storage import read
@@ -276,14 +301,13 @@ class Store:
     def set_concurrency(self,tid,value):
         if isinstance(value,bool) or not isinstance(value,int) or value<1:
             raise ValueError('Concurrent games must be a positive whole number')
-        t=self.tournament(tid)
+        t=self.runtime_tournament(tid)
         if t['state'] not in ('paused','running','draining'):
             raise ValueError('Concurrency can only change for an unfinished tournament')
         previous=t['settings']['concurrency']
         if value!=previous:
-            settings=t['settings']|{'concurrency':value}
             with self.tx():
-                self.db.execute('UPDATE tournaments SET settings=?,setup_revision=setup_revision+1 WHERE id=?',(encode(settings),tid))
+                self.db.execute("UPDATE tournaments SET settings=json_set(settings,'$.concurrency',?),setup_revision=setup_revision+1 WHERE id=?",(value,tid))
                 self.audit(tid,'concurrency_changed',{'before':previous,'after':value,'active':self.one("SELECT count(*) n FROM games WHERE tid=? AND state='running' AND invalid=0",(tid,))['n']})
         return {'concurrency':value,'previous':previous,'state':t['state']}
 
@@ -413,7 +437,7 @@ class Store:
         return save_position(self,*args)
 
     def prepare_tournament(self,profiles,settings,openings=None):
-        s=DEFAULTS|settings;s.pop('_custom_index',None);TimeControl.parse(s['time_control'])
+        s=DEFAULTS|settings;s.pop('_custom_index',None);s.pop('_opening_catalog',None);TimeControl.parse(s['time_control'])
         # This is a property of the saved event, so restarting an older event
         # cannot silently change the clock partway through its game sample.
         s['staged_opening_moves']=True
@@ -423,6 +447,11 @@ class Store:
         from .move_books import validate
         profiles=[dict(p,move_book=validate(self,p.get('move_book'))) for p in profiles]
         if not isinstance(s.get('use_engine_books',True),bool):raise ValueError('Engine move book switch must be true or false')
+        if not isinstance(s.get('reuse_engines',False),bool):
+            raise ValueError('Process reuse must be true or false')
+        if s.get('reuse_engines') and (s['format']!='match' or len(profiles)!=2 or s['ponder'] or
+                any(p.get('gpu_group') for p in profiles)):
+            raise ValueError('Process reuse requires a two-engine CPU match with pondering off.')
         for k in ('cycles','rounds','concurrency'):
             if not isinstance(s[k],int) or s[k]<1:raise ValueError(k+' must be a positive integer')
         for k in ('startup_timeout','readiness_timeout','hang_timeout','stop_timeout'):
@@ -466,6 +495,15 @@ class Store:
         from .knockout import base_pairs
         total=base_pairs(len(profiles),s)*(2 if s['paired'] else 1)
         if total>9223372036854775807:raise ValueError('Schedule exceeds SQLite 64-bit game numbering capacity')
+        from .game_archive import AUTO_GAMES, MODES
+        mode=s.get('recording_mode','auto')
+        if mode=='auto':
+            # Existing, already-created tournaments keep their original storage
+            # until the operator explicitly converts their workspace.
+            if total>=AUTO_GAMES or self.archive_converted:s['recording_mode']='archive'
+            else:s.pop('recording_mode',None)
+        elif mode not in MODES:
+            raise ValueError('Choose a valid game recording mode.')
         from .opening_policy import prepare
         s['openings']=prepare(s,openings or [{'fen':chess.STARTING_FEN,'name':'Initial position'}])
         for o in s['openings']:
@@ -485,7 +523,8 @@ class Store:
     def insert_tournament(self,name,prepared):
         """Caller owns transaction, so an event and its stage commit together."""
         profiles,s,total=prepared;tid=uid()
-        self.db.execute('INSERT INTO tournaments(id,name,settings,created,total) VALUES(?,?,?,?,?)',(tid,name,encode(s),now(),total))
+        from .opening_catalog import serialize
+        self.db.execute('INSERT INTO tournaments(id,name,settings,created,total) VALUES(?,?,?,?,?)',(tid,name,serialize(self.db,tid,s),now(),total))
         self.db.executemany('INSERT INTO participants VALUES(?,?,?)',((tid,i,encode(p)) for i,p in enumerate(profiles)))
         from .rankings import create as create_rankings
         create_rankings(self,tid,s)
@@ -534,7 +573,10 @@ class Store:
     def tournament(self,tid):
         t=self.one('SELECT * FROM tournaments WHERE id=?',(tid,))
         if not t:raise ValueError('Tournament not found')
-        return self._describe_tournament(t)
+        from .opening_catalog import expand
+        t=self._describe_tournament(t)
+        t['settings']=expand(self.db,tid,t['settings'])
+        return t
 
     def runtime_tournament(self,tid):
         from .run_settings import tournament
@@ -612,6 +654,10 @@ class Store:
         from .scheduling import dispatch
         return dispatch(self,tid,used,admission,scan,limit,dry_run)
 
+    def dispatch_match(self,tid,used,admission,count):
+        from .scheduling import dispatch_match
+        return dispatch_match(self,tid,used,admission,count)
+
     def claim(self,tid,gid=None):
         with self.tx():
             t=self.one('SELECT t.state,t.dependency,r.body settings FROM tournaments t JOIN run_settings r ON r.tid=t.id WHERE t.id=?',(tid,))
@@ -625,10 +671,18 @@ class Store:
             if frozen(self,tid):clause+=" AND mode='diagnostic'"
             g=self.one("SELECT * FROM games WHERE tid=? AND state='pending' AND invalid=0"+clause+' ORDER BY schedule_index,number LIMIT 1',(tid,gid) if gid is not None else (tid,))
             if not g:return None
-            aid=uid();seq=self.db.execute('SELECT coalesce(max(seq),0)+1 FROM attempts WHERE gid=?',(g['id'],)).fetchone()[0]
+            return self._claim_row(g,json.loads(g['opening']))
+
+    def _claim_row(self,g,opening,initial=None):
+        aid=uid()
+        seq=self.db.execute('SELECT coalesce(max(seq),0)+1 FROM attempts WHERE gid=?',(g['id'],)).fetchone()[0]
+        if initial is None:
             self.db.execute('INSERT INTO attempts(id,gid,seq,mode,started) VALUES(?,?,?,?,?)',(aid,g['id'],seq,g['mode'],now()))
-            self.db.execute("UPDATE games SET state='running' WHERE id=?",(g['id'],))
-        return g|{'aid':aid,'seq':seq,'opening':json.loads(g['opening'])}
+        else:
+            self.db.execute('INSERT INTO attempts(id,gid,seq,mode,started,clocks) VALUES(?,?,?,?,?,?)',
+                            (aid,g['id'],seq,g['mode'],now(),initial))
+        self.db.execute("UPDATE games SET state='running' WHERE id=?",(g['id'],))
+        return g|{'aid':aid,'seq':seq,'opening':opening}
 
     def apply_round_plan(self,plan):
         from .rounds import apply_plan
@@ -670,6 +724,15 @@ class Store:
     def record_engine_evidence(self,aid,side,body,started=None,ended=None,sid=None):
         from .runtime_evidence import write_engine
         write_engine(self,aid,side,body,started,ended,sid)
+
+    def evidence_batch(self,items):
+        from .runtime_evidence import write_engines
+        write_engines(self,items)
+
+    def starting_clocks_batch(self,items):
+        with self.tx():
+            self.db.executemany('UPDATE attempts SET clocks=? WHERE id=? AND ended IS NULL',
+                                ((encode(clocks),aid) for aid,clocks in items))
 
     def _pair_bucket(self,tid,pair_no):
         rows=self.rows('SELECT g.*,a.result FROM games g LEFT JOIN attempts a ON a.id=g.official WHERE g.tid=? AND g.pair_no=? AND g.invalid=0 ORDER BY leg',(tid,pair_no))
@@ -716,7 +779,28 @@ class Store:
         from .rating_center import sync
         sync(self,g,aid)
 
-    def finish(self,aid,result,reason,detail='',identity=None):
+    def finish_batch(self,items):
+        """Commit final clocks, transcript, official result and evidence together."""
+        from .log_storage import append
+        from .game_archive import sync_files
+        touched=set()
+        committed=[]
+        with self.tx():
+            for aid,result,reason,detail,identity,clocks,logs in items:
+                changed=self.db.execute('UPDATE attempts SET clocks=? WHERE id=? AND ended IS NULL',
+                                        (encode(clocks),aid)).rowcount
+                if changed:
+                    for lines in logs:
+                        append(self,aid,lines)
+                    self.finish(aid,result,reason,detail,identity,_batch=touched)
+                committed.append(self.one('''SELECT a.result,a.reason,a.detail,a.ended,g.official
+                    FROM attempts a JOIN games g ON g.id=a.gid WHERE a.id=?''',(aid,)))
+            # No pointer is ever committed before all corresponding bytes.
+            sync_files(touched)
+        self.export_pending()
+        return committed
+
+    def finish(self,aid,result,reason,detail='',identity=None,*,_batch=None):
         attempt=self.one('SELECT * FROM attempts WHERE id=?',(aid,))
         if not attempt or attempt['ended'] is not None:return
         if attempt['adjudication']:
@@ -724,9 +808,13 @@ class Store:
             result=decision['result'];reason='manual_adjudication';detail=decision['note']
         g=self.one('SELECT * FROM games WHERE id=?',(attempt['gid'],));t=self.runtime_tournament(g['tid']);s=t['settings']
         if result not in ('1-0','0-1','1/2-1/2','*'):raise ValueError('Invalid result')
-        with self.tx():
-            from .log_storage import pack_attempt
-            pack_attempt(self.db,aid)
+        policy=s.get('recording_mode','archive' if self.archive_converted else 'classic')
+        if _batch is not None and not self.db.in_transaction:
+            raise RuntimeError('Batch results require an active transaction')
+        with (self.tx() if _batch is None else contextlib.nullcontext()):
+            if policy=='classic':
+                from .log_storage import pack_attempt
+                pack_attempt(self.db,aid)
             self.db.execute('UPDATE attempts SET ended=?,result=?,reason=?,detail=?,identity=? WHERE id=?',(now(),result,reason,detail,encode(identity or {}),aid))
             from .reliability import delta
             delta(self,g,{'result':result,'reason':reason,'mode':attempt['mode']},attempts=1)
@@ -740,7 +828,12 @@ class Store:
                 from .sequential import observe
                 observe(self,t,g)
             self.audit(g['tid'],'attempt_finished',{'game':g['id'],'attempt':aid,'result':result,'reason':reason,'mode':attempt['mode']})
-            self.db.execute('INSERT INTO outbox(aid,stream,pgn) VALUES(?,?,?)',(aid,'interrupted' if result=='*' else 'games',self.pgn(aid)))
+            pgn=self.pgn(aid)
+            if policy!='classic':
+                from .game_archive import seal
+                seal(self,g,attempt,pgn,reason,result,policy,_batch)
+                pgn=None  # Stored exactly, in the same attempt's checked record.
+            self.db.execute('INSERT INTO outbox(aid,stream,pgn) VALUES(?,?,?)',(aid,'interrupted' if result=='*' else 'games',pgn))
 
     def pgn(self,aid):
         from .pgn_format import render_attempt
@@ -763,6 +856,7 @@ class Store:
         """
         try:
             from .deletion import rebuild_pgn
+            from .game_archive import pgn_text
             rebuild_pgn(self)
             for stream in ('games','interrupted'):
                 e=self.one('SELECT * FROM exports WHERE stream=?',(stream,)) or {'last_id':0,'offset':0}
@@ -773,7 +867,7 @@ class Store:
                 if not rows and path.exists() and path.stat().st_size==e['offset']:continue
                 with open(path,'r+b' if path.exists() else 'w+b') as f:
                     f.truncate(e['offset']);f.seek(e['offset'])
-                    for row in rows:f.write(row['pgn'].encode('utf-8'))
+                    for row in rows:f.write(pgn_text(self.db,row['aid'],row['pgn']).encode('utf-8'))
                     f.flush();os.fsync(f.fileno());offset=f.tell()
                 with self.tx():self.db.execute('INSERT OR REPLACE INTO exports VALUES(?,?,?)',(stream,rows[-1]['id'] if rows else e['last_id'],offset))
         except (OSError,sqlite3.Error) as exc:
@@ -805,24 +899,16 @@ class Store:
 
     def requeue(self,tid,ids=None,reason=None,mode='diagnostic',invalidate=False):
         if mode not in ('diagnostic','replacement'):raise ValueError('Select diagnostic or replacement replay')
-        t=self.tournament(tid)
+        t=self.runtime_tournament(tid)
         if t.get('event',{} ) and t['event']['event_state']=='running':raise ValueError('Pause and drain the whole event before changing attempts.')
         if t['state'] in ('running','draining'):raise ValueError('Pause and drain this tournament before changing attempts')
-        sql='SELECT g.* FROM games g LEFT JOIN attempts a ON a.id=g.official WHERE g.tid=? AND g.invalid=0';args=[tid]
-        if ids:
-            # Temporary selection table avoids SQLite host-parameter limits for bulk operations.
-            self.db.execute('CREATE TEMP TABLE IF NOT EXISTS selected_games(id TEXT PRIMARY KEY)');self.db.execute('DELETE FROM selected_games')
-            self.db.executemany('INSERT OR IGNORE INTO selected_games VALUES(?)',((i,) for i in ids));sql+=' AND g.id IN (SELECT id FROM selected_games)'
-        elif reason:
-            if reason=='failed':sql+=' AND (a.reason IN ('+','.join('?' for _ in FAILURES)+") OR EXISTS(SELECT 1 FROM attempts x WHERE x.gid=g.id AND x.reason='interrupted'))";args.extend(FAILURES)
-            elif reason=='interrupted':sql+=" AND EXISTS(SELECT 1 FROM attempts x WHERE x.gid=g.id AND x.reason='interrupted')"
-            else:sql+=' AND a.reason=?';args.append(reason)
-        else:raise ValueError('Select games or a failure filter')
-        games=self.rows(sql,args)
-        active=t['settings'].get('rr_active_slots')
-        if active is not None:games=[g for g in games if g['white'] in active and g['black'] in active]
-        if not games:return {'queued':0}
-        first_round=min(g['round'] for g in games)
+        from .replay_selection import selected
+        with selected(self,t,ids,reason) as games:
+            if not games:return {'queued':0}
+            return self._apply_replays(t,games,mode,invalidate)
+
+    def _apply_replays(self,t,games,mode,invalidate):
+        tid=t['id']
         from .dependencies import effects,invalidate_playoffs,update_total
         effect=effects(self,tid,games) if t['settings']['format'] in ('swiss','knockout','double_elimination','ladder') and mode=='replacement' else None
         dependent=effect is not None and bool(effect['later_rounds'] or effect['playoffs'])
@@ -835,7 +921,9 @@ class Store:
         with self.tx():
             if mode=='replacement':replacement(self,tid,invalidate,apply=True)
             if dependent:
-                for g in self.rows('SELECT * FROM games WHERE tid=? AND round>? AND invalid=0',(tid,first_round)):
+                from .replay_selection import affected_games
+                first_round=effect['first_round']
+                for g in affected_games(self,tid,'round>?',(first_round,)):
                     if g['official']:self._set_official(g,None)
                     self.db.execute("UPDATE games SET invalid=1,state='invalidated' WHERE id=?",(g['id'],))
                 from .rankings import reverse_round_byes
@@ -849,11 +937,7 @@ class Store:
                 from .sequential import invalidate
                 invalidate(self,tid)
                 self.db.execute('UPDATE tournaments SET note=? WHERE id=?',('SPRT inference invalidated by manual replacement. Standings remain current; use a new test for sequential inference.',tid))
-            queued=0
-            for g in games:
-                if self.one('SELECT invalid FROM games WHERE id=?',(g['id'],))['invalid']:continue
-                self.db.execute("UPDATE games SET state='pending',mode=? WHERE id=?",(mode,g['id']))
-                queued+=1
+            queued=games.queue(mode)
             self.db.execute("UPDATE tournaments SET state='paused' WHERE id=?",(tid,))
             self.audit(tid,'requeue',{'count':queued,'mode':mode,'invalidated_dependencies':effect if dependent else None})
         return {'queued':queued}
@@ -923,7 +1007,8 @@ class Store:
             if not force and self.backup_revision==self.revision and self.backup_file:
                 try:
                     st=self.backup_file.stat()
-                    if (st.st_size,st.st_mtime_ns)==self.backup_signature:
+                    from .archive_recovery import current_backup_valid
+                    if (st.st_size,st.st_mtime_ns)==self.backup_signature and current_backup_valid(self.backup_file):
                         self._backup_progress(phase='ready',percent=None,unchanged=True)
                         return False
                 except OSError:pass
@@ -941,6 +1026,8 @@ class Store:
         self._backup_progress(phase='copying',percent=0,unchanged=False,started_at=now())
         try:
             directory=self.folder/'backups';directory.mkdir(exist_ok=True)
+            from .archive_recovery import backup_records, published, snapshot_size, validate_folder
+            validate_folder(directory)
             choices=[directory/f'recovery-{i}.sqlite3' for i in range(self.storage_settings['backup_copies'])]
             target=min(choices,key=lambda p:p.stat().st_mtime_ns if p.exists() else 0);temporary=directory/'backup.tmp'
             # A killed process may leave a partial SQLite image here. It is not
@@ -960,6 +1047,10 @@ class Store:
                             self._backup_progress(phase='copying',percent=round(100*(total-remaining)/total,1) if total else 100)
                             last_progress=current
                     source.backup(dest,pages=256,progress=progress)
+                    # Release the pinned WAL view before checking indexes and
+                    # copying history. The private index pins exact file lengths.
+                    source.rollback()
+                    history,copied,reused=backup_records(self,dest,target)
                     self._backup_progress(phase='verifying',percent=None)
                     if dest.execute('PRAGMA integrity_check').fetchone()[0]!='ok':raise OSError('Backup integrity check failed')
                 finally:dest.close()
@@ -967,28 +1058,40 @@ class Store:
             self._backup_progress(phase='flushing',percent=None)
             with open(temporary,'r+b') as f:f.flush();os.fsync(f.fileno())
             os.replace(temporary,target)
+            published(target,history)
             from .storage import prune,snapshots
             prune(self)
             stat=target.stat();self.backup_file=target;self.backup_signature=(stat.st_size,stat.st_mtime_ns)
             self.backup_revision=revision
-            files=[p.stat().st_size for p in snapshots(self.folder)]
+            files=[snapshot_size(p) for p in snapshots(self.folder)]
             self._backup_progress(phase='ready',percent=None,completed_at=now(),duration_seconds=time.monotonic()-started,
-                                  size_bytes=stat.st_size,backup_count=len(files),total_bytes=sum(files))
+                                  size_bytes=stat.st_size+copied+reused,backup_count=len(files),total_bytes=sum(files),
+                                  history_copied_bytes=copied,history_reused_bytes=reused,archive_files=len(history))
         except (OSError,sqlite3.Error) as e:
             self._backup_progress(phase='error',percent=None,error=str(e))
             self.failure=f'Backup saving failed: {e}. Scheduling stopped.';raise SavingError(self.failure) from e
 
     def _restore(self):
+        from .archive_recovery import prepare_restore
         candidates=sorted((self.folder/'backups').glob('recovery-*.sqlite3'),key=lambda p:p.stat().st_mtime,reverse=True)
         for candidate in candidates:
             try:
-                with contextlib.closing(sqlite3.connect(candidate)) as check:
+                with contextlib.closing(sqlite3.connect(candidate.as_uri()+'?mode=ro',uri=True)) as check:
                     if check.execute('PRAGMA integrity_check').fetchone()[0]!='ok':continue
+                    prepare_restore(check,candidate,self.path)
+                # Never move the injured original out of the way until a replacement
+                # has actually been written and flushed (including on disk-full).
+                replacement=self.path.with_suffix('.restore.tmp')
+                from .deletion import discard_temporary
+                discard_temporary(replacement)
+                with candidate.open('rb') as src,replacement.open('xb') as dest:
+                    shutil.copyfileobj(src,dest,length=1024*1024)
+                    dest.flush();os.fsync(dest.fileno())
                 stamp=str(time.time_ns())
                 for suffix in ('','-wal','-shm'):
                     path=Path(str(self.path)+suffix)
                     if path.exists():os.replace(path,self.folder/(path.name+'.damaged-'+stamp))
-                shutil.copy2(candidate,self.path)
+                os.replace(replacement,self.path)
                 from .report_cache import clear
                 clear(self.folder)
                 self.warning=f'Restored verified backup {candidate.name} from {time.ctime(candidate.stat().st_mtime)} after database corruption. Damaged files retained. Results newer than this backup may be unavailable; inspect before resuming.'
@@ -1003,6 +1106,7 @@ class Store:
                 stat=self.backup_file.stat()
                 current_backup=(stat.st_size,stat.st_mtime_ns)==self.backup_signature
             except OSError:current_backup=False
+        self.schema_version=self.db.execute('PRAGMA schema_version').fetchone()[0]
         self.db.close()
         from .clean_shutdown import save
         try:save(self,current_backup)

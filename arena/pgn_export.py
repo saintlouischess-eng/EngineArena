@@ -1,5 +1,6 @@
 """Bounded PGN downloads from immutable records in a consistent WAL snapshot."""
 import asyncio
+from itertools import islice
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import sqlite3
@@ -20,8 +21,12 @@ class OfficialPgnReader:
                 import json
                 saved=self.db.execute('SELECT body FROM rr_revisions WHERE tid=? AND revision=?',(tid,int(roster_revision))).fetchone()
                 if not saved:raise ValueError('Roster revision not found')
-                body=json.loads(saved[0]);self.context.settings=body['settings'];self.context.name=body['name']
-                self.cursor=self.db.execute('SELECT a.aid FROM rr_revision_games a JOIN games g ON g.id=a.gid WHERE a.tid=? AND a.revision=? ORDER BY g.number',(tid,int(roster_revision)))
+                from .roster_history import full_text,game_rows
+                body=json.loads(full_text(self.db,tid,int(roster_revision),saved[0]))
+                self.context.settings=body['settings'];self.context.name=body['name']
+                self.context.settings.pop('openings',None)
+                self.context.settings.pop('rr_extensions',None)
+                self.cursor=((aid,) for _,_,aid in game_rows(self.db,tid,int(roster_revision),saved[0]))
             else:
                 self.cursor=self.db.execute('''SELECT official FROM games
                     WHERE tid=? AND invalid=0 AND official IS NOT NULL ORDER BY number''',(tid,))
@@ -30,7 +35,7 @@ class OfficialPgnReader:
 
     def chunk(self):
         return ''.join(render_attempt(self.db,r[0],self.style,self.perspective,self.annotations,self.context,export_options=self.export_options)
-                       for r in self.cursor.fetchmany(16)).encode('utf-8')
+                       for r in islice(self.cursor,16)).encode('utf-8')
 
     def close(self):self.db.close()
 

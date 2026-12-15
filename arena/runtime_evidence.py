@@ -36,13 +36,18 @@ def system_snapshot():
         'gpu_note':note}
 
 
-def write_engine(store,aid,side,body,started,ended,sid=None):
-    encoded=json.dumps(body,sort_keys=True,separators=(',',':'),ensure_ascii=False)
-    key=hashlib.sha256(encoded.encode()).hexdigest()
+def write_engines(store,rows):
     with store.tx():
-        if sid:store.db.execute('INSERT OR IGNORE INTO run_attempts VALUES(?,?)',(aid,sid))
-        store.db.execute('INSERT OR IGNORE INTO engine_evidence VALUES(?,?)',(key,encoded))
-        store.db.execute('INSERT OR REPLACE INTO attempt_engines VALUES(?,?,?,?,?)',(aid,side,key,started,ended))
+        for aid,side,body,started,ended,sid in rows:
+            encoded=json.dumps(body,sort_keys=True,separators=(',',':'),ensure_ascii=False)
+            key=hashlib.sha256(encoded.encode()).hexdigest()
+            if sid:store.db.execute('INSERT OR IGNORE INTO run_attempts VALUES(?,?)',(aid,sid))
+            store.db.execute('INSERT OR IGNORE INTO engine_evidence VALUES(?,?)',(key,encoded))
+            store.db.execute('INSERT OR REPLACE INTO attempt_engines VALUES(?,?,?,?,?)',(aid,side,key,started,ended))
+
+
+def write_engine(store,aid,side,body,started,ended,sid=None):
+    write_engines(store,[(aid,side,body,started,ended,sid)])
 
 
 def observe_line(body,line):
@@ -113,7 +118,10 @@ class EngineRecorder:
             body['identity']=dict(e.identity)
             if self.network and self.hashed==body.get('network_file'):body['network']=self.network
             # Commit the observed filename before the potentially slow file read.
-            await self.db.call('record_engine_evidence',self.aid,self.side,body,e.process_started,e.process_ended,self.sid)
+            if hasattr(self.db,'evidence_commits'):
+                await self.db.evidence_commits.save(self.aid,self.side,body,e.process_started,e.process_ended,self.sid)
+            else:
+                await self.db.call('record_engine_evidence',self.aid,self.side,body,e.process_started,e.process_ended,self.sid)
             value=body.get('network_file')
             if value and value!=self.hashed:
                 self.hashed=value

@@ -47,7 +47,8 @@ def append(store,aid,lines):
     if not lines:return
     if not hasattr(store,'log_sequence'):
         store.log_sequence=max(store.db.execute('SELECT coalesce(max(id),0) FROM logs').fetchone()[0],
-                               store.db.execute('SELECT coalesce(max(last_id),0) FROM log_blocks').fetchone()[0])
+                               store.db.execute('SELECT coalesce(max(last_id),0) FROM log_blocks').fetchone()[0],
+                               store.db.execute('SELECT coalesce(max(last_log),0) FROM game_archives').fetchone()[0])
     stamp=time.time()
     for start in range(0,len(lines),512):
         rows=[]
@@ -65,6 +66,11 @@ def read(db,aid,limit=300,descending=True):
         for block in db.execute(f'SELECT body FROM log_blocks WHERE aid=? ORDER BY id {order}',(aid,)):
             values=json.loads(zlib.decompress(block[0]));rows.extend(values);count+=len(values)
             if count>=limit:break
+    from .game_archive import find
+    record=find(db,aid)
+    if record and record.lines:
+        from itertools import islice
+        rows.extend(islice(record.logs(reverse=descending),limit))
     rows.sort(key=lambda r:r[0],reverse=descending)
     return [{'line':r[1],'created':r[2]} for r in rows[:limit]]
 

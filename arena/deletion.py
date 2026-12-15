@@ -87,6 +87,9 @@ def purge(db,ids,event_ids=(),keep_ratings=()):
         if table in tables:db.execute(f'DELETE FROM {table} WHERE aid IN (SELECT id FROM deleted_attempts)')
     if 'engine_evidence' in tables:
         db.execute('DELETE FROM engine_evidence WHERE id NOT IN (SELECT evidence FROM attempt_engines)')
+    if 'game_records' in tables:
+        db.execute('DELETE FROM game_records WHERE aid IN (SELECT id FROM deleted_attempts)')
+        db.execute('DELETE FROM game_archives WHERE tid IN (SELECT id FROM deleted_tournaments)')
     for table in ('moves','logs','outbox'):
         db.execute(f'DELETE FROM {table} WHERE aid IN (SELECT id FROM deleted_attempts)')
     if 'log_blocks' in tables:db.execute('DELETE FROM log_blocks WHERE aid IN (SELECT id FROM deleted_attempts)')
@@ -95,7 +98,7 @@ def purge(db,ids,event_ids=(),keep_ratings=()):
     db.execute('DELETE FROM games WHERE id IN (SELECT id FROM deleted_games)')
     tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     for table in ('participants','aggregates','engine_failures','audit','round_state','game_counts','rankings','ranking_meta',
-                  'sequential_state','sequential_samples','rating_anchors','report_revisions','run_sessions','opening_suites','tournament_queue','pgn_links','pgn_changes','activity_spans','rr_revisions','rr_revision_games'):
+                  'sequential_state','sequential_samples','rating_anchors','report_revisions','run_sessions','opening_suites','tournament_queue','pgn_links','pgn_changes','activity_spans','rr_revisions','rr_revision_games','rr_pages','rr_payloads'):
         if table in tables:db.execute(f'DELETE FROM {table} WHERE tid IN (SELECT id FROM deleted_tournaments)')
     if 'event_children' in tables:
         db.execute('DELETE FROM event_children WHERE tid IN (SELECT id FROM deleted_tournaments)')
@@ -115,15 +118,18 @@ def purge(db,ids,event_ids=(),keep_ratings=()):
 
 def rebuild_pgn(store):
     """Replace whole streams atomically; a durable marker survives rename/commit gaps."""
+    from .game_archive import pgn_text
     for row in store.rows('SELECT stream FROM pgn_rebuild'):
         stream=row['stream']
         if stream not in ('games','interrupted'):raise ValueError('Unknown PGN stream')
         path=store.folder/(stream+'.pgn');temporary=store.folder/(stream+'.pgn.rebuild')
         last=0
         with temporary.open('wb') as f:
-            cursor=store.db.execute('SELECT id,pgn FROM outbox WHERE stream=? ORDER BY id',(stream,))
+            cursor=store.db.execute('SELECT id,aid,pgn FROM outbox WHERE stream=? ORDER BY id',(stream,))
             while rows:=cursor.fetchmany(64):
-                for entry in rows:f.write(entry['pgn'].encode('utf-8'));last=entry['id']
+                for entry in rows:
+                    f.write(pgn_text(store.db,entry['aid'],entry['pgn']).encode('utf-8'))
+                    last=entry['id']
             offset=f.tell();f.flush();os.fsync(f.fileno())
         os.replace(temporary,path)
         with store.tx():
@@ -172,6 +178,8 @@ def apply_pending(store):
                 with temporary.open('r+b') as f:f.flush();os.fsync(f.fileno())
                 os.utime(temporary,ns=(stamp.st_atime_ns,stamp.st_mtime_ns));os.replace(temporary,path)
             discard_temporary(store.folder/'backups'/'backup.tmp')
+            from .archive_recovery import forget_deleted,snapshot_size
+            forget_deleted(store,ids)
             rebuild_pgn(store)
             if store.one("SELECT 1 FROM storage_jobs WHERE name='delete'"):
                 finish_record_cleanup(store,'delete')
@@ -179,7 +187,7 @@ def apply_pending(store):
             # only after scrubbed replacements and main cleanup succeed.
             for path in scratch_files(store.folder):path.unlink(missing_ok=True)
             files=list((store.folder/'backups').glob('recovery-*.sqlite3'))
-            store._backup_progress(backup_count=len(files),total_bytes=sum(p.stat().st_size for p in files))
+            store._backup_progress(backup_count=len(files),total_bytes=sum(snapshot_size(p) for p in files))
             progress(store,busy=False,phase='Complete')
     except (OSError,sqlite3.Error,SavingError) as exc:
         progress(store,busy=False,phase='Failed',error=str(exc))

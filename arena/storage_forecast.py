@@ -12,12 +12,13 @@ def project(usage, *, used_database_bytes, completed, remaining, conditional=Fal
     deliberately labelled an estimate, not a per-engine prediction or quota.
     """
     sampled = completed >= MIN_SAMPLE
-    db_rate = used_database_bytes / completed if sampled else None
+    history = usage.get('archive_bytes',0)
+    db_rate = (used_database_bytes+history) / completed if sampled else None
     pgn_rate = usage['pgn_bytes'] / completed if sampled else None
-    database = max(usage['database_bytes'], used_database_bytes)
+    database = max(usage['database_bytes'], used_database_bytes)+history
     if sampled:
         # Reusable pages can absorb growth without enlarging the physical file.
-        database = max(database, math.ceil(used_database_bytes + db_rate * remaining))
+        database = max(database, math.ceil(used_database_bytes + history + db_rate * remaining))
     backups = database * usage['settings']['backup_copies']
     pgn = usage['pgn_bytes'] + (math.ceil(pgn_rate * remaining) if sampled else 0)
     total = database + backups + pgn + usage['wal_bytes'] + usage['temporary_bytes']

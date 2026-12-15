@@ -20,6 +20,54 @@ def no_more_capacity(new,old):
             and all(new['gpu'].get(group,0)>=count for group,count in old['gpu'].items()))
 
 
+def dispatch_match(store,tid,used,admission,count):
+    """A two-engine match has the same resource cost in both colours.
+
+    Fetch an ordered, bounded group in one transaction. This fast path
+    does not participate in queue sharing or adaptive scheduling.
+    """
+    import chess
+    import json
+    from .store import encode
+    from .openings import tournament_clocks
+    if count<=0:
+        return [],''
+    t=store.runtime_tournament(tid)
+    settings=t['settings']
+    if settings['format']!='match' or t['slot_count']!=2:
+        raise ValueError('Match reservations require exactly two players')
+    if t['state']!='running' or t['dependency']:
+        return [],''
+    profiles=[store.participant(tid,i) for i in range(2)]
+    cost=game_cost(*profiles,settings['ponder'])
+    rows=store.rows("""SELECT * FROM games WHERE tid=? AND state='pending' AND invalid=0
+                    ORDER BY schedule_index,number LIMIT ?""",(tid,min(count,32)))
+    occupied=dict(used,gpu=dict(used['gpu']))
+    choices=[]
+    reason=''
+    for row in rows:
+        allowed,reason=fits(cost,occupied,admission)
+        if not allowed:
+            break
+        wp,bp=profiles[row['white']],profiles[row['black']]
+        opening=json.loads(row['opening'])
+        clocks=tournament_clocks(settings,opening,wp,bp)
+        initial=encode({side:clocks[color].snapshot()|{'elapsed':0}
+                        for side,color in (('white',chess.WHITE),('black',chess.BLACK))})
+        choices.append((row,wp,bp,opening,initial))
+        occupied['threads']+=cost['threads']
+        occupied['memory_mb']+=cost['memory_mb']
+        for k,n in cost['gpu'].items():
+            occupied['gpu'][k]=occupied['gpu'].get(k,0)+n
+    batch=[]
+    if choices:
+        with store.tx():
+            for row,wp,bp,opening,initial in choices:
+                game=store._claim_row(row,opening,initial)
+                batch.append((game|{'starting_clocks_saved':True},wp,bp))
+    return batch,reason
+
+
 def dispatch(store,tid,used,admission,scan=None,limit=256,dry_run=False):
     t=store.runtime_tournament(tid);s=t['settings'];legs=2 if s['paired'] else 1
     empty={'game':None,'scan':None,'exhausted':True,'reason':''}

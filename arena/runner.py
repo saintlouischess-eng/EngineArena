@@ -16,7 +16,12 @@ from .search_history import SearchHistory,white_info
 class Database:
     """One database actor; fsync/PGN/backup never block the chess event loop."""
     def __init__(self):
-        self.executor=ThreadPoolExecutor(max_workers=1,thread_name_prefix='DurableStore');self.store=None;self.pending_moves=[];self.flusher=None
+        self.executor=ThreadPoolExecutor(max_workers=1,thread_name_prefix='DurableStore');self.store=None
+        from .durable_batch import DurableBatch
+        self.move_commits=DurableBatch(self,'move_batch',delay=.001)
+        self.result_commits=DurableBatch(self,'finish_batch',limit=16)
+        self.evidence_commits=DurableBatch(self,'evidence_batch')
+        self.start_commits=DurableBatch(self,'starting_clocks_batch')
         self.backup_executor=ThreadPoolExecutor(max_workers=1,thread_name_prefix='RecoveryBackup')
     async def open(self,folder,*,defer_maintenance=False,startup_progress=None,defer_periodic_check=None):
         open_store = functools.partial(Store, folder, defer_maintenance=defer_maintenance,
@@ -36,28 +41,17 @@ class Database:
         return result
     async def close(self):
         # Drain cancelled/background backup requests before releasing writer.lock.
+        await asyncio.gather(*(queue.drain() for queue in (
+            self.move_commits,self.result_commits,self.evidence_commits,self.start_commits)))
         await asyncio.get_running_loop().run_in_executor(self.backup_executor,lambda:None)
         await self.call('close');self.executor.shutdown();self.backup_executor.shutdown()
 
     async def save_move(self,*args):
-        future=asyncio.get_running_loop().create_future();self.pending_moves.append((args,future))
-        if self.flusher is None or self.flusher.done():self.flusher=asyncio.create_task(self._flush_moves())
-        try:await asyncio.shield(future)
-        except asyncio.CancelledError:
-            await future
-            raise
+        await self.move_commits.save(*args)
 
-    async def _flush_moves(self):
-        while self.pending_moves:
-            await asyncio.sleep(.002)
-            batch=self.pending_moves;self.pending_moves=[]
-            try:
-                await self.call('move_batch',[args for args,_ in batch])
-                for _,f in batch:
-                    if not f.done():f.set_result(None)
-            except Exception as e:
-                for _,f in batch:
-                    if not f.done():f.set_exception(e)
+    def metrics(self):
+        return {'moves':self.move_commits.status(),'results':self.result_commits.status(),
+                'evidence':self.evidence_commits.status(),'starts':self.start_commits.status()}
 
 class Runner:
     def __init__(self,db):
@@ -68,6 +62,9 @@ class Runner:
         self.lifecycle_lock=asyncio.Lock();self.maintenance=False
         self.storage_task=None;self.backup_requested=False
         self.admission_scans={};self.resource_probes={}
+        self.slot_free=asyncio.Event()
+        from .engine_pool import MatchPool
+        self.pool=MatchPool()
         self.search_histories={};self.external_resources={}
         from .shared_scheduler import FairShare
         self.fair_share=FairShare();self.scheduling_status={}
@@ -83,8 +80,11 @@ class Runner:
             self.storage_task=asyncio.create_task(self._finish_startup())
         self.scheduler=asyncio.create_task(self._schedule())
 
-    def resource_usage(self):
-        return usage([*self.live.values(),*self.external_resources.values()])
+    def resource_usage(self,*,reserve_for_match=False):
+        # Idle processes still occupy memory. The same two match profiles can
+        # replace them one-for-one, every other consumer must reserve the cost.
+        held=[] if reserve_for_match else self.pool.cost()
+        return usage([*self.live.values(),*self.external_resources.values(),*held])
 
     async def _finish_startup(self):
         from .storage import progress
@@ -103,8 +103,12 @@ class Runner:
 
     async def _schedule(self):
         while not self.closed:
+            self.slot_free.clear()
             try:
                 async with self.lifecycle_lock:
+                    if self.maintenance:
+                        await asyncio.sleep(.05)
+                        continue
                     await self.db.call('export_pending')
                     await self.db.call('activity_call','observe',{v['tid'] for v in self.live.values()})
                     if self.backup_task and self.backup_task.done():
@@ -115,6 +119,7 @@ class Runner:
                         self.backup_requested=False
                         self.backup_task=asyncio.create_task(self.db.call('backup',force=False))
                     if self.error or self.db.store.failure:
+                        await self.pool.activate(None)
                         try:
                             await self.db.call('queue_call','hold','Worker or saving failure. Resolve the error before resuming the queue.')
                             await self.db.call('event_call','hold','Worker or saving failure. Resolve the error before resuming the event.')
@@ -123,6 +128,7 @@ class Runner:
                     await self.db.call('event_call','tick',{v['tid'] for v in self.live.values()},bool(self.experiment_task and not self.experiment_task.done()))
                     await self.db.call('queue_call','tick',{v['tid'] for v in self.live.values()},bool(self.experiment_task and not self.experiment_task.done()))
                     if self.experiment_task and not self.experiment_task.done():
+                        await self.pool.activate(None)
                         await asyncio.sleep(.1);continue
                     if self.experiment_task and self.experiment_task.done():
                         if not self.experiment_task.cancelled() and self.experiment_task.exception():raise self.experiment_task.exception()
@@ -131,6 +137,9 @@ class Runner:
                     await self.runtime.update({v['id'] for v in tournaments},{v['tid'] for v in self.live.values()})
                     event_schedule=await self.db.call('event_call','scheduling')
                     shared=(event_schedule['execution_mode']=='parallel') if event_schedule else self.db.store.queue_status.get('execution_mode')=='parallel'
+                    if (shared or self.external_resources or len(tournaments)!=1 or
+                        tournaments[0]['state']!='running' or tournaments[0]['id']!=self.pool.tid):
+                        await self.pool.activate(None)
                     if shared:await self._schedule_shared(event_schedule)
                     for item in ([] if shared else tournaments):
                         tid=item['id'];t=await self.db.call('runtime_tournament',tid)
@@ -151,7 +160,20 @@ class Runner:
                             plan=await asyncio.to_thread(build_plan,pairing)
                             await self.db.call('apply_round_plan',plan)
                             await self.db.call('fill_queue',tid,max(4,budget*2),True)
-                        while len(self.tasks)<budget:
+                        simple_match=t['settings']['format']=='match' and t['slot_count']==2
+                        if (simple_match and t['settings'].get('reuse_engines') and
+                                len(tournaments)==1 and not self.external_resources):
+                            await self.pool.activate(tid)
+                        if simple_match and len(self.tasks)<budget:
+                            used=self.resource_usage(reserve_for_match=self.pool.tid==tid)
+                            batch,why=await self.db.call('dispatch_match',tid,used,admission,budget-len(self.tasks))
+                            for g,wp,bp in batch:
+                                self._launch(g,t,wp,bp)
+                            if why and not batch and not self.tasks and not used['threads'] and not used['memory_mb'] and not used['gpu']:
+                                await self.db.call('execute',"UPDATE tournaments SET state='paused',note=? WHERE id=?",('No remaining game fits the resource budgets: '+why+'. Adjust profile resources or tournament budgets.',tid))
+                            if not batch and self.pool.idle:
+                                await self.pool.clear()
+                        while not simple_match and len(self.tasks)<budget:
                             used=self.resource_usage()
                             selected=await self.db.call('dispatch',tid,used,admission,self.admission_scans.get(tid))
                             self.admission_scans[tid]=selected['scan']
@@ -184,7 +206,10 @@ class Runner:
                                 self.experiment_id=experiment['id'];self.experiment_task=asyncio.create_task(execute(self.db,case))
             except asyncio.CancelledError:break
             except Exception as e:self.error=str(e)
-            await asyncio.sleep(.1)
+            try:
+                await asyncio.wait_for(self.slot_free.wait(),.1)
+            except asyncio.TimeoutError:
+                pass
 
     def _launch(self,g,t,wp,bp):
         self.live[g['aid']]={'tid':t['id'],'tournament_name':t['name'],'game':g['id'],'number':g['number'],
@@ -280,13 +305,29 @@ class Runner:
 
     def _done(self,aid,task):
         self.tasks.pop(aid,None);self.live.pop(aid,None)
+        self.slot_free.set()
         self.search_histories.pop(aid,None)
         if not task.cancelled() and task.exception():self.error=str(task.exception())
 
     async def _game(self,g,t):
-        aid=g['aid'];s=t['settings'];white=await self.db.call('participant',g['tid'],g['white']);black=await self.db.call('participant',g['tid'],g['black'])
+        lease={'engines':{},'keep':False,'closed':False}
+        try:
+            await self._play_game(g,t,lease)
+        finally:
+            engines=lease['engines']
+            if lease['keep'] and self.pool.enabled(g,t) and not self.closed and not self.error:
+                self.pool.put(g,engines,self.live[g['aid']]['resource_cost'])
+            elif not lease['closed'] and engines:
+                from .engine_pool import close_engines
+                await close_engines(engines.values())
+
+    async def _play_game(self,g,t,lease):
+        aid=g['aid'];s=t['settings']
+        participants=self.live.get(aid,{})
+        white=participants.get('white') or await self.db.call('participant',g['tid'],g['white'])
+        black=participants.get('black') or await self.db.call('participant',g['tid'],g['black'])
         from .knockout import game_label
-        profiles={chess.WHITE:white,chess.BLACK:black};engines={};clocks=tournament_clocks(s,g['opening'],white,black)
+        profiles={chess.WHITE:white,chess.BLACK:black};engines=lease['engines'];clocks=tournament_clocks(s,g['opening'],white,black)
         board=chess.Board(g['opening']['fen'],chess960=s['chess960']);result='*';reason='interrupted';detail='';identity={};tablebase=None;turn=board.turn;save_failed=False;referee_notes=set()
         elapsed_by_side={}
         from .crown_marks import opening_marks
@@ -297,12 +338,39 @@ class Runner:
         view.update(clocks=clock_snapshot(),clock_active=None,last_move_seconds=elapsed_by_side,searches={},competition_label=game_label(s,g['round'],g['opening']),crown_squares=crown_marks.snapshot(),knight_facings=crown_marks.knight_snapshot(),captured=crown_marks.capture_snapshot())
         self.search_histories[aid]={}
         try:
-            await self.db.call('execute','UPDATE attempts SET clocks=? WHERE id=?',(__import__('json').dumps(clock_snapshot()),aid))
+            if not g.get('starting_clocks_saved'):
+                await self.db.start_commits.save(aid,clock_snapshot())
+            engines.update(await self.pool.take(g,t,profiles))
             for color in (chess.WHITE,chess.BLACK):
                 from .runtime_evidence import EngineRecorder
-                turn=color;e=UciEngine(profiles[color],s);engines[color]=e
+                turn=color
+                e=engines.get(color)
+                if e is not None:
+                    from .engine_pool import reset
+                    try:
+                        await reset(e,s)
+                        self.pool.reused+=1
+                    except EngineFailure as exc:
+                        if exc.reason=='configuration_changed':
+                            raise
+                        # A stale resident process does not lose a new game.
+                        # Fall back to the same fresh-start path as a new match.
+                        self.pool.fallbacks+=1
+                        await e.close()
+                        e=None
+                fresh=e is None
+                if fresh:
+                    e=UciEngine(profiles[color],s)
+                    engines[color]=e
+                    self.pool.fresh+=1
+                    if s.get('reuse_engines'):
+                        e.runtime.update(process_policy='clear_hash',process_reused=False)
                 recorder=EngineRecorder(self.db,aid,'white' if color else 'black',e,self.runtime.sessions.get(g['tid'],{}).get('id'));recorders.append(recorder);e.runtime_hook=recorder.changed
-                await e.start();identity['white' if color else 'black']=e.identity
+                if fresh:
+                    await e.start()
+                else:
+                    recorder.changed()
+                identity['white' if color else 'black']=dict(e.identity)
                 def telemetry(info,color=color,engine=e):
                     view=self.live.get(aid)
                     if view and view.get('status')==('White thinking' if color else 'Black thinking') and engine.info_position==view.get('fen'):
@@ -395,17 +463,24 @@ class Runner:
                     delay=clock.tc.delay if clock.tc.kind in ('delay','bronstein') else 0
                     clock.remaining=max(0,clock.remaining-max(0,elapsed+s['overhead']-delay))
             view.update(clock_active=None,status='Finishing',clocks=clock_snapshot())
-            await asyncio.gather(*(e.close() for e in engines.values()),return_exceptions=True)
+            keep=not save_failed and self.pool.reusable(g,t,engines,result,reason)
+            if not keep:
+                await asyncio.gather(*(e.close() for e in engines.values()),return_exceptions=True)
+                lease['closed']=True
             if tablebase:tablebase.close()
             captured=await asyncio.gather(*(recorder.close() for recorder in recorders),return_exceptions=True)
+            # Bound the lifetime of per-game references and process handles.
+            for engine in engines.values():
+                engine.info_hook=None
+                engine.runtime_hook=None
             for error in captured:
                 if isinstance(error,BaseException):save_failed=True;self.error='Saving engine runtime evidence failed: '+str(error)
             if not save_failed:
-                await self.db.call('execute','UPDATE attempts SET clocks=? WHERE id=?',(__import__('json').dumps(clock_snapshot()),aid))
-                for e in engines.values():await self.db.call('log',aid,list(e.log))
-                await self.db.call('finish',aid,result,reason,detail,identity);await self.db.call('export_pending');self.completed+=1
-                committed=await self.db.call('one','SELECT a.result,a.reason,a.detail,a.ended,g.official FROM attempts a JOIN games g ON g.id=a.gid WHERE a.id=?',(aid,))
+                committed=await self.db.result_commits.save(aid,result,reason,detail,identity,clock_snapshot(),
+                                                          [list(e.log) for e in engines.values()])
+                self.completed+=1
                 if committed and committed['ended'] is not None:
+                    lease['keep']=keep and committed['reason']==reason
                     keys=('tid','game','number','fen','last_move','san','ply','clocks','crown_squares','knight_facings','captured','competition_label','claim_draws')
                     final={k:view[k] for k in keys if k in view}
                     final.update(attempt=aid,white={k:profiles[chess.WHITE].get(k) for k in ('id','name')},black={k:profiles[chess.BLACK].get(k) for k in ('id','name')},result=committed['result'],reason=committed['reason'],detail=committed['detail'],ended=committed['ended'],official=committed['official']==aid,clock_active=None,searches={},status=committed['result']+' · '+committed['reason'].replace('_',' '))
@@ -413,6 +488,8 @@ class Runner:
 
     async def pause(self,tid,cancel=False):
         await self.db.call('set_state',tid,'draining')
+        if self.pool.tid==tid:
+            await self.pool.activate(None)
         if cancel:
             tasks=[self.tasks[aid] for aid,v in self.live.items() if v['tid']==tid]
             for task in tasks:task.cancel()
@@ -447,6 +524,8 @@ class Runner:
             if self.maintenance:raise ValueError('Storage maintenance is in progress')
             if self.db.store.failure:raise SavingError(self.db.store.failure)
             result=await self.db.call('set_concurrency',tid,value)
+            if self.pool.tid==tid:
+                await self.pool.activate(None)
             return result|{'active':sum(v['tid']==tid for v in self.live.values())}
 
     def search_detail(self,aid,side):
@@ -469,8 +548,10 @@ class Runner:
             item=dict(v);item['attempt']=aid;item['search_elapsed']=max(0,time.monotonic()-v['search_started']) if 'search_started' in v else 0;views.append(item)
         return {'live':views,'recent_finished':list(self.recent_finished),'scheduling':{'used':self.resource_usage(),'waiting':dict(self.scheduling_status)},'player_active':bool(self.external_resources),'maintenance':self.maintenance,'error':self.error or self.db.store.failure,'cpu_percent':cpu,
           'memory_used_gb':round(memory.used/2**30,2),'memory_available_gb':round(memory.available/2**30,2),'logical_cpus':psutil.cpu_count(),
-          'active_games':len(self.tasks),'max_active_games':self.max_active,'engine_process_bound':2*len(self.tasks),
+          'active_games':len(self.tasks),'max_active_games':self.max_active,'engine_process_bound':2*(len(self.tasks)+len(self.pool.idle)),
+          'processes':self.pool.status(),
           'games_finished':self.completed,'uptime':time.monotonic()-self.started,'pgn_outputs':list(self.pgn_outputs.status.values()),
+          'durability':self.db.metrics(),
           'backup':dict(self.db.store.backup_state)|{'retention':self.db.store.storage_settings['backup_copies'],'minimum_minutes':self.db.store.storage_settings['backup_minutes']}}
 
     async def delete_tournament(self,tid,name,keep_ratings=True):
@@ -527,6 +608,7 @@ class Runner:
             self.experiment_task.cancel();await asyncio.gather(self.experiment_task,return_exceptions=True)
         for task in list(self.tasks.values()):task.cancel()
         await asyncio.gather(*list(self.tasks.values()),return_exceptions=True)
+        await self.pool.activate(None)
         try:
             await self.runtime.close()
             await self.db.call('activity_call','close')

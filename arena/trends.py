@@ -68,9 +68,12 @@ def game_series(path,tid,number,limit=600):
         if not g:raise ValueError('This game has not been scheduled yet')
         a=db.execute('SELECT * FROM attempts WHERE gid=? ORDER BY seq DESC LIMIT 1',(g['id'],)).fetchone()
         if not a:return {'number':number,'points':[],'note':'No attempt has started','stride':1,'moves':0,'names':{}}
-        total=db.execute('SELECT count(*) FROM moves WHERE aid=?',(a['id'],)).fetchone()[0];stride=1 if total<=limit else 2*math.ceil(total/max(2,limit-2))
+        from .game_archive import find,all_moves
+        record=find(db,a['id'])
+        total=record.plies if record else db.execute('SELECT count(*) FROM moves WHERE aid=?',(a['id'],)).fetchone()[0]
+        stride=1 if total<=limit else 2*math.ceil(total/max(2,limit-2))
         names={color:json.loads(db.execute('SELECT profile FROM participants WHERE tid=? AND slot=?',(tid,g[color])).fetchone()[0])['name'] for color in ('white','black')};points=[]
-        for index,r in enumerate(db.execute('SELECT ply,fen,elapsed,clocks,info FROM moves WHERE aid=? ORDER BY ply',(a['id'],)),1):
+        for index,r in enumerate(all_moves(db,a['id'],record),1):
             # Keep adjacent White/Black moves in every display bucket; sampling
             # every even ply alone would silently omit one engine's telemetry.
             if stride>1 and index%stride not in (0,1) and index!=total:continue

@@ -167,10 +167,13 @@ def render_attempt(db, aid, style='compact', perspective='engine', annotations=N
             if observed.get('network',{}).get('sha256'):pgn.headers[prefix+'NetworkSHA256']=observed['network']['sha256']
             if observed.get('backend'):pgn.headers[prefix+'Backend']=observed['backend']
             if observed.get('gpu'):pgn.headers[prefix+'GPU']=observed['gpu']
+            if observed.get('process_policy')=='clear_hash':
+                pgn.headers[prefix+'Process']='Reused, Clear Hash' if observed.get('process_reused') else 'Fresh'
     pgn.headers['TimeControl'] = controls['White'][0] if controls['White'] == controls['Black'] else '?'
     if any(tc.get('kind')=='staged' for tc in raw_controls.values()):
         pgn.headers['OpeningClockRule'] = 'Count recorded opening moves' if s.get('staged_opening_moves') else 'Start stages at opening exit'
     pgn.headers['Ponder'] = 'true' if s.get('ponder') else 'false'
+    if s.get('reuse_engines'):pgn.headers['ProcessPolicy']='Match reuse, Clear Hash + ucinewgame'
     if 'OpeningPolicy' not in pgn.headers:pgn.headers['OpeningPolicy'] = s.get('opening_policy', 'legacy')
     if history_note: pgn.headers['OpeningHistory'] = history_note
     if style != 'moves': pgn.headers['ScorePerspective'] = 'White' if perspective == 'white' else 'Moving engine'
@@ -189,7 +192,12 @@ def render_attempt(db, aid, style='compact', perspective='engine', annotations=N
     if selected is None:
         selected = ({'eval', 'depth', 'elapsed'} if style == 'compact' else {'eval', 'depth', 'elapsed', 'clock', 'nodes', 'nps', 'seldepth'}) if s.get('annotations', True) else set()
     if style == 'moves': selected = set()
-    cursor = db.execute('SELECT uci,elapsed,clocks,info FROM moves WHERE aid=? ORDER BY ply', (aid,))
+    from .game_archive import find
+    record = find(db,aid)
+    if record:
+        cursor = ((r[1],r[4],r[5],r[6]) for r in record.moves())
+    else:
+        cursor = db.execute('SELECT uci,elapsed,clocks,info FROM moves WHERE aid=? ORDER BY ply', (aid,))
     for uci, elapsed, clocks_json, info_json in cursor:
         color = board.turn
         move = board.parse_uci(uci)

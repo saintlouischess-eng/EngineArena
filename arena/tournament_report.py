@@ -58,7 +58,8 @@ def render(path,tid,confidence=95,all_engines=False,technical=True):
         cache_key=report_cache.key(view,tid,confidence,all_engines,technical) if t['state']=='completed' else None
         cached=report_cache.read(path,cache_key)
         if cached is not None:return cached
-        settings=json.loads(t['settings']);participants=view.one('SELECT count(*) n FROM participants WHERE tid=?',(tid,))['n']
+        from .opening_catalog import expand
+        settings=expand(db,tid,json.loads(t['settings']));participants=view.one('SELECT count(*) n FROM participants WHERE tid=?',(tid,))['n']
         from .rr_roster import standing_slots
         participants=len(standing_slots(settings,participants))
         event_context=settings.get('event_context')
@@ -113,7 +114,8 @@ def render(path,tid,confidence=95,all_engines=False,technical=True):
     finally:db.close()
     from .report_sections import label,failures,environment,engine_sections
     esc=lambda v:html.escape(str(v),quote=True)
-    total=sum(r['n'] for r in results);timestamp=datetime.now(timezone.utc).isoformat(timespec='seconds');settings_hash=hashlib.sha256(t['settings'].encode()).hexdigest()
+    from .opening_catalog import settings_hash as full_settings_hash
+    total=sum(r['n'] for r in results);timestamp=datetime.now(timezone.utc).isoformat(timespec='seconds');settings_hash=full_settings_hash(t['settings'],settings)
     def table(headers,rows):return '<div class="report-table" tabindex="0" role="region" aria-label="'+esc(' / '.join(headers[:2]))+_h('"><table><thead><tr>')+''.join(_h('<th scope="col">')+esc(h)+'</th>' for h in headers)+_h('</tr></thead><tbody>')+''.join(_h('<tr>')+''.join(_h('<td>')+esc(number(v,0) if isinstance(v,int) and not isinstance(v,bool) else v)+'</td>' for v in row)+'</tr>' for row in rows)+'</tbody></table></div>'
     def interval(value):return _t(' to ').join(number(v) for v in value) if value else _t('Unavailable')
     summary=_h('<div class="metrics"><b>{0}<small>official games / {1} scheduled</small></b><b>{2}<small>participants</small></b><b>{3}<small>completed opening pairs</small></b><b>{4}<small>tournament state</small></b></div>' ,number(total,0),number(t['total'],0),number(participants,0),number(complete_pairs,0) if complete_pairs is not None else _t('Unpaired'),esc(label(t['state'])))
