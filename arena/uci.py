@@ -13,7 +13,10 @@ import chess.engine
 from .windows_job import Job
 
 class EngineFailure(Exception):
-    def __init__(self,reason,detail):super().__init__(detail);self.reason=reason
+    def __init__(self,reason,detail,*,timing=None):
+        super().__init__(detail)
+        self.reason=reason
+        self.timing=timing
 
 
 async def search_result(future, started, allowance):
@@ -212,7 +215,9 @@ class UciEngine:
         if self.error:raise self.error
         hang=self.settings['hang_timeout'];chess_deadline=(clock_budget+self.settings['tolerance']) if clock_budget is not None else None
         if chess_deadline is not None and chess_deadline<=0:
-            raise EngineFailure('timeout',f'Chess clock and tolerance exhausted before search; budget {clock_budget:.6f}s, tolerance {self.settings["tolerance"]:.6f}s')
+            from .clock_audit import timing
+            raise EngineFailure('timeout',f'Chess clock and tolerance exhausted before search; budget {clock_budget:.6f}s, tolerance {self.settings["tolerance"]:.6f}s',
+                                timing=timing('before_search',0.,chess_deadline))
         position=self.next_search_fen or board.fen()
         self.next_search_fen=None
         hit=self.pondering and self.ponder_position==position
@@ -232,13 +237,18 @@ class UciEngine:
         try:move,finished,ponder=await search_result(self.search,started,limit)
         except asyncio.TimeoutError:
             elapsed=max(0,time.perf_counter()-started)
-            raise EngineFailure(reason,f'{reason}: elapsed {elapsed:.6f}s, allowance {limit:.6f}s; command: {command}')
+            from .clock_audit import timing
+            raise EngineFailure(reason,f'{reason}: elapsed {elapsed:.6f}s, allowance {limit:.6f}s; command: {command}',
+                                timing=timing('deadline',elapsed,limit))
         elapsed=finished-started
         processing_delay=max(0,time.perf_counter()-finished)
         if processing_delay>=.05 or elapsed>limit:
             self.log.append(f'# Clock receipt: {elapsed:.6f}s; processed after {processing_delay:.6f}s; allowance {limit:.6f}s')
         if elapsed<0:raise EngineFailure('protocol_error','Engine replied before the search command was sent')
-        if elapsed>limit:raise EngineFailure(reason,f'Move took {elapsed:.6f}s, allowance {limit:.6f}s')
+        if elapsed>limit:
+            from .clock_audit import timing
+            raise EngineFailure(reason,f'Move took {elapsed:.6f}s, allowance {limit:.6f}s',
+                                timing=timing('late_reply',elapsed,limit,processing_delay))
         from .telemetry import clean
         info=clean(self.last_info,elapsed)
         for key in ('cp','mate'):

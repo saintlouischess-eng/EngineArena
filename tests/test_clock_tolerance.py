@@ -124,6 +124,27 @@ def test_runner_cannot_renew_tolerance_after_zero(monkeypatch, tmp_path, control
             moves = await db.call('rows', 'SELECT * FROM moves WHERE aid=? ORDER BY ply', (g['aid'],))
             assert len(moves) == 4
             assert json.loads(moves[-1]['clocks'])['white']['remaining'] == pytest.approx(-.03)
+            # The synthetic reply carries a real 30 ms interval even though
+            # the monkeypatched Python timer did not advance at all.
+            last=json.loads(a['clocks'])['white']
+            assert last['elapsed']==pytest.approx(.03)
+            evidence=last['search_failure']
+            assert evidence['kind']=='late_reply'
+            assert evidence['allowance']==pytest.approx(.02)
+            assert evidence['clock_before']==pytest.approx(-.03)
+            assert evidence['late_by']==pytest.approx(.01)
+            assert evidence['tolerance']==pytest.approx(.05)
+            assert last['moves']==2
+            detail=await db.call('game_detail',g['id'])
+            assert detail['attempts'][0]['clock_audit']==evidence|{'side':'white','legacy':False}
+            pgn=await db.call('export_official',t['id'],export_options={'preset':'testing'})
+            assert '[SearchElapsedSeconds "0.03"]' in pgn
+            assert '[TimeToleranceSeconds "0.05"]' in pgn
+            assert '[ClockBeforeSeconds "-0.03"]' in pgn
+            assert '[SearchFailureSide "White"]' in pgn
+            assert '[SearchLateSeconds "0.01"]' in pgn
+            clean=await db.call('export_official',t['id'],export_options={'preset':'clean'})
+            assert 'SearchLateSeconds' not in clean
         finally:
             await runner.close()
     asyncio.run(run())

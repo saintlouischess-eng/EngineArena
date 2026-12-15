@@ -206,11 +206,40 @@ window.ArenaFinder=(()=>{
   const exportButton=button(t('Export both games'),'export','primary');exportButton.disabled=!info.complete;
   exportButton.title=t('Engine testing')+' · PGN';exportButton.id='eaExportPair';
   exportButton.onclick=safely(async()=>{
-   const res=await fetch('/api/'+route+'?export=pgn',{headers:{'X-Arena-Token':token}});
-   if(!res.ok)throw Error(ArenaI18n.message((await res.json()).error));
-   download('opening-pair-'+info.pair+'.pgn',await res.text(),'application/x-chess-pgn');
+   const result=await savePgn('/api/'+route+'?export=pgn','opening-pair-'+info.pair+'.pgn');
+   if(result.path)notify(t('Saved ')+result.path);
   });
   footer.prepend(returnAction(tid),exportButton);
+ }
+ function clockEvidence(host,attempt){
+  const x=attempt?.clock_audit;
+  host.replaceChildren();host.hidden=!x;
+  if(!x)return;
+  const ms=value=>Math.abs(value)>0&&Math.abs(value)<.000001?
+     (value<0?'−':'')+'<0.001 ms':
+     ArenaI18n.number(value*1000,{minimumFractionDigits:0,maximumFractionDigits:3})+' ms';
+  const heading=el('div','ea-time-title');
+  const side=t(x.side==='white'?'White':'Black');
+  heading.append(ArenaShell.icon('presets'),el('strong','',t('Clock audit')+' · '+side));
+  const reason=attempt.reason==='hang'?t('Search watchdog'):t('Time forfeit');
+  heading.append(el('span','',reason));
+  const values=el('div','ea-time-details');
+  const fact=(label,v)=>{
+   if(!Number.isFinite(v))return;
+   const line=el('div');line.append(el('small','',label),el('strong','',ms(v)));values.append(line);
+  };
+  fact(t('Clock before search'),x.clock_before);
+  fact(t('Tolerance'),x.tolerance);
+  fact(t('Overhead'),x.overhead);
+  fact(t('Allowance'),x.allowance);
+  fact(x.kind==='deadline'?t('Waited'):t('Reply time'),x.kind==='before_search'?null:x.elapsed);
+  fact(t('Late by'),x.late_by);
+  fact(t('Handling after receipt'),x.processed_after);
+  const description=x.kind==='deadline'?t('No reply was available at the deadline. Wait time is not a move receipt.'):
+     x.kind==='before_search'?t('No search was sent. The available time was already exhausted.'):
+     t('The reply arrived after the limit. Time spent handling it is excluded.');
+  host.append(heading,values,el('p','',description));
+  if(x.legacy)host.append(el('small','',t('Times from the original termination message are rounded.')));
  }
  function replay(g){
   const picker=$('#attemptPicker');
@@ -231,8 +260,11 @@ window.ArenaFinder=(()=>{
   panel.append(input,hint,remove,save);
   $('#modal .modal-body').prepend(panel);
   const chosen=()=>g.attempts[Number(picker.value)];
+  const evidence=el('div','ea-clock-evidence');evidence.id='eaClockEvidence';
+  $('#attemptResult').after(evidence);
   function refresh(){
    const a=chosen();panel.hidden=true;noteButton.hidden=!a;
+   clockEvidence(evidence,a);
    if(!a)return;
    noteButton.classList.toggle('ea-starred',!!a.bookmark);
    noteButton.querySelector('span').textContent=a.bookmark?'★ '+t('Saved'):t('Bookmark');

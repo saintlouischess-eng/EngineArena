@@ -108,6 +108,9 @@ def render_attempt(db, aid, style='compact', perspective='engine', annotations=N
             if rated:pgn.headers[side+'RatingConfiguration']=rated[i]
             if profile.get('id'):pgn.headers[side+'ProfileId']=profile['id']
     reason = a['reason'] or 'unterminated'
+    if reason in ('timeout','hang') and (style=='archive' or presentation):
+        from .clock_audit import headers as clock_headers
+        pgn.headers.update(clock_headers(a))
     termination = ('unterminated' if (a['result'] or '*') == '*' else
                    'time forfeit' if reason == 'timeout' else
                    'rules infraction' if reason == 'illegal_move' else

@@ -173,7 +173,8 @@ def _roster(db,tid,settings,q):
     for slot,name in db.execute("""SELECT slot,json_extract(profile,'$.name') FROM participants
                                 WHERE tid=? ORDER BY slot""",(tid,)):
         if slot in pinned:continue
-        if (identifier==str(slot+1) if identifier else not needle or needle in (name or '').casefold() or needle==str(slot+1)):
+        matches=(identifier==str(slot+1) if identifier else not needle or needle in (name or '').casefold() or needle==str(slot+1))
+        if matches:
             names.append({'slot':slot,'name':name})
             if len(names)>1000:break
     return {'players':names[:1000],'more':len(names)>1000,'paired':bool(settings['paired']),

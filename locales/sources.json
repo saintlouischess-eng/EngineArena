@@ -4596,9 +4596,10 @@
     "ui/board3d-presentation.js"
   ],
   "Official": [
-    "ui\\text-format.js",
+    "ui/reliability.js",
+    "ui/replay.js",
     "ui/text-format.js",
-    "ui/reliability.js"
+    "ui\\text-format.js"
   ],
   "Official games": [
     "arena/tournament_report.py",
@@ -18138,5 +18139,111 @@
   ],
   "Committed to the workspace. Recovery copies update separately.": [
     "ui/arena-workspace.js"
+  ],
+  "Clock audit": [
+    "ui/game-finder.js",
+    "arena/pgn_options.py"
+  ],
+  "Clock before search": [
+    "ui/game-finder.js",
+    "arena/pgn_options.py"
+  ],
+  "Waited": [
+    "ui/game-finder.js",
+    "arena/pgn_options.py"
+  ],
+  "Reply time": [
+    "ui/game-finder.js",
+    "arena/pgn_options.py"
+  ],
+  "Handling after receipt": [
+    "ui/game-finder.js",
+    "arena/pgn_options.py"
+  ],
+  "Tolerance": [
+    "ui/game-finder.js",
+    "arena/pgn_options.py"
+  ],
+  "Late by": [
+    "ui/game-finder.js",
+    "arena/pgn_options.py"
+  ],
+  "Search watchdog": [
+    "ui/game-finder.js",
+    "arena/pgn_options.py"
+  ],
+  "Allowance": [
+    "ui/game-finder.js",
+    "arena/pgn_options.py"
+  ],
+  "No reply was available at the deadline. Wait time is not a move receipt.": [
+    "ui/game-finder.js",
+    "arena/pgn_options.py"
+  ],
+  "Times from the original termination message are rounded.": [
+    "ui/game-finder.js",
+    "arena/pgn_options.py"
+  ],
+  "No search was sent. The available time was already exhausted.": [
+    "ui/game-finder.js",
+    "arena/pgn_options.py"
+  ],
+  "The reply arrived after the limit. Time spent handling it is excluded.": [
+    "ui/game-finder.js",
+    "arena/pgn_options.py"
+  ],
+  "Replay speed": [
+    "ui/replay.js"
+  ],
+  "Evaluation (pawns)": [
+    "ui/replay.js"
+  ],
+  "No moves recorded.": [
+    "ui/replay.js"
+  ],
+  "Graph metric": [
+    "ui/replay.js"
+  ],
+  "Engine line": [
+    "ui/replay.js"
+  ],
+  "Copy FEN": [
+    "ui/replay.js"
+  ],
+  "Use ← and → to step through the game. Home and End jump to the first and last positions.": [
+    "ui/replay.js"
+  ],
+  "Export attempt PGN": [
+    "ui/replay.js"
+  ],
+  "No legal line could be reconstructed from this engine message.": [
+    "ui/replay.js"
+  ],
+  "Reported line": [
+    "ui/replay.js"
+  ],
+  "Back to game": [
+    "ui/replay.js"
+  ],
+  "Analysis from before the selected move. The game board stays on the played position.": [
+    "ui/replay.js"
+  ],
+  "The engine played a different first move.": [
+    "ui/replay.js"
+  ],
+  "Only the legal prefix is shown.": [
+    "ui/replay.js"
+  ],
+  "Start": [
+    "ui/replay.js"
+  ],
+  "Choose a saved attempt.": [
+    "arena/replay.py"
+  ],
+  "The selected game is still in progress.": [
+    "arena/replay.py"
+  ],
+  "Saved move not found.": [
+    "arena/replay.py"
   ]
 }

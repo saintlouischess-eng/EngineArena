@@ -51,6 +51,14 @@
 .ea-note-editor {display:flex;align-items:center;gap:.68rem;flex-wrap:wrap;background:var(--surface-soft);border-radius:12px;border:1px solid var(--border);padding:1rem;margin-bottom:1rem}
 .ea-note-editor textarea {display:block;min-width:0;flex-basis:100%;padding:.7rem .88rem;background:var(--panel);resize:vertical;overflow-wrap:anywhere;font:inherit}
 .ea-note-editor span.caption {flex:1 1 150px;margin:0;padding:0;font-size:.85rem;color:var(--muted)}
+.ea-clock-evidence {background:var(--surface-soft);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:.83rem 1rem;margin:.75rem 0 1rem}
+.ea-time-title{display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;color:var(--ea-honey)}
+.ea-time-title span{color:var(--muted);font-size:.89rem;margin-left:auto}
+.ea-time-details{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.5rem),1fr));gap:.72rem;margin-top:.7rem}
+.ea-time-details>div{display:grid;align-content:start;gap:.2rem}
+.ea-clock-evidence small{font-size:.85rem;color:var(--muted)}
+.ea-clock-evidence p{font-size:.92rem;line-height:1.35;margin:.65rem 0 .25rem}
+.ea-time-details strong{font-variant-numeric:tabular-nums;font-size:1.03rem}
 #overview[data-desk=games] #eaFindFromList {color:var(--accent);background:var(--ea-glow)}
 #overview #eaFindGames {margin-left:.6rem}
 @media(max-width:1570px){#overview #eaFindGames {margin-left:auto}#overview .ea-desk-info {display:none}#overview .ea-tabs button.ea-tab[data-desk-tab=studio]{margin-left:0}}

@@ -1,5 +1,6 @@
 """Validated presentation choices, independent of saved games and recovery."""
 from copy import deepcopy
+from .clock_audit import HEADERS as CLOCK_HEADERS
 
 REQUIRED=('Event','Site','Date','Round','White','Black','Result')
 STRUCTURAL=('SetUp','FEN','Variant','OpeningHistory')
@@ -11,6 +12,7 @@ GROUPS=(
     ('Networks and GPU',tuple(side+key for side in ('White','Black') for key in ('Network','NetworkSHA256','Backend','GPU','GPUGroup','NNCachePositions'))),
     ('Game and attempt tracking',('TournamentId','GameId','GameNumber','AttemptId','Attempt','AttemptMode','OpeningPair','OpeningLeg','CompetitionStage','PlayoffStage','EventId','EventStage','LeagueSeason')),
     ('Rating configuration references',('WhiteRatingConfiguration','BlackRatingConfiguration','WhiteProfileId','BlackProfileId')),
+    ('Clock audit',CLOCK_HEADERS),
     ('Complete encoded settings',('SettingsEncoding','WhiteSettings','BlackSettings','TournamentSettings')),
 )
 HEADERS=tuple(key for _,keys in GROUPS for key in keys)

@@ -340,6 +340,7 @@ class Runner:
         profiles={chess.WHITE:white,chess.BLACK:black};engines=lease['engines'];clocks=tournament_clocks(s,g['opening'],white,black)
         board=chess.Board(g['opening']['fen'],chess960=s['chess960']);result='*';reason='interrupted';detail='';identity={};tablebase=None;turn=board.turn;save_failed=False;referee_notes=set()
         elapsed_by_side={}
+        failed_search=None
         current_fen=board.fen()
         root_command=board.fen(shredder=True) if board.chess960 else current_fen
         protocol_history=[]
@@ -473,6 +474,7 @@ class Runner:
                 if s['draw_cp'] and len(board.move_stack)>=s['draw_after'] and len(streak)>=s['draw_plies'] and all(v is not None and abs(v)<=s['draw_cp'] for v in streak[-s['draw_plies']:]):
                     result='1/2-1/2';reason='draw_adjudication';break
         except EngineFailure as e:
+            failed_search=e.timing
             if e.reason=='configuration_changed':
                 result='*';reason='interrupted';detail=str(e)
                 await self.db.call('execute',"UPDATE tournaments SET state='draining',note=? WHERE id=?",(detail+' Restore the recorded file before resuming.',g['tid']))
@@ -486,13 +488,23 @@ class Runner:
             started=view.pop('search_started',None)
             if started is not None:
                 engine=engines.get(turn)
-                elapsed=max(0,time.perf_counter()-engine.search_started) if engine and engine.search_started is not None else max(0,time.monotonic()-started)
                 clock=clocks[turn]
+                if failed_search is not None:
+                    # The referee has already measured the reply or watchdog.
+                    # Never add event-loop latency to the final clock display.
+                    elapsed=failed_search['elapsed']
+                    failed_search.update(clock_before=clock.remaining if clock.tc.clocked else None,
+                                         budget=clock.budget,overhead=s['overhead'] if clock.budget is not None else None,
+                                         tolerance=s['tolerance'] if reason=='timeout' else None)
+                else:
+                    elapsed=max(0,time.perf_counter()-engine.search_started) if engine and engine.search_started is not None else max(0,time.monotonic()-started)
                 view['last_move_seconds']['white' if turn else 'black']=elapsed
                 if clock.tc.clocked:
                     delay=clock.tc.delay if clock.tc.kind in ('delay','bronstein') else 0
                     clock.remaining=max(0,clock.remaining-max(0,elapsed+s['overhead']-delay))
             view.update(clock_active=None,status='Finishing',clocks=clock_snapshot())
+            if failed_search is not None:
+                view['clocks']['white' if turn else 'black']['search_failure']=failed_search
             keep=not save_failed and self.pool.reusable(g,t,engines,result,reason)
             if not keep:
                 await asyncio.gather(*(e.close() for e in engines.values()),return_exceptions=True)

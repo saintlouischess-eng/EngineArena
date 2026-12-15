@@ -314,6 +314,9 @@ class Store:
         g['paired']=settings['paired']
         g['attempts']=self.rows('SELECT * FROM attempts WHERE gid=? ORDER BY seq',(gid,))
         for a in g['attempts']:
+            if a['reason'] in ('timeout','hang'):
+                from .clock_audit import receipt
+                if evidence:=receipt(a):a['clock_audit']=evidence
             from .game_archive import all_moves, find
             record=find(self.db,a['id'])
             bookmark=self.one('SELECT note,created FROM game_marks WHERE tid=? AND aid=?',(g['tid'],a['id']))
@@ -536,10 +539,6 @@ class Store:
             if s['sprt_order'] not in ('scheduled','completion'):raise ValueError('Unknown SPRT sampling order.')
         for p in profiles:
             if p.get('time_control'):TimeControl.parse(p['time_control'])
-        if s['format']=='custom':
-            from .custom_matchups import validate
-            s['custom_matchups'],_=validate(len(profiles),s.get('custom_matchups'))
-            if s.get('opening_policy')=='round':raise ValueError('Custom matchups have no shared rounds. Choose opening pairs or shared cycles.')
         if s['format']=='custom':
             from .custom_matchups import validate
             s['custom_matchups'],_=validate(len(profiles),s.get('custom_matchups'))

@@ -58,6 +58,10 @@ def test_late_reply_still_loses_after_same_loop_stall():
                 await task
             assert failure.value.reason == 'timeout'
             assert 'Move took' in str(failure.value)
+            trace=failure.value.timing
+            assert trace['kind']=='late_reply' and trace['allowance']==.3
+            assert trace['late_by']==pytest.approx(trace['elapsed']-.3)
+            assert trace['processed_after']>=0
         finally:
             await engine.close()
     asyncio.run(run())
@@ -107,6 +111,8 @@ def test_silent_engine_watchdogs_remain_effective(budget, reason):
             with pytest.raises(EngineFailure) as failure:
                 await engine.play(chess.Board(), 'go nodes 123', budget)
             assert failure.value.reason == reason
+            assert failure.value.timing['kind']=='deadline'
+            assert failure.value.timing['late_by'] is None
         finally:
             if engine.process:
                 engine.process.kill()  # Only this fixture; avoids its deliberate sleep.

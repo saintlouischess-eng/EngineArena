@@ -540,7 +540,9 @@ public sealed class ArenaWindow : Window
                 try
                 {
                     var url = new Uri(new Uri(origin), m.GetProperty("url").GetString()!);
-                    if (url.GetLeftPart(UriPartial.Authority) != origin || !(System.Text.RegularExpressions.Regex.IsMatch(url.AbsolutePath, @"^/api/export/[a-f0-9]{32}/pgn$") || url.AbsolutePath == "/api/player/pgn"))
+                    var validExport = System.Text.RegularExpressions.Regex.IsMatch(url.AbsolutePath,
+                        @"^/api/(export/[a-f0-9]{32}/pgn|games/[a-f0-9]{32}/replay|tournaments/[a-f0-9]{32}/opening-pair/[0-9]+|player/pgn)$");
+                    if (url.GetLeftPart(UriPartial.Authority) != origin || !validExport)
                         throw new InvalidOperationException(L.T("Invalid local PGN export URL."));
                     var textExport = Array.Exists(url.Query.TrimStart('?').Split('&'), part => part == "filetype=txt");
                     var zipped = Array.Exists(url.Query.TrimStart('?').Split('&'), part => part == "filetype=pgn.gz");
