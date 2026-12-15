@@ -67,3 +67,18 @@ def test_offline_guide_is_current_and_all_package_inputs_resolve(tmp_path):
     assert (work/'USER_GUIDE.html').read_text(encoding='utf-8')==expected
     assert '<h1>Engine Arena '+__version__+'</h1>' in expected
     assert 'http' not in ''.join(re.findall(r'<(?:img|script)[^>]+src="([^"]+)"',expected))
+
+
+def test_language_check_also_works_before_the_first_build(tmp_path):
+    import json
+    import shutil
+    import subprocess
+    import sys
+    shutil.copytree(ROOT/'locales',tmp_path/'locales')
+    (tmp_path/'scripts').mkdir()
+    script=tmp_path/'scripts/check_locales.py'
+    shutil.copyfile(ROOT/'scripts/check_locales.py',script)
+    assert not (tmp_path/'test-output').exists()
+    subprocess.run([sys.executable,str(script)],cwd=tmp_path,check=True,capture_output=True,timeout=30)
+    output=json.loads((tmp_path/'test-output/languages-catalogs.json').read_text(encoding='utf-8'))
+    assert not output['errors'] and len(output['catalogs'])==8

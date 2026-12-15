@@ -25,6 +25,7 @@ for code in codes:
         file.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     counts[code]=len(data['messages'])
 result={'messages':len(sources),'catalogs':counts,'errors':errors}
+(ROOT/'test-output').mkdir(exist_ok=True)
 (ROOT/'test-output/languages-catalogs.json').write_text(json.dumps(result,indent=2),encoding='utf-8')
 print(json.dumps(result,ensure_ascii=False))
 raise SystemExit(bool(errors))

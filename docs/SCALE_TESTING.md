@@ -27,6 +27,16 @@ Create a file named `pause-after-drain` in the test workspace to request a clean
 
 This path uses the source worker and real UCI subprocesses. Never point either script at a production workspace. Run the smaller case first and allow space for the database, PGNs, independent backups, temporary files and hardware-specific overhead.
 
+## Independent record check
+
+After the worker and test script have closed, run the following on a completed proof. Keep the files together. The checker expects the supplied two-profile fixture, uninterrupted play, full compact recording and a multiple of six games. It accepts either fresh or reused processes. It reads a closed snapshot and never launches an engine.
+
+```powershell
+.\.venv\Scripts\python.exe scripts\verify_scale_records.py "D:\Arena QA\Trial-01"
+```
+
+This separate reader uses Python, python-chess and Zstandard without importing Engine Arena modules. It reconstructs the three legal lines, then checks every attempt against the expected line. It verifies the PGN stream byte by byte, the saved positions and clocks, the engine protocol, process evidence, color reversals, rating links and the archive checksums. A million-game run should produce 500,001 pairs, 5,666,678 half-moves and 333,334 games of each outcome. The checker targets this particular fixture. General workspaces have their own **Verify files** action.
+
 ## Stored-history stress test
 
 A separate development test populated a 450-entry round robin with five paired cycles. It reused 56 previously played and replayed engine score sheets, with generated identities, scheduling records and test diagnostics. This is synthetic storage data. The field’s standings have no chess-strength interpretation.
