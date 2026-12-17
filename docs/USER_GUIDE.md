@@ -1,4 +1,4 @@
-# Engine Arena 2.0.1 user guide
+# Engine Arena 2.0.2 user guide
 
 Build a reproducible test, follow it live and go from a rating difference to the games that produced it. Engine Arena keeps the tournament, its attempts and the rating records together in a local workspace.
 
@@ -10,7 +10,7 @@ Engine Arena runs on Windows 11 x64. The Windows desktop and local worker are in
 
 | What you have | What to open |
 | --- | --- |
-| A full installation or an older version | `EngineArenaSetup-2.0.1-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
+| A full installation or an older version | `EngineArenaSetup-2.0.2-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
 | An extract-and-run ZIP | Extract the entire ZIP into a new program folder. Launch `EngineArena.exe`. Microsoft WebView2 must be available. |
 | An existing large tournament | Open **Engine Arena Workspace Manager** from Start or **Workspace Manager.cmd** from the portable folder. Convert a copy before regular use. |
 | A new independent rating list | Choose **Start in an empty folder** in Workspace Manager. Select an empty local directory. |
@@ -201,4 +201,4 @@ For a reproducible issue, record the application version, Windows version, engin
 
 For the previous interface, see the [archived 1.12.11 guide](USER_GUIDE_1_12_11.md). It covers earlier controls for cameras, seasons, hardware and bulk editing. Use the current guide for storage and upgrades.
 
-[Release notes](RELEASE_2_0_1.md) · [Large tournament checks](SCALE_TESTING.md) · [Engine books and time forfeits](ENGINE_BOOKS_AND_TF.md) · [Hardware](HARDWARE.md) · [Build instructions](BUILDING.md)
+[Release notes](RELEASE_2_0_2.md) · [Large tournament checks](SCALE_TESTING.md) · [Engine books and time forfeits](ENGINE_BOOKS_AND_TF.md) · [Hardware](HARDWARE.md) · [Build instructions](BUILDING.md)

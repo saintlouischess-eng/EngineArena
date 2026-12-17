@@ -105,6 +105,19 @@ def fit_pool(participant_count,observations,anchor=0):
         # Compare the change per observation, not two large total losses. Near
         # the optimum their difference is below floating-point summation noise,
         # which used to reject the last Newton step and blank the entire pool.
+        # Near the solution, per-edge first-order terms can cancel and
+        # obscure the improvement of a small Newton step. Use the existing
+        # negative gradient and sum the nonlinear remainder separately.
+        shift=[new-old for old,new in zip(theta,candidate)]
+        if max(map(abs,shift))<=1e-5:
+            linear=-math.fsum(g*d for g,d in zip(gradient,shift))
+            remainder=[]
+            for a,b,count,score,_ in records:
+                p=logistic(theta[a]-theta[b]);v=p*(1-p)
+                d=shift[a]-shift[b]
+                # Fourth-order expansion of log(1+exp(x+d)); |d| <= 2e-5.
+                remainder.append(count*v*d*d*(.5+d*((1-2*p)/6+d*(1-6*v)/24)))
+            return linear+math.fsum(remainder)
         changes=[]
         for a,b,count,score,_ in records:
             x=theta[a]-theta[b];y=candidate[a]-candidate[b];delta=y-x

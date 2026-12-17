@@ -11,8 +11,8 @@
 [Setup]
 AppId={{579ABF77-881B-49B9-ACE4-E7D302683E37}
 AppName=Engine Arena
-AppVersion=2.0.1
-AppVerName=Engine Arena 2.0.1
+AppVersion=2.0.2
+AppVerName=Engine Arena 2.0.2
 AppPublisher=Engine Arena
 AppPublisherURL=https://github.com/saintlouischess-eng/EngineArena
 AppSupportURL=https://github.com/saintlouischess-eng/EngineArena/issues
@@ -31,8 +31,8 @@ CloseApplications=no
 RestartApplications=no
 UninstallDisplayIcon={app}\EngineArena.exe
 OutputDir=..\release
-OutputBaseFilename=EngineArenaSetup-2.0.1-win-x64
-VersionInfoVersion=2.0.1.0
+OutputBaseFilename=EngineArenaSetup-2.0.2-win-x64
+VersionInfoVersion=2.0.2.0
 Compression=lzma2
 SolidCompression=yes
 DiskSpanning=no
@@ -119,7 +119,7 @@ end;
 
 procedure InitializeWizard;
 begin
-  WizardForm.WelcomeLabel2.Caption := 'Set up Engine Arena 2.0.1 for this Windows account.' + #13#10#13#10 +
+  WizardForm.WelcomeLabel2.Caption := 'Set up Engine Arena 2.0.2 for this Windows account.' + #13#10#13#10 +
     'Pause and drain active games, then close Engine Arena before updating. Keep a backup of the whole workspace.' + #13#10#13#10 +
     'Setup includes the desktop, local worker and offline WebView2 installer. Add your own chess engines and opening books.';
 end;

@@ -5,6 +5,7 @@ USER_GUIDE.md
 USER_GUIDE_1_12_11.md
 RELEASE_2_0_0.md
 RELEASE_2_0_1.md
+RELEASE_2_0_2.md
 SCALE_TESTING.md
 arena-workspace.png
 arena-pair.png
