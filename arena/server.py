@@ -20,8 +20,9 @@ from .models import scheduled_pairs
 
 ROOT=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent.parent))
 
-async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=None):
+async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=None,strict_openings=False):
     db=await Database().open(folder,defer_maintenance=True,startup_progress=startup_progress,defer_periodic_check=defer_periodic_check);runner=Runner(db)
+    db.store.strict_openings=strict_openings
     if startup_progress:startup_progress('Preparing local services')
     @web.middleware
     async def guard(request,handler):
@@ -113,6 +114,11 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
     async def status(request):
         hardware.request()
         return web.json_response(runner.status(compact=request.query.get('compact')=='1')|{'hardware':hardware.snapshot(),'data_folder':str(db.store.folder),'warning':db.store.warning,'ui_metrics':app.get('ui_metrics'),'tournament_queue':db.store.queue_status})
+    async def opening_history(request):
+        if request.method=='POST':
+            entries=await request.json()
+            return web.json_response(await db.call('restore_opening_history',entries))
+        return web.json_response(await db.call('opening_history_status'))
     async def search_detail(request):
         # Viewer broadcast uses its own read-only token and never this API token.
         return web.json_response(runner.search_detail(request.match_info['aid'],request.query.get('side','white')))
@@ -751,6 +757,8 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
     app.router.add_get('/scene-assets/{file}',scene_asset)
     app.router.add_get('/',index);app.router.add_get('/assets/{name}',static)
     app.router.add_route('*','/api/move-books',move_books);app.router.add_get('/api/status',status);app.router.add_route('*','/api/profiles',profiles)
+    app.router.add_get('/api/opening-history',opening_history)
+    app.router.add_post('/api/opening-history',opening_history)
     app.router.add_get('/api/search/{aid}',search_detail)
     app.router.add_post('/api/broadcast-launch',broadcast_launch)
     app.router.add_get('/api/hardware',hardware_probe)
@@ -883,7 +891,7 @@ async def main_async(args):
     from .startup import StartupProgress,write_ready,desktop_defer_request
     startup=StartupProgress(args.data)
     token=args.token or secrets.token_urlsafe(32)
-    app=await create_app(args.data,token,startup_progress=startup,defer_periodic_check=desktop_defer_request());app['stop']=asyncio.Event()
+    app=await create_app(args.data,token,strict_openings=True,startup_progress=startup,defer_periodic_check=desktop_defer_request());app['stop']=asyncio.Event()
     app['db'].store.progress_callback=lambda value:print('ARENA_BACKUP '+json.dumps(value),flush=True)
     startup('Starting local connection')
     server=web.AppRunner(app);await server.setup();site=web.TCPSite(server,'127.0.0.1',args.port);await site.start()

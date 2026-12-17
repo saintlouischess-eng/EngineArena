@@ -1,4 +1,4 @@
-Engine Arena 2.0.2 for Windows 11 x64
+Engine Arena 2.0.3 for Windows 11 x64
 
 To upgrade a large workspace, pause and drain play in the old version,
 then close all Engine Arena windows. Install in the current program folder.

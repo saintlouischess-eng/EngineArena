@@ -1,4 +1,4 @@
-# Engine Arena 2.0.2 user guide
+# Engine Arena 2.0.3 user guide
 
 Build a reproducible test, follow it live and go from a rating difference to the games that produced it. Engine Arena keeps the tournament, its attempts and the rating records together in a local workspace.
 
@@ -10,7 +10,7 @@ Engine Arena runs on Windows 11 x64. The Windows desktop and local worker are in
 
 | What you have | What to open |
 | --- | --- |
-| A full installation or an older version | `EngineArenaSetup-2.0.2-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
+| A full installation or an older version | `EngineArenaSetup-2.0.3-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
 | An extract-and-run ZIP | Extract the entire ZIP into a new program folder. Launch `EngineArena.exe`. Microsoft WebView2 must be available. |
 | An existing large tournament | Open **Engine Arena Workspace Manager** from Start or **Workspace Manager.cmd** from the portable folder. Convert a copy before regular use. |
 | A new independent rating list | Choose **Start in an empty folder** in Workspace Manager. Select an empty local directory. |
@@ -101,6 +101,18 @@ A verified opening with twelve moves for each side leaves twenty-eight moves to 
 The engine receives integer milliseconds. The referee uses its own high-resolution elapsed time. Tolerance bounds cumulative overrun. It does not replenish at every move. A new increment or stage can replenish the actual clock. Move overhead is separate. The time spent saving the previous move is outside the next search.
 
 For a terminal timeout, inspect **Clock audit** in replay. A late reply has a receipt timestamp. A deadline with no reply records how long the worker waited. Handling after receipt is shown separately where available. Older attempts may have only the rounded termination text.
+
+## Opening history
+
+Engine Arena checks the two engine builds, their exact time controls and the position where engine play begins. A transposition counts as the same opening. Move counters are ignored. Side to move, castling rights and legal en passant rights matter. A pairing can play both colors. A different opponent or time control can reuse the position.
+
+The desktop reserves the opening for both colors before either game starts. If it is already taken, Engine Arena checks the remaining book in order and records any change. This can override the shared round or suite for a particular matchup. A fixed opening is never silently replaced. When the book runs out the affected tournament drains, then pauses. Create a new schedule with more positions to continue. A retry of an existing game retains its opening and cannot contribute a second official result.
+
+Engine Arena uses saved executable and network fingerprints, launcher arguments and engine personalities. It falls back to the recorded engine path or profile if fingerprints are unavailable. Renaming a verified build or changing its thread count does not clear history. Each workspace has a separate history. Keep future tests in the same workspace to preserve coverage.
+
+In **New tournament**, expand **Opening history** by the opening preset to check the workspace totals. To restore missing positions, choose **Restore missing positions** and open verified local JSON keyed by the saved game ID. Each record needs the original tournament ID (`tid`), attempt ID (`aid`), zero-based opening pair number (`pair`), `result`, ordered UCI `moves`, and final `fen`. Include `start_fen` for a nonstandard start. The worker checks each retained record and replays the moves before accepting a position. This command never adds game results.
+
+Upgrading indexes saved engine tournaments once. Existing games and ratings are preserved. When old tournaments were removed and only ratings survive, the affected matchup and clock are blocked until opening evidence is restored. Unrelated workspaces, independent PGNs and human games are outside this history.
 
 ## Plan large or fast tournaments
 
@@ -201,4 +213,4 @@ For a reproducible issue, record the application version, Windows version, engin
 
 For the previous interface, see the [archived 1.12.11 guide](USER_GUIDE_1_12_11.md). It covers earlier controls for cameras, seasons, hardware and bulk editing. Use the current guide for storage and upgrades.
 
-[Release notes](RELEASE_2_0_2.md) · [Large tournament checks](SCALE_TESTING.md) · [Engine books and time forfeits](ENGINE_BOOKS_AND_TF.md) · [Hardware](HARDWARE.md) · [Build instructions](BUILDING.md)
+[Release notes](RELEASE_2_0_3.md) · [Large tournament checks](SCALE_TESTING.md) · [Engine books and time forfeits](ENGINE_BOOKS_AND_TF.md) · [Hardware](HARDWARE.md) · [Build instructions](BUILDING.md)

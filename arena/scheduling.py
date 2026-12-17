@@ -7,6 +7,7 @@ Scan cursors are disposable: recovery needs only existing games and settings.
 from functools import lru_cache
 from contextlib import nullcontext
 import time
+from .opening_history import Blocked
 import json
 
 from .models import static_pair,scheduled_pairs
@@ -65,7 +66,11 @@ def dispatch_match(store,tid,used,admission,count):
     if choices:
         with store.tx():
             for row,wp,bp,opening,initial in choices:
-                game=store._claim_row(row,opening,initial)
+                try:
+                    game=store._claim_row(row,opening,initial)
+                except Blocked:
+                    if batch:break
+                    raise
                 batch.append((game|{'starting_clocks_saved':True},wp,bp))
     return batch,reason
 
@@ -125,7 +130,11 @@ def dispatch_round_robin(store, tid, used, admission, count, scan=None, limit=25
         with store.tx():
             started = time.monotonic()
             for _ in range(min(32, count)):
-                selected = dispatch(store, tid, occupied, admission, scan, limit, group=batch)
+                try:
+                    selected = dispatch(store, tid, occupied, admission, scan, limit, group=batch)
+                except Blocked:
+                    if chosen:break
+                    raise
                 scan = selected['scan']
                 if not selected['game']:
                     break

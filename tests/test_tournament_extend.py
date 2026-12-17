@@ -136,7 +136,14 @@ def test_api_real_worker_extended_games_pgn_and_ratings(tmp_path):
             ids=[]
             for index,name in enumerate(('A','B','C'),1):
                 p=await db.call('save_profile',profile(name)|{'hash':index,'options':{'Hash':index}});ids.append(p['id'])
-            r=await client.post('/api/tournaments',json={'name':'Worker extension','profiles':ids[:2],
+            # A, B and C launch the same build. A resource change must not
+            # let the extension play the original position again.
+            pool=[{'name':'Initial','fen':chess.STARTING_FEN}]
+            for uci in ('e2e4','d2d4'):
+                board=chess.Board()
+                board.push_uci(uci)
+                pool.append({'name':uci,'fen':board.fen()})
+            r=await client.post('/api/tournaments',json={'name':'Worker extension','profiles':ids[:2],'openings':pool,
                 'settings':{'format':'round_robin','cycles':1,'max_plies':4,'concurrency':2,'time_control':{'kind':'nodes','nodes':100}}})
             t=await r.json();assert r.status==200,t;tid=t['id']
             async def play():
@@ -154,6 +161,9 @@ def test_api_real_worker_extended_games_pgn_and_ratings(tmp_path):
             assert p['additional_games']==4
             r=await client.post(url,json={'profiles':ids[2:],'expected':p['expected']});assert r.status==200,await r.text()
             assert (await play())['official_games']==6
+            rows=await db.call('rows','SELECT opening FROM games WHERE tid=?',(tid,))
+            counts=Counter(json.loads(row['opening'])['fen'] for row in rows)
+            assert len(counts)==3 and set(counts.values())=={2}
             await db.call('export_pending')
             games=read_pgn((tmp_path/'games.pgn').read_text(encoding='utf-8'));assert len(games)==6
             assert len({g.headers['AttemptId'] for g in games})==6

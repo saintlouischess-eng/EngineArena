@@ -12,6 +12,7 @@ from .store import Store,SavingError
 from .uci import UciEngine,EngineFailure
 from .resources import usage,game_cost
 from .search_history import SearchHistory,white_info
+from .opening_history import Blocked as OpeningBlocked
 
 class Database:
     """One database actor; fsync/PGN/backup never block the chess event loop."""
@@ -232,6 +233,12 @@ class Runner:
                                 from .experiments import execute
                                 self.experiment_id=experiment['id'];self.experiment_task=asyncio.create_task(execute(self.db,case))
             except asyncio.CancelledError:break
+            except OpeningBlocked as exc:
+                self.admission_scans.pop(exc.tid,None)
+                try:
+                    await self.db.call('queue_call','block',exc.tid,str(exc))
+                except Exception as err:
+                    self.error=str(err)
             except Exception as e:self.error=str(e)
             try:
                 await asyncio.wait_for(self.slot_free.wait(),.1)

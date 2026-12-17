@@ -37,7 +37,7 @@ class Store:
     Scheduling stores a cursor plus only a small ready window. Tournament profiles
     are immutable snapshots; editing the registry never changes a running test.
     """
-    def __init__(self,folder,*,defer_maintenance=False,startup_progress=None,defer_periodic_check=None,_checking_copy=False):
+    def __init__(self,folder,*,defer_maintenance=False,startup_progress=None,defer_periodic_check=None,_checking_copy=False,strict_openings=False):
         def progress(phase):
             if startup_progress:
                 try:startup_progress(phase)
@@ -207,6 +207,9 @@ class Store:
         progress('Loading saved ratings')
         from .rating_center import initialize as initialize_rating_center
         initialize_rating_center(self)
+        from . import opening_history
+        self.strict_openings=strict_openings
+        opening_history.initialize(self,progress)
         from .player_store import initialize as initialize_player
         initialize_player(self)
         self.schema_version=self.db.execute('PRAGMA schema_version').fetchone()[0]
@@ -342,7 +345,7 @@ class Store:
             self.db.execute('UPDATE tournaments SET state=?,started_once=max(started_once,?) WHERE id=?',(state,int(state=='running'),tid));self.audit(tid,'state',{'state':state})
             if state=='running' and t['note'].startswith('Recovered after restart.'):
                 self.db.execute('UPDATE tournaments SET note=? WHERE id=?',(t['note'].replace(' Resume when ready.',''),tid))
-            if state=='running' and t['note'].startswith('No remaining game fits the resource budgets:'):
+            if state=='running' and t['note'].startswith(('No remaining game fits the resource budgets:','Opening history: ')):
                 self.db.execute("UPDATE tournaments SET note='' WHERE id=?",(tid,))
             if state=='running' and t['note']:
                 from .space_reserve import STOP_NOTE,UNKNOWN_NOTE
@@ -728,7 +731,25 @@ class Store:
             if not g:return None
             return self._claim_row(g,json.loads(g['opening']))
 
+    def restore_opening_history(self,entries):
+        from .opening_history import restore
+        return restore(self,entries)
+
+    def opening_history_status(self):
+        from .opening_history import summary
+        return summary(self)
+
     def _claim_row(self,g,opening,initial=None):
+        from .opening_history import reserve
+        selected=reserve(self,g,opening)
+        if initial is not None and selected!=opening:
+            from .openings import tournament_clocks
+            settings=self.runtime_tournament(g['tid'])['settings']
+            clocks=tournament_clocks(settings,selected,self.participant(g['tid'],g['white']),
+                                      self.participant(g['tid'],g['black']))
+            initial=encode({side:clocks[color].snapshot()|{'elapsed':0}
+                            for side,color in (('white',chess.WHITE),('black',chess.BLACK))})
+        opening=selected
         aid=uid()
         seq=self.db.execute('SELECT coalesce(max(seq),0)+1 FROM attempts WHERE gid=?',(g['id'],)).fetchone()[0]
         if initial is None:
