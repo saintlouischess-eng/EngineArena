@@ -4,6 +4,7 @@ from collections import Counter
 from contextlib import closing
 import json
 
+import chess
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
 
@@ -164,7 +165,14 @@ def test_api_pause_drain_withdraw_resume_and_finish(tmp_path,result_policy):
             ids=[]
             for i in range(4):
                 p=await db.call('save_profile',profile(str(i),wait=.04)|{'hash':i+1,'options':{'Hash':i+1}});ids.append(p['id'])
-            r=await client.post('/api/tournaments',json={'name':'Withdrawal workflow','profiles':ids,'settings':{'format':'round_robin','cycles':1,'max_plies':4,'concurrency':1}})
+            # All four profiles launch the same executable with different hash
+            # budgets. Give each of the six pair slots its own legal position.
+            openings=[]
+            for move in list(chess.Board().legal_moves)[:6]:
+                board=chess.Board()
+                board.push(move)
+                openings.append(dict(name=move.uci(),fen=board.fen(),moves=[move.uci()]))
+            r=await client.post('/api/tournaments',json={'name':'Withdrawal workflow','profiles':ids,'openings':openings,'settings':{'format':'round_robin','cycles':1,'max_plies':4,'concurrency':1}})
             assert r.status==200,await r.text()
             tid=(await r.json())['id'];url=f'/api/tournaments/{tid}'
             async def until(predicate):
