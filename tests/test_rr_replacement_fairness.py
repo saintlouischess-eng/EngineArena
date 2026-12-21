@@ -234,7 +234,8 @@ def test_dry_run_repeated_cohorts_does_not_write_games_attempts_or_settings(tmp_
         store.set_state(tid, 'running')
         tables = ['games', 'attempts', 'aggregates', 'tournaments', 'rc_games']
         before = {table: store.rows('SELECT * FROM ' + table + ' ORDER BY 1') for table in tables}
-        cursor_names = ['rr_priority_last', 'rr_priority_pending', 'rr_priority_cursors', 'rr_turns']
+        cursor_names = ['rr_priority_last', 'rr_priority_pending', 'rr_priority_cursors', 'rr_turns',
+                        'rr_priority_credit', 'rr_priority_return']
         cursors = {name: deepcopy(getattr(store, name, None)) for name in cursor_names}
         first = store.dispatch(tid, EMPTY, LIMITS, dry_run=True)
         second = store.dispatch(tid, EMPTY, LIMITS, dry_run=True)

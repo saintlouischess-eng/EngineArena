@@ -124,7 +124,8 @@ def dispatch_round_robin(store, tid, used, admission, count, scan=None, limit=25
     chosen = []
     # These optional cursors track fairness across successive admissions.
     # Restore them along with the SQLite rollback if a write fails.
-    keys = ('rr_priority_pending', 'rr_priority_cursors', 'rr_turns', 'rr_priority_last')
+    keys = ('rr_priority_pending', 'rr_priority_cursors', 'rr_turns', 'rr_priority_last',
+            'rr_priority_credit', 'rr_priority_return')
     prior = {key: getattr(store, key, {}).copy() for key in keys}
     try:
         with store.tx():

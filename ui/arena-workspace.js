@@ -94,13 +94,14 @@ window.ArenaDesk=(()=>{
  const balance=el('article','ea-balance');
  const bars=el('div','ea-result-bar');bars.setAttribute('role','img');
  const dots=el('div','ea-wdl');
- const colors=[['white',t('White')],['draws',t('Draws')],['black',t('Black')]];
- const wdl=colors.map(([key,label])=>{
-  const d=el('span','ea-outcome-'+key),total=el('b');
-  d.append(el('i'),el('span','',label),total);dots.append(d);
+ const colors=[['white',t('White'),t('White wins')],['draws',t('Draws'),t('Draws')],['black',t('Black'),t('Black wins')]];
+ const wdl=colors.map(([key,label,description])=>{
+  const d=el('span','ea-outcome-'+key),total=el('b'),share=el('span','ea-result-share');
+  d.append(el('i'),el('span','ea-result-name',label),total,share);dots.append(d);
   const b=el('span','ea-outcome-'+key);bars.append(b);
-  return {d,total,b,label,key};
+  return {d,total,share,b,description,key};
  });
+ let lastBreakdown='';
  balance.append(dots,bars);metrics.append(balance);
  const throughput=el('article','ea-rate');
  const rateLabel=el('label','',t('Games / hour')),rate=el('strong'),sub=el('small');
@@ -389,22 +390,25 @@ window.ArenaDesk=(()=>{
   saveButton.title=s.saving_error||(safe?t('Verified recovery copy ready'):t('Committed to the workspace. Recovery copies update separately.'));
   const outcome=s.outcomes;
   balance.hidden=!outcome;
-  if(outcome){
+  const breakdown=outcome?[s.official_games,outcome.white,outcome.draws,outcome.black,ArenaI18n.locale].join('/'):'';
+  if(outcome&&breakdown!==lastBreakdown){
    let a11y=[];
    for(const item of wdl){
     const count=outcome[item.key];
-    set(item.total,n(count));item.b.style.flexGrow=String(count);
-    const pct=s.official_games?(100*count/s.official_games).toLocaleString(ArenaI18n.locale,{maximumFractionDigits:1}):'0';
-    item.d.title=item.label+' · '+n(count)+' ('+pct+'%)';a11y.push(item.d.title);
+    const shown=n(count),pct=ArenaFormat.resultPercent(count,s.official_games);
+    set(item.total,shown);set(item.share,pct);
+    item.b.style.flexGrow=String(count);item.b.hidden=count===0;
+    item.d.title=item.description+' · '+shown+' ('+pct+')';a11y.push(item.d.title);
    }
    bars.setAttribute('aria-label',a11y.join(', '));bars.title=a11y.join(' · ');
   }
+  lastBreakdown=breakdown;
   if(s.progress?.games_per_hour){
    set(rateLabel,t('Games / hour'));set(rate,n(Math.round(s.progress.games_per_hour)));
    set(sub,t('Recent pace'));
   }else{
    set(rateLabel,t('Draw rate'));
-   set(rate,outcome&&s.official_games?(100*outcome.draws/s.official_games).toLocaleString(ArenaI18n.locale,{maximumFractionDigits:1})+'%':'—');
+   set(rate,outcome?wdl[1].share.textContent:'—');
    set(sub,t('Official games'));
   }
   const detail=$('#paceMetric').textContent;

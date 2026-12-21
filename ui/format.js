@@ -14,6 +14,13 @@
   if(value<100&&value>99.95)return '>99.9%';
   return number(value)+'%';
  };
+ // Official results are counts, not a points percentage or a search WDL.
+ const resultPercent=(count,total)=>{
+  if(!Number.isSafeInteger(total)||total<=0||!Number.isSafeInteger(count)||count<0||count>total)return '—';
+  if(count>0&&count*2000<total)return '<'+number(.1)+'%';
+  if(count<total&&(total-count)*2000<=total)return '>'+number(99.9)+'%';
+  return number(100*count/total)+'%';
+ };
  const los=value=>value===null||value===undefined||!Number.isFinite(value)?'—':value<=.05?'<0.1%':value>=99.95?'>99.9%':number(value)+'%';
  const ratingDisplay=value=>({
   ciMode:value?.ciMode==='error'?'error':'bounds',
@@ -71,6 +78,6 @@
    default:return period(tc.seconds);
   }
  }
- const api={number,percent,los,uncertainty,bytes,resourceOption,ratingDisplay,interval,timeControl};root.ArenaFormat=api;
+ const api={number,percent,resultPercent,los,uncertainty,bytes,resourceOption,ratingDisplay,interval,timeControl};root.ArenaFormat=api;
  if(typeof module!=='undefined')module.exports=api;
 })(globalThis);

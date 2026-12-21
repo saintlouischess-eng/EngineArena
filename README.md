@@ -1,15 +1,23 @@
-# Engine Arena 2.0.3
+# Engine Arena 2.0.5
 
 Engine Arena runs chess-engine matches and tournaments on Windows 11 x64. It records clocks, opening pairs, engine settings and game results so you can examine individual decisions and compare engines across a field.
 
 Designed by Mark Young. Coding and implementation by OpenAI Codex, under Mark Young’s direction.
 
-[User guide](docs/USER_GUIDE.md) · [Changes in 2.0.3](docs/RELEASE_2_0_3.md) · [Storage and recovery](docs/STORAGE.md) · [Build from source](docs/BUILDING.md) · [Report an issue](https://github.com/saintlouischess-eng/EngineArena/issues)
+[User guide](docs/USER_GUIDE.md) · [Changes in 2.0.5](docs/RELEASE_2_0_5.md) · [Storage and recovery](docs/STORAGE.md) · [Build from source](docs/BUILDING.md) · [Report an issue](https://github.com/saintlouischess-eng/EngineArena/issues)
+
+## Live result percentages
+
+White wins, draws and Black wins now show both counts and percentages on the tournament result bar. The display adjusts to the available space.
+
+## Catch-up across roster changes
+
+New catch-up groups get a prompt first turn. Groups then share turns by the number of underplayed entries. Existing schedules pick up this change automatically.
 
 ## Start with an existing marathon
 
 1. In your current version, pause and drain play, then close every Engine Arena window. Keep the entire original workspace.
-2. Run `EngineArenaSetup-2.0.3-win-x64.exe` in the existing program folder, or extract `EngineArena-2.0.3-win-x64.zip` to a new program folder. The installer includes the WebView2 prerequisite and matching source. The portable ZIP uses an existing WebView2 runtime.
+2. Run `EngineArenaSetup-2.0.5-win-x64.exe` in the existing program folder, or extract `EngineArena-2.0.5-win-x64.zip` to a new program folder. The installer includes the WebView2 prerequisite and matching source. The portable ZIP uses an existing WebView2 runtime.
 3. Open **Engine Arena Workspace Manager** from the last setup screen or the Start menu. With the ZIP, start **Workspace Manager.cmd**. You can also run `EngineArena.exe --workspaces`.
 4. Choose the original workspace and a new destination on a drive with enough room. Select **Create or resume copy**. You can stop at a checkpoint and use the same destination later. Keep games and the roster unchanged until you finish the copy.
 5. Open the copy. Check the official game count, completed pairs, standings, Rating Center and a few replays. In **Worker & recovery**, select **Use at startup** if you want this copy to be your usual workspace. Reconnect any external PGN output you want to continue.

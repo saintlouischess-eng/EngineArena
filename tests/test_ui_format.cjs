@@ -1,6 +1,18 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
 const f=require('../ui/format.js');
+test('official result bar reports shares, including empty and very large fields',()=>{
+ assert.equal(f.resultPercent(0,0),'—');
+ assert.equal(f.resultPercent(0,8),'0.0%');
+ assert.equal(f.resultPercent(8,8),'100.0%');
+ assert.equal(f.resultPercent(1,3),'33.3%');
+ assert.equal(f.resultPercent(1,1000000),'<0.1%');
+ assert.equal(f.resultPercent(999999,1000000),'>99.9%');
+ assert.equal(f.resultPercent(1999,2000),'>99.9%');
+ assert.equal(f.resultPercent(1,2000),'0.1%');
+ assert.deepEqual([56786,57322,41106].map(n=>f.resultPercent(n,155214)),['36.6%','36.9%','26.5%']);
+ for(const count of [null,-1,4.5,9])assert.equal(f.resultPercent(count,8),'—');
+});
 test('unbounded and unavailable estimates are distinct',()=>{
  assert.equal(f.number('+infinity'),'+∞');assert.equal(f.number('-infinity'),'−∞');
  assert.equal(f.number(null),'—');assert.equal(f.number(-.0001),'0.0');

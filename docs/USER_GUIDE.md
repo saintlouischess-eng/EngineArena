@@ -1,4 +1,4 @@
-# Engine Arena 2.0.3 user guide
+# Engine Arena 2.0.5 user guide
 
 Build a reproducible test, follow it live and go from a rating difference to the games that produced it. Engine Arena keeps the tournament, its attempts and the rating records together in a local workspace.
 
@@ -10,7 +10,7 @@ Engine Arena runs on Windows 11 x64. The Windows desktop and local worker are in
 
 | What you have | What to open |
 | --- | --- |
-| A full installation or an older version | `EngineArenaSetup-2.0.3-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
+| A full installation or an older version | `EngineArenaSetup-2.0.5-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
 | An extract-and-run ZIP | Extract the entire ZIP into a new program folder. Launch `EngineArena.exe`. Microsoft WebView2 must be available. |
 | An existing large tournament | Open **Engine Arena Workspace Manager** from Start or **Workspace Manager.cmd** from the portable folder. Convert a copy before regular use. |
 | A new independent rating list | Choose **Start in an empty folder** in Workspace Manager. Select an empty local directory. |
@@ -54,7 +54,7 @@ Name a test so the clock, field and book can be identified later. Keep different
 
 ## Navigate the desktop
 
-The tournament header shows the active setup and state. The summary shows official games, active boards, opening pairs, White wins, draws and Black wins. The board count is a display choice. The concurrent-game setting controls how many games can actually run.
+The tournament header shows the active setup and state. The summary shows official games, active boards, opening pairs, White wins, draws and Black wins. The result bar shows each count and its percentage of official games in this tournament. Each draw counts once. Percentages update as results are recorded and are rounded independently to one decimal place. A dash means there are no official games yet. The board count is a display choice. The concurrent-game setting controls how many games can actually run.
 
 | Control | Action |
 | --- | --- |
@@ -133,7 +133,7 @@ Fresh processes are the default. For two-engine CPU matches, **Reuse engine proc
 
 ## Manage a field
 
-For an eligible standalone round robin, open **Tournament actions** beside **Results & exports**. Review the roster, additions, withdrawals and the effect on existing results. Newly admitted engines can catch up against the original field. Keep backups before a large roster change and review the recorded revisions afterward.
+For an eligible standalone round robin, open **Tournament actions** beside **Results & exports**. Review the roster, additions, withdrawals and the effect on existing results. A new catch-up group gets a prompt opening turn. Later turns are shared according to how many members of each group are still behind. When possible the scheduler gives the return color the next slot. Completed and running games both count. A blocked engine yields to other playable games. Keep backups before a large roster change and review the recorded revisions afterward.
 
 To extend a completed standalone round robin, choose **Add engines…** and review the number of additional games. **Save extension paused** keeps earlier results and adds games for the newcomers. Existing conditions and cycles remain in force. This action is unavailable for event stages, Swiss or knockout tournaments.
 
@@ -213,4 +213,4 @@ For a reproducible issue, record the application version, Windows version, engin
 
 For the previous interface, see the [archived 1.12.11 guide](USER_GUIDE_1_12_11.md). It covers earlier controls for cameras, seasons, hardware and bulk editing. Use the current guide for storage and upgrades.
 
-[Release notes](RELEASE_2_0_3.md) · [Large tournament checks](SCALE_TESTING.md) · [Engine books and time forfeits](ENGINE_BOOKS_AND_TF.md) · [Hardware](HARDWARE.md) · [Build instructions](BUILDING.md)
+[Release notes](RELEASE_2_0_5.md) · [Large tournament checks](SCALE_TESTING.md) · [Engine books and time forfeits](ENGINE_BOOKS_AND_TF.md) · [Hardware](HARDWARE.md) · [Build instructions](BUILDING.md)
