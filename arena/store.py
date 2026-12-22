@@ -347,6 +347,7 @@ class Store:
                 self.db.execute('UPDATE tournaments SET note=? WHERE id=?',(t['note'].replace(' Resume when ready.',''),tid))
             if state=='running' and t['note'].startswith(('No remaining game fits the resource budgets:','Opening history: ')):
                 self.db.execute("UPDATE tournaments SET note='' WHERE id=?",(tid,))
+                self.db.execute('DELETE FROM opening_blocks WHERE tid=?',(tid,))
             if state=='running' and t['note']:
                 from .space_reserve import STOP_NOTE,UNKNOWN_NOTE
                 if t['note'] in (STOP_NOTE,UNKNOWN_NOTE):
@@ -495,6 +496,8 @@ class Store:
         return save_position(self,*args)
 
     def prepare_tournament(self,profiles,settings,openings=None):
+        from .opening_controls import mode
+        mode(settings)
         s=DEFAULTS|settings;s.pop('_custom_index',None);s.pop('_opening_catalog',None);TimeControl.parse(s['time_control'])
         # This is a property of the saved event, so restarting an older event
         # cannot silently change the clock partway through its game sample.
@@ -668,6 +671,7 @@ class Store:
         record=json.loads(self._opening(s,pair_no,round_no,cycle,opening_assignment))|{'competition_stage':stage}
         # Scheduling owns these fields; imported opening metadata cannot set clocks.
         record.pop('playoff_stage',None);record.pop('playoff_time_control',None)
+        record.pop('supplement',None)
         if playoff_stage is not None:record['playoff_stage']=playoff_stage
         if playoff_time_control is not None:record['playoff_time_control']=playoff_time_control
         opening=encode(record)
@@ -734,6 +738,14 @@ class Store:
     def restore_opening_history(self,entries):
         from .opening_history import restore
         return restore(self,entries)
+
+    def opening_decision(self,tid,body,spares=None):
+        from .opening_controls import change
+        return change(self,tid,body,spares)
+
+    def opening_preflight(self,tid,body):
+        from .opening_controls import preflight
+        return preflight(self,tid,body)
 
     def opening_history_status(self):
         from .opening_history import summary

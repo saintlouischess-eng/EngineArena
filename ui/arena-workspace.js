@@ -35,7 +35,10 @@ window.ArenaDesk=(()=>{
   results.querySelector('.reports-menu-items').append(downloads);
  }
  const manage=el('div','ea-menu-label',t('Tournament actions'));
- menu.append(manage,$('#editTournament'),$('#extendTournament'));
+ const diagnose=button(t('Diagnose tournament'),'health');
+ diagnose.id='diagnoseTournament';
+ diagnose.onclick=safely(()=>ArenaDiagnostics.open(state.tid));
+ menu.append(manage,diagnose,$('#editTournament'),$('#extendTournament'));
  if(queue){
   const add=$('#queueAddCurrent'),open=$('#queueOpen');
   if(add)menu.append(add);if(open)menu.append(open);
@@ -75,6 +78,12 @@ window.ArenaDesk=(()=>{
  const settings=$('#formatStatus');
  if(settings)menu.insertBefore(settings,manage);
  const note=$('#tournamentNote');
+ const recovery=el('div','ea-recovery-line');
+ recovery.id='tournamentRecovery';recovery.hidden=true;
+ const recoveryText=el('span');recoveryText.setAttribute('role','status');
+ const inspect=button(t('Diagnose tournament'),'health');
+ inspect.id='reviewTournamentPause';inspect.onclick=safely(()=>ArenaDiagnostics.open(state.tid));
+ recovery.append(recoveryText,inspect);note.after(recovery);
  const capacity=el('details','ea-capacity');
  const edit=el('summary');edit.append(icon('gear'));labelButton(edit,t('Concurrent games'));
  const editBody=el('div','ea-capacity-popup');
@@ -233,6 +242,7 @@ window.ArenaDesk=(()=>{
   if(!pendingFrame)pendingFrame=requestAnimationFrame(()=>{pendingFrame=0;measure()});
  }
  const watch=new ResizeObserver(scheduleMeasure);
+ watch.observe(recovery);
  for(const node of [deskTabs,toolbar,progressWrap,note,$('main>header'),queue,$('#error'),$('#notice'),$('#sprtPanel'),$('#storageWarning'),$('.completion-card')])if(node)watch.observe(node);
  queueMicrotask(()=>{const pane=$('.ea-reserve');if(pane)watch.observe(pane)});
  addEventListener('resize',scheduleMeasure);
@@ -383,6 +393,9 @@ window.ArenaDesk=(()=>{
       s.recording==='archive'?t('Compact archive'):t('Classic storage'));
   note.classList.toggle('ea-has-warning',!!(s.warning||s.dependency||s.note||s.settings.rr_withdrawn_retained?.length));
   if(s.warning&&!s.note&&!s.dependency)set(note,ArenaI18n.message(s.warning));
+  const assistance=ArenaDiagnostics.message(s,lastStatus);
+  recovery.hidden=!assistance;
+  if(assistance)set(recoveryText,assistance);
   set(scheduled,' / '+n(s.total));set(runningBudget,' / '+n(s.settings.concurrency));
   saveButton.classList.toggle('ea-save-error',!!s.saving_error);
   const safe=lastStatus?.snapshot_current&&lastStatus?.backup?.phase==='ready';

@@ -236,7 +236,7 @@ class Runner:
             except OpeningBlocked as exc:
                 self.admission_scans.pop(exc.tid,None)
                 try:
-                    await self.db.call('queue_call','block',exc.tid,str(exc))
+                    await self.db.call('queue_call','block',exc.tid,str(exc),exc.detail)
                 except Exception as err:
                     self.error=str(err)
             except Exception as e:self.error=str(e)

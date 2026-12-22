@@ -135,12 +135,14 @@ def render_attempt(db, aid, style='compact', perspective='engine', annotations=N
         pgn.headers['UTCDate']=time.strftime('%Y.%m.%d',time.gmtime(a['started']))
         pgn.headers['UTCTime']=time.strftime('%H:%M:%S',time.gmtime(a['started']))
         from .report_evidence import filename
-        if s.get('opening_source',{}).get('name'):pgn.headers['OpeningBook']=filename(s['opening_source']['name'])
+        if opening.get('supplement'):pgn.headers['OpeningBook']='Tournament supplement'
+        elif s.get('opening_source',{}).get('name'):pgn.headers['OpeningBook']=filename(s['opening_source']['name'])
         if presentation['event']:pgn.headers['Event']=presentation['event']
         if presentation['site']:pgn.headers['Site']=presentation['site']
         if presentation['names']=='engine':
             pgn.headers['White']=pgn.headers['WhiteEngine'];pgn.headers['Black']=pgn.headers['BlackEngine']
     if opening.get('selection') is not None:pgn.headers['OpeningPosition']=str(opening['selection']+1)
+    if opening.get('supplement'):pgn.headers['OpeningSupplement']=str(opening['supplement'])
     if opening.get('assignment') is not None:pgn.headers['OpeningAssignment']=str(opening['assignment']+1)
     if opening.get('ko_opening_progression'):pgn.headers['OpeningPolicy']='KO shared sequence; new opening per pair' if s['paired'] else 'KO shared sequence; new opening per game'
     if opening.get('eco'): pgn.headers['ECO'] = opening['eco']

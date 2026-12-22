@@ -1,4 +1,4 @@
-# Engine Arena 2.0.5 user guide
+# Engine Arena 2.0.6 user guide
 
 Build a reproducible test, follow it live and go from a rating difference to the games that produced it. Engine Arena keeps the tournament, its attempts and the rating records together in a local workspace.
 
@@ -10,7 +10,7 @@ Engine Arena runs on Windows 11 x64. The Windows desktop and local worker are in
 
 | What you have | What to open |
 | --- | --- |
-| A full installation or an older version | `EngineArenaSetup-2.0.5-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
+| A full installation or an older version | `EngineArenaSetup-2.0.6-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
 | An extract-and-run ZIP | Extract the entire ZIP into a new program folder. Launch `EngineArena.exe`. Microsoft WebView2 must be available. |
 | An existing large tournament | Open **Engine Arena Workspace Manager** from Start or **Workspace Manager.cmd** from the portable folder. Convert a copy before regular use. |
 | A new independent rating list | Choose **Start in an empty folder** in Workspace Manager. Select an empty local directory. |
@@ -106,13 +106,19 @@ For a terminal timeout, inspect **Clock audit** in replay. A late reply has a re
 
 Engine Arena checks the two engine builds, their exact time controls and the position where engine play begins. A transposition counts as the same opening. Move counters are ignored. Side to move, castling rights and legal en passant rights matter. A pairing can play both colors. A different opponent or time control can reuse the position.
 
-The desktop reserves the opening for both colors before either game starts. If it is already taken, Engine Arena checks the remaining book in order and records any change. This can override the shared round or suite for a particular matchup. A fixed opening is never silently replaced. When the book runs out the affected tournament drains, then pauses. Create a new schedule with more positions to continue. A retry of an existing game retains its opening and cannot contribute a second official result.
+The desktop reserves the opening for both colors before either game starts. In Strict mode, Engine Arena checks the remaining book in order if a position has been used. This can override the shared round or suite for a particular matchup. A fixed opening is never silently replaced. When there are no suitable positions left, the affected tournament drains and pauses. A retry keeps its recorded opening and cannot contribute a second official result.
+
+Choose **Opening repeat protection** in New tournament. Strict is the default. Warn pauses on a repeat before trying an alternative. Disabled plays repeated positions as scheduled, even if earlier records lack opening evidence. All modes track history. Changes affect only the selected tournament. Repeat assignments are scored normally, so use Strict for rating lists.
+
+Open **Tournament actions → Diagnose tournament** after play pauses. Check the two builds, clock and position. If you upgraded with an existing pause message, try resuming once to identify the exact pairing. To approve a single exception choose **Allow this pair once** or **Allow this game once**. This permission follows that assignment through its return color and retries. It does not change the default for the next pairing. You can also change the mode for future games. Confirm the decision and choose whether to resume now or stay paused. For queued tournaments or event stages, resume through the queue or event controls.
+
+To keep repeat protection on, choose **Supply additional openings** for an unstarted repeated pairing. Pick a PGN, EPD, FEN or Polyglot file. Set the maximum opening length in plies for PGN or Polyglot. The additional positions become fallbacks for this tournament, including repeated fixed starts. This selects Strict and leaves the original schedule and completed games in place. A started pair cannot be reassigned. Open the tournament report to see mode changes, one-time approvals and exception totals.
 
 Engine Arena uses saved executable and network fingerprints, launcher arguments and engine personalities. It falls back to the recorded engine path or profile if fingerprints are unavailable. Renaming a verified build or changing its thread count does not clear history. Each workspace has a separate history. Keep future tests in the same workspace to preserve coverage.
 
 In **New tournament**, expand **Opening history** by the opening preset to check the workspace totals. To restore missing positions, choose **Restore missing positions** and open verified local JSON keyed by the saved game ID. Each record needs the original tournament ID (`tid`), attempt ID (`aid`), zero-based opening pair number (`pair`), `result`, ordered UCI `moves`, and final `fen`. Include `start_fen` for a nonstandard start. The worker checks each retained record and replays the moves before accepting a position. This command never adds game results.
 
-Upgrading indexes saved engine tournaments once. Existing games and ratings are preserved. When old tournaments were removed and only ratings survive, the affected matchup and clock are blocked until opening evidence is restored. Unrelated workspaces, independent PGNs and human games are outside this history.
+Upgrading indexes saved engine tournaments once. Existing games and ratings are preserved. When old tournaments were removed and only ratings survive, Strict pauses at an affected matchup and clock. An explicit exception allows an unchecked assignment without filling the missing records. Unrelated workspaces, independent PGNs and human games are outside this history.
 
 ## Plan large or fast tournaments
 
@@ -187,6 +193,8 @@ The workspace file `games.pgn` can include earlier attempts and multiple tournam
 
 ## Pause, resume and recover
 
+**Diagnose tournament** checks the saved pause message, queue and dependencies, resource budgets for up to 64 pending games, free space, engine failures, recorded file fingerprints and SQLite quick check. This runs on demand. Missing files and modified fingerprints require review. Choose **Export support report** to save a JSON summary without paths, names, IDs, moves, raw logs or engine options. You decide whether to share it. Use **Verify files** for a complete game archive and recovery check.
+
 **Pause & drain** allows games already in play to finish. **Stop active games** archives interrupted attempts and puts those games back into the queue from their recorded openings. A diagnostic replay is separate from official scoring. Replacing an official result changes the standings. Later Swiss, knockout or event dependencies may need explicit review.
 
 A normal close lets the worker finish durable saving. New games, a first recovery generation or a full integrity check can take longer. A clean reopening can reuse a recent successful check. **Check later** applies only to a routine check. After an unexpected shutdown, let recovery finish before resuming.
@@ -213,4 +221,4 @@ For a reproducible issue, record the application version, Windows version, engin
 
 For the previous interface, see the [archived 1.12.11 guide](USER_GUIDE_1_12_11.md). It covers earlier controls for cameras, seasons, hardware and bulk editing. Use the current guide for storage and upgrades.
 
-[Release notes](RELEASE_2_0_5.md) · [Large tournament checks](SCALE_TESTING.md) · [Engine books and time forfeits](ENGINE_BOOKS_AND_TF.md) · [Hardware](HARDWARE.md) · [Build instructions](BUILDING.md)
+[Release notes](RELEASE_2_0_6.md) · [Large tournament checks](SCALE_TESTING.md) · [Engine books and time forfeits](ENGINE_BOOKS_AND_TF.md) · [Hardware](HARDWARE.md) · [Build instructions](BUILDING.md)

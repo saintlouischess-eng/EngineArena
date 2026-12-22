@@ -1,0 +1,49 @@
+/* Compact when play is healthy. Expand only for actionable state or explicit review. */
+.ea-recovery-line:not([hidden]),.ea-choices,.ea-policy-field {
+ display:flex;align-items:center;gap:.6rem;flex-wrap:wrap
+}
+.ea-recovery-line:not([hidden]) {
+ margin:.45rem 0 .6rem;padding:.45rem .8rem;
+ background:color-mix(in srgb,var(--ea-honey,var(--accent)) 7%,var(--panel));
+ border:1px solid var(--border);border-radius:9px
+}
+.ea-recovery-line span:first-child {flex:1 1 14rem}
+.ea-recovery-line button {color:var(--accent);white-space:normal}
+.ea-policy-field {padding:.7rem .8rem;margin:.6rem 0;border:1px solid var(--border);border-radius:10px}
+.ea-policy-field select {flex:1 1 15rem;width:auto;max-width:100%}
+.ea-policy-field .caption {margin:0;flex-basis:100%}
+#modal:has(#eaHealth) {width:min(52rem,96vw);max-width:96vw}
+#modal:has(#eaHealth) .modal-foot {flex-wrap:wrap}
+#eaHealth {overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#eaHealth h3 {font-size:1rem;line-height:1.3;margin:0 0 .55rem}
+#eaHealth p {margin:.38rem 0 0;line-height:1.42}
+#eaHealth button {white-space:normal}
+#eaHealth summary {cursor:pointer;color:var(--accent);padding:.42rem 0}
+.ea-health-grid {display:grid;gap:.65rem;grid-template-columns:repeat(auto-fit,minmax(min(100%,19rem),1fr));margin:.65rem 0}
+.ea-health-box,.ea-health-status,.ea-health-match,.ea-health-options,#diagConfirm {
+ background:var(--raised);border-radius:10px;border:1px solid var(--border);min-width:0;padding:.85rem 1rem
+}
+.ea-health-box,.ea-health-options {background:var(--panel)}
+.ea-health-row {display:flex;justify-content:space-between;align-items:baseline;gap:.7rem;line-height:1.6}
+.ea-health-row span,.ea-health-box p,.ea-health-match p,#diagStatus {color:var(--muted);font-size:.89rem}
+.ea-health-row b {text-align:right;font-size:.9rem}
+.ea-health-status {border-inline-start:4px solid var(--accent)}
+.ea-health-status small {font-size:1.04rem;font-weight:650;color:var(--accent)}
+.ea-health-status.attention {border-inline-start-color:var(--ea-honey,var(--accent))}
+.ea-health-status.attention small {color:var(--ea-honey,var(--accent))}
+.ea-health-status.critical {border-inline-start-color:var(--danger)}
+.ea-health-status.critical small {color:var(--danger)}
+.ea-health-status p+p {color:var(--muted)}
+.ea-health-match {margin-top:.6rem}
+.ea-health-match details {font-size:.85rem}
+.ea-health-options {margin-top:.65rem}
+#eaHealth #diagConfirm p:first-child {margin-top:0}
+.ea-health-match code {display:block;white-space:normal;margin-top:.4rem;font-size:.86rem}
+.ea-choices:not(:empty) {margin:.6rem 0 .2rem}
+#diagConfirm {margin-top:.65rem;border-color:var(--accent)}
+#diagDepth {max-width:5.5rem}
+#diagMode {width:auto;min-width:8rem}
+#diagFilename {flex:1 1 9rem;min-width:0}
+#eaHealth #diagStatus {margin-top:.7rem}
+#eaHealth #diagStatus[data-error] {color:var(--danger)}
+@media(max-width:650px){.ea-choices>button{flex:1 1 9rem} #eaHealth .ea-health-box{padding:.7rem}}

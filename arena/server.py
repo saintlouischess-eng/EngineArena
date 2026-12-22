@@ -109,6 +109,8 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
         return web.Response(text=source,content_type='text/html',headers={'Cache-Control':'no-cache'})
     async def static(request):
         name=request.match_info['name']
+        if name in ('diagnostics.js','diagnostics.css'):
+            return web.FileResponse(ROOT/'ui'/name,headers={'Cache-Control':'no-cache'})
         if name not in ('replay.js','replay.css','field-health.js','field-health.css','arena-sections.css','arena-sections.js','game-finder.js','game-finder.css','engine-compare.js','arena-setup.css','arena-table.webp','arena-shell.js','arena-shell.css','arena-workspace.js','arena-workspace.css','arena-storage.js','arena-tools.js','arena-views.css','broadcast-workspace.js','rating-display.js','focus-director.js','focus-follow.js','standings-plus.js','appearance-plus.js','workflow-plus.css','tournament-extend.js','draw-rule.js','board3d-budget.js','board3d-club-motion.js','club-levy.glb','club-magnus.glb','club-fabiano.glb','club-hans.glb','club-bobby.glb','club-hikaru.glb','club-jonas.glb','club-nora.glb','board3d-club-room.js','board3d-club.js','club-arthur.glb','club-daniel.glb','club-elena.glb','club-mei.glb','club-staunton.glb','three-club-CopyShader.js','three-club-EffectComposer.js','three-club-MaskPass.js','three-club-OutputPass.js','three-club-OutputShader.js','three-club-Pass.js','three-club-RectAreaLightTexturesLib.js','three-club-RectAreaLightUniformsLib.js','three-club-RenderPass.js','three-club-SSAOPass.js','three-club-SSAOShader.js','three-club-ShaderPass.js','three-club-SimplexNoise.js','player-move-2.wav','player-move-3.wav','player-capture-2.wav','player-capture-3.wav','player-castle-2.wav','player-castle-3.wav','player-check-2.wav','player-check-3.wav','player-promotion-2.wav','player-promotion-3.wav','player-move.wav','player-capture.wav','player-castle.wav','player-check.wav','player-promotion.wav','player-win.wav','player-loss.wav','player-draw.wav','player-low.wav','player.js','player-workspace.js','player.css','player-board.js','player-sound.js','board3d-boards.js','board3d-model.js','board3d-environments.js','board3d-life.js','room-head.glb','board3d-photo.js','board3d-presentation.js','pgn-output.js','rating-center.js','rating-center.css','workflow.css','workflow.js','board3d.js','board3d-studio.js','board3d-recovery.js','board3d-crowns.js','staunton1849.glb','tal1962.glb','three.core.js','three.module.js','three-gltf.js','three-geometry-utils.js','three-room.js','three-hdr.js','three-grounded.js','three-skeleton-utils.js','board3d-ui.js','game-moves.js','studio.css','studio.js','profile-bulk.js','setup-workflow.js','setup-workflow.css','engine-arena.svg','sprt.js','events.css','events.js','seasons.js','circuits.js','circuits.css','season-insights.js','season-insights.css','custom-matchups.js','tournament-queue.js','tournament-queue.css','tournament-edit.js','schedule-order.js','engine-books.js','reliability.js','focus-layout.js','focus-layout.css','concurrency.js','i18n.js','language.js','storage.js','knockout.js','text-format.js','text-exports.js','text-exports.css','search.js','board-materials.js','board-materials.css','adjudication.js','table-controls.css','format.js','review.js','review.css','hardware.js','hardware-model.js','hardware.css','results.js','results-model.js','pgn.js','pgn.css','evaluation.js','evaluation-ui.js','evaluation.css','opening-presets.js','focus.js','focus.css','polish.js','help.js','polish.css','clocks.js','app.js','layouts.js','workspace.js','formats.js','conditions.js','reports.js','ratings.js','comparisons.js','graphs.js','style.css'):raise web.HTTPNotFound()
         return web.FileResponse(ROOT/'ui'/name,headers={'Cache-Control':'no-cache'})
     async def status(request):
@@ -119,6 +121,47 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
             entries=await request.json()
             return web.json_response(await db.call('restore_opening_history',entries))
         return web.json_response(await db.call('opening_history_status'))
+    diagnostic_lock=asyncio.Lock()
+    async def diagnostics(request):
+        from .tournament_diagnostics import diagnose
+        tid=request.match_info['tid']
+        deep=request.query.get('files')=='1'
+        runtime=dict(reserve=db.store.storage_settings.get('reserve_gib',0),
+                     memory=runner.memory_budgets.get(tid),failure=db.store.failure,error=runner.error,
+                     maintenance=runner.maintenance or db.store.maintenance_state.get('busy'),
+                     waiting=runner.scheduling_status.get(tid),
+                     pending=sum(v['pending'] for v in db.metrics().values()))
+        async with diagnostic_lock:
+            report=await asyncio.to_thread(diagnose,db.store.path,tid,runtime,deep)
+        return web.json_response(report,headers={'Cache-Control':'no-store'})
+    async def opening_decision(request):
+        from .tournament_diagnostics import quick_check,disk
+        from .opening_controls import available_spares
+        from .standings import read_committed
+        tid=request.match_info['tid'];body=await request.json()
+        if not isinstance(body,dict):raise ValueError('Expected an opening decision.')
+        t,hold=await db.call('opening_preflight',tid,body)
+        choices=None
+        if body.get('action')=='supply':
+            variant=bool(t['settings'].get('chess960'))
+            if not body.get('path'):raise ValueError('Choose an opening file.')
+            book=await opening_inventory(body['path'],body.get('depth',16),variant)
+            choices=await asyncio.to_thread(read_committed,db.store.path,available_spares,tid,hold,variant,book['items'])
+        async with diagnostic_lock:
+            if not await asyncio.to_thread(quick_check,db.store.path):
+                raise ValueError('Database verification failed. Check Worker & recovery before resuming.')
+        async with runner.lifecycle_lock:
+            if runner.error or runner.maintenance or db.store.failure or any(
+                    v['failed'] or v['pending'] for v in db.metrics().values()):
+                raise ValueError('Resolve worker errors and let pending saves finish first.')
+            if (await asyncio.to_thread(disk,db.store.folder,db.store.storage_settings.get('reserve_gib',0)))['low']:
+                raise ValueError('Check the workspace drive and free-space reserve before continuing.')
+            result=await db.call('opening_decision',tid,body,choices)
+            runner.admission_scans.pop(tid,None)
+            runner.resource_probes.pop(tid,None)
+            progress.reset(tid)
+        runner.request_backup()
+        return web.json_response(result)
     async def search_detail(request):
         # Viewer broadcast uses its own read-only token and never this API token.
         return web.json_response(runner.search_detail(request.match_info['aid'],request.query.get('side','white')))
@@ -759,6 +802,8 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
     app.router.add_route('*','/api/move-books',move_books);app.router.add_get('/api/status',status);app.router.add_route('*','/api/profiles',profiles)
     app.router.add_get('/api/opening-history',opening_history)
     app.router.add_post('/api/opening-history',opening_history)
+    app.router.add_get('/api/tournaments/{tid}/diagnostics',diagnostics)
+    app.router.add_post('/api/tournaments/{tid}/opening-decision',opening_decision)
     app.router.add_get('/api/search/{aid}',search_detail)
     app.router.add_post('/api/broadcast-launch',broadcast_launch)
     app.router.add_get('/api/hardware',hardware_probe)

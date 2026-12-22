@@ -124,6 +124,8 @@ def render(path,tid,confidence=95,all_engines=False,technical=True):
             sprt_status=presentation(view,t|{'settings':settings},sequential)
         from .report_evidence import collect
         evidence=collect(view,tid,settings,standings)
+        from .opening_controls import audit_summary
+        protection=audit_summary(view,tid,settings)
         converted=view.one("SELECT 1 FROM preferences WHERE name='archive_converted_v1'")
         evidence['recording']=settings.get('recording_mode','archive' if converted else 'classic')
         evidence['omissions']=0
@@ -223,6 +225,16 @@ def render(path,tid,confidence=95,all_engines=False,technical=True):
     playoffs=evidence['openings']['playoffs'] or 0
     body+=_h('<p>')+_t('{0} regular games + {1} tiebreak games = {2} official games. ' ,f'{total - playoffs:,}',f'{playoffs:,}',f'{total:,}')+(_t('{0}% of the current schedule complete.' ,f"{100 * total / t['total']:.1f}") if t['total'] else _t('No games scheduled.'))+'</p>'
     if t['dependency'] or (t['state']!='completed' and t['note'] and not (competition and t['note'].startswith('Winner:'))):body+=_h('<p class="notice">')+esc(_message(t['dependency'] or t['note']))+'</p>'
+    body+=_h('<h2>Opening protection</h2>')
+    body+=table([_t('Current mode'),_t('Extra positions'),_t('One-time exceptions used'),
+                 _t('Repeats or unverified starts in Disabled'),_t('Pending permissions')],
+                [[protection[k] for k in ('mode','added','once','disabled','pending')]])
+    if protection['changes']:
+        body+=table([_t('Time (UTC)'),_t('Decision'),_t('Before'),_t('After'),_t('Pair / game'),
+                     _t('Reason'),_t('Positions added')],protection['changes'])
+    if protection['once'] or protection['disabled']:
+        body+=_h('<p class="notice">Opening exceptions are counted once per pairing. These games use the normal scoring rules and may affect ratings.</p>')
+        body+=table([_t('Permission'),_t('Reason'),_t('Affected pairs') if settings['paired'] else _t('Affected games')],protection['ranges'])
     from .report_evidence import FAILURES
     failure_total=sum(r['n'] for r in terminations if r['reason'] in FAILURES)
     if failure_total:body+=_h('<p class="notice">')+str(failure_total)+_h(' failure forfeits are included in the official results and can affect advancement. See Failed games included in official results below.</p>')

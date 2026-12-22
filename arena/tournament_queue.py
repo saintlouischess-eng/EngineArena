@@ -467,7 +467,10 @@ def manage(store,revision,action,ids,priority=None,concurrency=None):
     return summary(store)
 
 
-def block(store,tid,note):
+def block(store,tid,note,detail=None):
     with store.tx():
+        if detail is not None:
+            from .opening_controls import remember
+            remember(store,tid,detail)
         store.db.execute("UPDATE tournaments SET state='draining',note=? WHERE id=?",(note,tid))
         store.db.execute('UPDATE tournament_queue SET held=1 WHERE tid=?',(tid,));change(store)

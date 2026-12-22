@@ -10,7 +10,7 @@ import re
 
 ROOT=Path(__file__).resolve().parents[1]
 DOC=ROOT/'docs'
-REFERENCE=['RELEASE_2_0_5.md','STORAGE.md','SCALE_TESTING.md']
+REFERENCE=['RELEASE_2_0_6.md','STORAGE.md','SCALE_TESTING.md']
 INLINE=re.compile(r"`([^`]+)`|\*\*([^*]+)\*\*|\[([^]]+)\]\(([^)]+)\)")
 
 

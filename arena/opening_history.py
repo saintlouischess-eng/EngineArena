@@ -15,8 +15,9 @@ PREFIX = 'Opening history: '
 
 
 class Blocked(ValueError):
-    def __init__(self, tid, reason):
+    def __init__(self, tid, reason, detail=None):
         self.tid = tid
+        self.detail = detail
         super().__init__(PREFIX + reason)
 
 
@@ -70,6 +71,8 @@ def history_key(match, fen, variant):
 
 def initialize(store, progress):
     db = store.db
+    from .opening_controls import initialize as init_controls
+    init_controls(db)
     db.executescript("""
     CREATE TABLE IF NOT EXISTS opening_history(
       k BLOB PRIMARY KEY, owner BLOB NOT NULL) WITHOUT ROWID;
@@ -192,7 +195,8 @@ def reserve(store,g,opening):
     opening=json.loads(current[4])
     owner=digest(sorted(r[0] for r in rows))[:16]
     profiles=[store.participant(tid,i) for i in (g['white'],g['black'])]
-    match=scope([build(p) for p in profiles],[game_control(settings,p,opening) for p in profiles],variant)
+    controls=[game_control(settings,p,opening) for p in profiles]
+    match=scope([build(p) for p in profiles],controls,variant)
     def taken(fen):
         key=history_key(match,fen,variant)
         r=db.execute('SELECT owner FROM opening_history WHERE k=?',(key,)).fetchone()
@@ -207,24 +211,49 @@ def reserve(store,g,opening):
         (p.get('fingerprints') or {}).get('executable',{}).get('sha256') or
         p.get('sha256') or '') for p in profiles)
     label=' vs '.join(p.get('name','Engine') for p in profiles)
-    if enforce and db.execute('SELECT 1 FROM opening_gaps WHERE matchup=? LIMIT 1',(match,)).fetchone():
-        raise Blocked(tid,label+' has older results without a recorded opening at this time control. Restore the missing PGN evidence before continuing.')
-    if prior and enforce:
-        if settings.get('opening_policy')=='fixed' or count<=1:
-            raise Blocked(tid,label+' has already used this position. Choose a fresh opening.')
-        # Never change an opening once either leg has begun.
-        if db.execute("""SELECT 1 FROM games g JOIN attempts a ON a.gid=g.id
-                WHERE g.tid=? AND g.pair_no=? LIMIT 1""",(tid,g['pair_no'])).fetchone():
-            raise Blocked(tid,label+' has a historical collision on a started pair. Review the recorded games.')
-        pool=openings(store,tid)
+    gap=enforce and db.execute('SELECT 1 FROM opening_gaps WHERE matchup=? LIMIT 1',(match,)).fetchone()
+    if enforce and (gap or prior):
+        from .opening_controls import mode, signature, granted
+        if any(position(json.loads(r[4])['fen'],variant)!=position(opening['fen'],variant) for r in rows):
+            raise Blocked(tid,'The two legs have different positions. Review the pairing.')
+        policy=mode(settings)
+        started=bool(db.execute("""SELECT 1 FROM games g JOIN attempts a ON a.gid=g.id
+                WHERE g.tid=? AND g.pair_no=? LIMIT 1""",(tid,g['pair_no'])).fetchone())
+        fixed=settings.get('opening_policy')=='fixed' or count<=1
+        reason='missing' if gap else 'started' if started else 'fixed' if fixed else 'repeat'
+        def stop(code,message):
+            detail=dict(reason=code,pair=g['pair_no'],number=g['number'],slots=[g['white'],g['black']],clocks=controls,
+                        match=match.hex(),signature=signature(g,key).hex(),fen=opening['fen'],started=started)
+            raise Blocked(tid,label+message,detail)
+        if granted(store,g,key,owner,policy,reason):
+            if prior is None:db.execute('INSERT INTO opening_history VALUES(?,?)',(key,owner))
+            return opening
+        if gap:stop('missing',' has older results without a recorded opening at this time control. Restore the missing opening evidence or review the exception.')
+        if started:stop('started',' has a historical collision on a started pair. Review the recorded games.')
+        if policy=='warn':stop(reason,' has already used this position. Review the proposed repeat before play.')
+        pool=openings(store,tid) if not fixed else ()
         start=int(opening.get('selection',0))
+        selected=None
         for offset in range(1,len(pool)):
             index=(start+offset)%len(pool)
             item=pool[index]
-            key,prior=taken(item['fen'])
-            if prior is None:break
-        else:
-            raise Blocked(tid,label+' has used every available opening at this clock. Supply more positions for a new schedule.')
+            newkey,existing=taken(item['fen'])
+            if existing is None:
+                selected=(item,newkey,index,offset)
+                break
+        if selected is None:
+            extras=db.execute('SELECT item FROM opening_spares WHERE tid=? ORDER BY seq',(tid,))
+            for ordinal,(raw,) in enumerate(extras):
+                item=json.loads(raw)
+                newkey,existing=taken(item['fen'])
+                if existing is None:
+                    selected=(dict(item,supplement=ordinal+1),newkey,count+ordinal,len(pool)+ordinal)
+                    break
+        if selected is None:
+            if fixed:stop('fixed',' has already used this position. Choose a fresh opening.')
+            stop('exhausted',' has used every available opening at this clock. Supply more positions or review the repeat.')
+        item,key,index,offset=selected
+        prior=None
         fields=('seed','assignment','opening_policy','pool_pass','ko_opening_progression',
                 'competition_stage','playoff_stage','playoff_time_control')
         updated={k:v for k,v in item.items() if k not in fields}
