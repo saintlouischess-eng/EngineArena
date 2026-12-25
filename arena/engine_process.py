@@ -130,6 +130,7 @@ class PipeWriter:
         self.pending = bytearray()
         self._lock = threading.Lock()
         self.search_started = None
+        self.quit_started = None
 
     def write(self, data):
         self.pending.extend(data)
@@ -139,6 +140,8 @@ class PipeWriter:
             started = time.perf_counter()
             if data.startswith(b'go ') or data.startswith(b'ponderhit\n'):
                 self.search_started = started
+            elif data == b'quit\n':
+                self.quit_started = started
             self.pipe.write(data)
             self.pipe.flush()
             return started
@@ -158,10 +161,14 @@ class EngineProcess:
         self.stderr = PipeReader(process.stderr, loop, stdout=False)
 
     @classmethod
-    async def create(cls, *args, **kwargs):
+    async def create(cls, *args, placement=None, job=None, **kwargs):
         loop = asyncio.get_running_loop()
-        task = asyncio.create_task(asyncio.to_thread(subprocess.Popen, args,
-                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kwargs))
+        def launch():
+            if placement:
+                from .cpu_launch import restricted
+                return restricted(args,job,**placement,**kwargs)
+            return subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,**kwargs)
+        task = asyncio.create_task(asyncio.to_thread(launch))
         try:
             process = await asyncio.shield(task)
         except asyncio.CancelledError:

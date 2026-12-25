@@ -21,6 +21,30 @@ window.ArenaDiagnostics=(()=>{
  const p=text=>html('p','',esc(text));
  const row=(key,value)=>html('div','ea-health-row',html('span','',esc(t(key)))+html('b','',esc(String(value))));
  const box=(label,body)=>html('section','ea-health-box',html('h3','',esc(t(label)))+body);
+ function delayLabel(kind){
+  return t(({shared:'Shared delay',worker:'Worker delay',external:'External probe delay',
+   loop:'Event loop delay',clear:'No detected delay',unknown:'Incomplete monitoring'})[kind]||'Unknown');
+ }
+ function timing(d){
+  const list=d.delay_reviews||[];
+  const status=t(({active:'Monitoring',starting:'Starting',unavailable:'Incomplete monitoring'})[d.probes]||'Unavailable');
+  const rows=list.map((g,i)=>{
+   const x=g.evidence,ev=x.events.find(e=>e.kind===x.kind);
+   const text=delayLabel(x.kind)+(ev?' · '+(ev.shared_ms??ev.overlap_ms)+' ms':'')+
+    (ev&&!ev.terminal&&['timeout','hang'].includes(g.reason)?' · '+t('Earlier search'):'');
+   return '<button type="button" class="ea-review" data-review="'+i+'"><span>#'+fmt(g.number+1)+' · '+
+    esc(g.white+' / '+g.black)+'</span><span>'+esc(t(g.reason.replaceAll('_',' ')))+'</span><span>'+
+    esc(text)+'</span></button>';
+  }).join('');
+  const offset=d.review_offset||0;
+  const nav=(offset?'<button type="button" data-review-page="'+(offset-100)+'">'+esc(t('Previous'))+'</button>':'')+
+            (d.more_reviews?'<button type="button" data-review-page="'+(offset+100)+'">'+esc(t('Next'))+'</button>':'');
+  return html('section','ea-health-match',row('Clock monitoring',status)+
+   (list.length||offset?'<details><summary>'+esc(t('Timing review'))+' · '+(offset?fmt(offset+1)+'–':'')+fmt(offset+list.length)+(d.more_reviews?'+':'')+'</summary>'+
+    p(t('Official games only. Time forfeits and watchdogs appear first. Open a game for search details.'))+
+    (nav?html('div','ea-choices',nav):'')+
+    '<div class="ea-reviews">'+rows+'</div></details>':p(t('No timing reviews recorded since monitoring began.'))));
+ }
  function summary(d){
   const r=d.support,g=r.storage;
   const failureRows=d.failures.map(f=>p(f.name+' · '+f.reason+' · '+t('{0} attempts, {1} official',f.attempts,f.official))).join('');
@@ -49,7 +73,7 @@ window.ArenaDiagnostics=(()=>{
     (d.file_issues.length?p(t('Check the original engine and network files. Restore the exact tested versions.')):'')+
     d.file_issues.map(v=>p(v.name+' · '+t(v.issue))).join('')+
     (d.failures.length?'<details><summary>'+esc(t('Failures by engine · first 12'))+'</summary>'+failureRows+'</details>':''));
-  return heading+pair+'<div id="diagDecisionSlot"></div>'+html('div','ea-health-grid',opening+storage+resources+failures);
+  return heading+pair+'<div id="eaTiming">'+timing(d)+'</div><div id="diagDecisionSlot"></div>'+html('div','ea-health-grid',opening+storage+resources+failures);
  }
  function controls(d){
   const r=d.support,hold=d.pair;
@@ -91,12 +115,32 @@ window.ArenaDiagnostics=(()=>{
   try{
    const early=await api(base+'/diagnostics');
    if(!alive())return;
-   $('#diagBody').innerHTML=summary(early);
+   function bind(report,ready){
+    for(const button of root.querySelectorAll('[data-review]')){
+     const g=report.delay_reviews[Number(button.dataset.review)];
+     button.onclick=safely(()=>{sequence++;return gameDetail(g.id,g.aid)});
+    }
+    for(const button of root.querySelectorAll('[data-review-page]')){
+     button.disabled=!ready;
+     button.onclick=safely(async()=>{
+      const page=await api(base+'/diagnostics?review_offset='+Number(button.dataset.reviewPage));
+      if(!alive()||!button.isConnected)return;
+      $('#eaTiming').innerHTML=timing(page);
+      const details=$('#eaTiming details');
+      if(details)details.open=true;
+      bind(page,true);
+     });
+    }
+   }
+   $('#diagBody').innerHTML=summary(early);bind(early,false);
    if(early.support.state==='paused')close.textContent=t('Keep paused');
    status(t('Checking the database and engine files. Large workspaces can take a moment.'));
    const d=await api(base+'/diagnostics?files=1');
    if(!alive())return;
-   $('#diagBody').innerHTML=summary(d);
+   const expanded=$('#diagBody .ea-health-match .ea-reviews')?.parentElement.open;
+   $('#diagBody').innerHTML=summary(d);bind(d,true);
+   const list=$('#diagBody .ea-health-match .ea-reviews');
+   if(expanded&&list)list.parentElement.open=true;
    if(d.can_change)$('#diagDecisionSlot').append($('#diagControls'));
    $('#diagControls').innerHTML=controls(d);
    status(t('Support report excludes names, paths, IDs, moves, options and raw logs.'));
@@ -171,5 +215,5 @@ window.ArenaDiagnostics=(()=>{
    }
   }catch(err){updateStatus(err)}
  }
- return {open,help,message};
+ return {open,help,message,delayLabel};
 })();

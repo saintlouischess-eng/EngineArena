@@ -137,6 +137,10 @@ class Store:
         CREATE TABLE IF NOT EXISTS moves(aid TEXT,ply INTEGER,uci TEXT,san TEXT,fen TEXT,elapsed REAL,clocks TEXT,info TEXT,
           PRIMARY KEY(aid,ply));
         CREATE TABLE IF NOT EXISTS logs(id INTEGER PRIMARY KEY,aid TEXT,line TEXT,created REAL);
+        CREATE TABLE IF NOT EXISTS delay_reviews(aid TEXT PRIMARY KEY,tid TEXT,ended REAL,failed INTEGER,body TEXT);
+        CREATE INDEX IF NOT EXISTS review_event ON delay_reviews(tid,failed DESC,ended DESC);
+        CREATE TRIGGER IF NOT EXISTS review_cleanup AFTER DELETE ON attempts
+          BEGIN DELETE FROM delay_reviews WHERE aid=old.id; END;
         CREATE INDEX IF NOT EXISTS logs_attempt ON logs(aid,id);
         CREATE TABLE IF NOT EXISTS aggregates(tid TEXT,a INTEGER,b INTEGER,w INTEGER DEFAULT 0,d INTEGER DEFAULT 0,l INTEGER DEFAULT 0,
           p0 INTEGER DEFAULT 0,p1 INTEGER DEFAULT 0,p2 INTEGER DEFAULT 0,p3 INTEGER DEFAULT 0,p4 INTEGER DEFAULT 0,PRIMARY KEY(tid,a,b));
@@ -317,6 +321,8 @@ class Store:
         g['paired']=settings['paired']
         g['attempts']=self.rows('SELECT * FROM attempts WHERE gid=? ORDER BY seq',(gid,))
         for a in g['attempts']:
+            review=self.one('SELECT body FROM delay_reviews WHERE aid=?',(a['id'],))
+            if review:a['delay_review']=json.loads(review['body'])
             if a['reason'] in ('timeout','hang'):
                 from .clock_audit import receipt
                 if evidence:=receipt(a):a['clock_audit']=evidence
@@ -353,16 +359,21 @@ class Store:
                 if t['note'] in (STOP_NOTE,UNKNOWN_NOTE):
                     self.db.execute("UPDATE tournaments SET note='' WHERE id=?",(tid,))
 
-    def set_concurrency(self,tid,value):
+    def set_concurrency(self,tid,value,cpu_budget=None):
+        if cpu_budget is not None and (type(cpu_budget)is not int or not 0<=cpu_budget<=1024):
+            raise ValueError('CPU budget must be a whole number from 0 to 1024.')
         if isinstance(value,bool) or not isinstance(value,int) or value<1:
             raise ValueError('Concurrent games must be a positive whole number')
         t=self.runtime_tournament(tid)
         if t['state'] not in ('paused','running','draining'):
             raise ValueError('Concurrency can only change for an unfinished tournament')
         previous=t['settings']['concurrency']
-        if value!=previous:
+        old_cpu=t['settings'].get('cpu_budget',0)
+        if cpu_budget is None:cpu_budget=old_cpu
+        if value!=previous or cpu_budget!=old_cpu:
             with self.tx():
-                self.db.execute("UPDATE tournaments SET settings=json_set(settings,'$.concurrency',?),setup_revision=setup_revision+1 WHERE id=?",(value,tid))
+                self.db.execute("UPDATE tournaments SET settings=json_set(settings,'$.concurrency',?,'$.cpu_budget',?),setup_revision=setup_revision+1 WHERE id=?",(value,cpu_budget,tid))
+                if old_cpu!=cpu_budget:self.audit(tid,'cpu_budget_changed',dict(before=old_cpu,after=cpu_budget))
                 self.audit(tid,'concurrency_changed',{'before':previous,'after':value,'active':self.one("SELECT count(*) n FROM games WHERE tid=? AND state='running' AND invalid=0",(tid,))['n']})
         return {'concurrency':value,'previous':previous,'state':t['state']}
 
@@ -708,6 +719,8 @@ class Store:
                     end=position+1;break
             self.db.execute('UPDATE tournaments SET cursor=? WHERE id=?',(end,tid))
 
+    from .cpu_pool import coordinated
+    @coordinated
     def dispatch(self,tid,used,admission,scan=None,limit=256,dry_run=False,*,reservations=0):
         if reservations:
             if dry_run:raise ValueError('Cannot reserve during a dry run.')
@@ -716,6 +729,7 @@ class Store:
         from .scheduling import dispatch
         return dispatch(self,tid,used,admission,scan,limit,dry_run)
 
+    @coordinated
     def dispatch_match(self,tid,used,admission,count):
         from .scheduling import dispatch_match
         return dispatch_match(self,tid,used,admission,count)
@@ -770,7 +784,23 @@ class Store:
             self.db.execute('INSERT INTO attempts(id,gid,seq,mode,started,clocks) VALUES(?,?,?,?,?,?)',
                             (aid,g['id'],seq,g['mode'],now(),initial))
         self.db.execute("UPDATE games SET state='running' WHERE id=?",(g['id'],))
+        turn=getattr(self,'cpu_turn',None)
+        if turn:
+            t=self.runtime_tournament(g['tid'])
+            g['cpu_assignment']=turn.claim(aid,self.participant(g['tid'],g['white']),
+                self.participant(g['tid'],g['black']),t['settings']['ponder'],t['name'],g['number']+1)
         return g|{'aid':aid,'seq':seq,'opening':opening}
+
+    def release_cpus(self,aid):
+        self.cpu_pool.release(aid)
+
+    def cpu_estimate(self,tid):
+        from .resources import recommend
+        t=self.runtime_tournament(tid)
+        active=set(t['settings'].get('rr_active_slots',range(t['slot_count'])))
+        items=[json.loads(p)for slot,p in self.db.execute(
+            'SELECT slot,profile FROM participants WHERE tid=?',(tid,))if slot in active]
+        return recommend(items,t['settings']).get('worst_pair_threads',1)
 
     def apply_round_plan(self,plan):
         from .rounds import apply_plan
@@ -874,13 +904,17 @@ class Store:
         touched=set()
         committed=[]
         with self.tx():
-            for aid,result,reason,detail,identity,clocks,logs in items:
+            for aid,result,reason,detail,identity,clocks,logs,*extra in items:
                 changed=self.db.execute('UPDATE attempts SET clocks=? WHERE id=? AND ended IS NULL',
                                         (encode(clocks),aid)).rowcount
                 if changed:
                     for lines in logs:
                         append(self,aid,lines)
                     self.finish(aid,result,reason,detail,identity,_batch=touched)
+                    if extra and extra[0]:
+                        self.db.execute('''INSERT INTO delay_reviews
+                            SELECT a.id,g.tid,a.ended,a.reason IN ('timeout','hang'),?
+                            FROM attempts a JOIN games g ON g.id=a.gid WHERE a.id=?''',(encode(extra[0]),aid))
                 committed.append(self.one('''SELECT a.result,a.reason,a.detail,a.ended,g.official
                     FROM attempts a JOIN games g ON g.id=a.gid WHERE a.id=?''',(aid,)))
             # No pointer is ever committed before all corresponding bytes.

@@ -98,6 +98,8 @@ class MatchPool:
         pair,_=self.idle.popleft()
         engines={chess.WHITE:pair[g['white']],chess.BLACK:pair[g['black']]}
         if (not self.enabled(g,t) or
+                any((getattr(e,'placement',None) or None)!=g.get('cpu_assignment',{}).get('white' if color else 'black')
+                    for color,e in engines.items()) or
                 any(not ready(e) or e.profile!=profiles[color] for color,e in engines.items())):
             await close_engines(engines.values())
             return {}

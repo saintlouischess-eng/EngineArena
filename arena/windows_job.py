@@ -4,7 +4,7 @@ import ctypes
 from ctypes import wintypes
 
 class Job:
-    def __init__(self):
+    def __init__(self,cpus=()):
         self.handle=None
         if os.name!='nt':return
         class Basic(ctypes.Structure):
@@ -17,8 +17,17 @@ class Job:
         self.k.AssignProcessToJobObject.argtypes=[wintypes.HANDLE,wintypes.HANDLE]
         self.k.OpenProcess.argtypes=[wintypes.DWORD,wintypes.BOOL,wintypes.DWORD];self.k.OpenProcess.restype=wintypes.HANDLE
         self.k.CloseHandle.argtypes=[wintypes.HANDLE]
-        self.handle=self.k.CreateJobObjectW(None,None);info=Extended();info.basic.flags=0x2000
-        if not self.handle or not self.k.SetInformationJobObject(self.handle,9,ctypes.byref(info),ctypes.sizeof(info)):raise ctypes.WinError(ctypes.get_last_error())
+        info=Extended();info.basic.flags=0x2000
+        if cpus:
+            if not all(type(cpu) is int and 0<=cpu<64 for cpu in cpus):
+                raise ValueError('Affinity requires logical CPU numbers in a single Windows processor group.')
+            info.basic.flags|=0x10  # JOB_OBJECT_LIMIT_AFFINITY
+            info.basic.affinity=sum(1<<cpu for cpu in set(cpus))
+        self.handle=self.k.CreateJobObjectW(None,None)
+        if not self.handle or not self.k.SetInformationJobObject(self.handle,9,ctypes.byref(info),ctypes.sizeof(info)):
+            err=ctypes.WinError(ctypes.get_last_error())
+            self.close()
+            raise err
 
     def assign(self,pid):
         if self.handle:

@@ -59,7 +59,7 @@ def inspect_files(profiles):
         {'name':profiles[i].get('name','Engine'),'issue':why} for i,why in faults[:20]]
 
 
-def _read(view,tid):
+def _read(view,tid,offset=0):
     t=view.runtime_tournament(tid)
     s=t['settings']
     active=set(s.get('rr_active_slots',range(t['slot_count'])))
@@ -73,18 +73,26 @@ def _read(view,tid):
     pending=view.rows("""SELECT white,black,number FROM games WHERE tid=? AND state='pending'
                      AND invalid=0 ORDER BY schedule_index,number LIMIT 64""",(tid,))
     incomplete=view.one('SELECT count(*) n FROM opening_gaps')['n']
-    return t,profiles,hold,counts,failures,decisions,spares,pending,incomplete
+    reviews=view.rows("""SELECT r.aid,r.body,r.ended,g.id,g.number,g.white,g.black,a.reason
+        FROM delay_reviews r JOIN attempts a ON a.id=r.aid JOIN games g ON g.id=a.gid
+        WHERE r.tid=? AND g.invalid=0 AND g.official=r.aid
+        ORDER BY r.failed DESC,r.ended DESC,r.rowid DESC LIMIT 101 OFFSET ?""",(tid,offset))
+    for entry in reviews:entry['evidence']=json.loads(entry.pop('body'))
+    return t,profiles,hold,counts,failures,decisions,spares,pending,incomplete,reviews
 
 
 def diagnose(path,tid,runtime,deep=False):
     # End the read transaction before touching potentially slow engine drives.
-    t,profiles,hold,counts,failures,decisions,spares,pending,gaps=read_committed(path,_read,tid)
+    offset=max(0,min(100000000,int(runtime.get('review_offset',0))))
+    t,profiles,hold,counts,failures,decisions,spares,pending,gaps,reviews=read_committed(path,_read,tid,offset)
     s=t['settings'];policy=mode(s)
     checked=disk(Path(path).parent,runtime['reserve'])
     memory=runtime.get('memory') or s.get('memory_budget_mb') or int(psutil.virtual_memory().available/2**20*.85)
     limits={**s,'memory_budget_mb':memory}
     budget=s.get('cpu_budget') or os.cpu_count() or 1
     def name(slot):return profiles.get(slot,{}).get('name','Engine')
+    for entry in reviews:
+        for side in ('white','black'):entry[side]=name(entry[side])
     def running(state):return sum(r['n'] for r in counts if r['state']==state)
     running_count=running('running')
     official=sum(r['n'] for r in counts if r['has_official'])
@@ -127,7 +135,7 @@ def diagnose(path,tid,runtime,deep=False):
     elif reason:
         code=reason
         why,fix={
-            'legacy':('Opening history stopped play','Resume once to identify the pairing in 2.0.6. If this happens again, check the warning and the pairing.'),
+            'legacy':('Opening history stopped play','Resume once to identify the pairing in 2.0.7. If this happens again, check the warning and the pairing.'),
             'missing':('Earlier results have no recorded opening','Restore verified evidence under New tournament → Opening history. An exception permits an unchecked position without repairing the missing history.'),
             'fixed':('This position has already been used','The standard start counts as one position. Supply fresh openings or explicitly allow this repeat.'),
             'repeat':('Review a repeated position','Strict mode will try another unused position. Choose a one-time exception to play the proposed repeat instead.'),
@@ -170,6 +178,7 @@ def diagnose(path,tid,runtime,deep=False):
         saving_pending=int(runtime.get('pending',0)),worker_error=bool(runtime.get('error')))
     return dict(support=support,headline=why,advice=fix,detail=runtime.get('failure') or runtime.get('error') or t['dependency'] or t['note'] or runtime.get('waiting') or '',
                 pair=pair,revision=t['setup_revision'],failures=issues,file_issues=file_list,
+                delay_reviews=reviews[:100],review_offset=offset,more_reviews=len(reviews)>100,probes=runtime.get('probes','unavailable'),
                 conflicts=rejected[:5],can_change=state=='paused' and not running_count and severity!='critical'
                 and not runtime.get('pending'),depth=(s.get('opening_source') or {}).get('depth',16),
                 managed=bool(t.get('event') or (queue and not queue.get('finished'))))

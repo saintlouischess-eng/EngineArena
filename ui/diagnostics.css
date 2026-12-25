@@ -36,6 +36,10 @@
 .ea-health-status p+p {color:var(--muted)}
 .ea-health-match {margin-top:.6rem}
 .ea-health-match details {font-size:.85rem}
+.ea-reviews {display:grid;gap:.3rem;max-height:17rem;overflow:auto;margin-top:.5rem}
+.ea-reviews .ea-review {display:grid;grid-template-columns:2fr 1fr 1.5fr;gap:.5rem;white-space:normal;height:auto;text-align:start;overflow-wrap:anywhere}
+.ea-review span:last-child {color:var(--accent)}
+@media(max-width:650px){.ea-reviews .ea-review{grid-template-columns:1fr}}
 .ea-health-options {margin-top:.65rem}
 #eaHealth #diagConfirm p:first-child {margin-top:0}
 .ea-health-match code {display:block;white-space:normal;margin-top:.4rem;font-size:.86rem}

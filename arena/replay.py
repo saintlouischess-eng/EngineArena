@@ -78,6 +78,13 @@ def read(path,gid,aid=None):
         a['official']=not g['invalid'] and g['official']==aid
         audit=receipt(a|{'clocks':result[1]})
         if audit:a['clock_audit']=audit
+        review=db.execute('SELECT body FROM delay_reviews WHERE aid=?',(aid,)).fetchone()
+        if review:a['delay_review']=json.loads(review[0])
+        for side,body in db.execute('''SELECT e.side,b.body FROM attempt_engines e
+            JOIN engine_evidence b ON e.evidence=b.id WHERE e.aid=?''',(aid,)):
+            runtime=json.loads(body)
+            if runtime.get('cpu_gate')=='before_start':
+                a.setdefault('cpu_assignment',{})[side]=runtime['affinity']
         bookmark=db.execute('SELECT note,created FROM game_marks WHERE tid=? AND aid=?',(g['tid'],aid)).fetchone()
         if bookmark:a['bookmark']=dict(bookmark)
         record=find(db,aid)

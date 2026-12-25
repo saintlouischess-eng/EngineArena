@@ -39,6 +39,10 @@ window.ArenaDesk=(()=>{
  diagnose.id='diagnoseTournament';
  diagnose.onclick=safely(()=>ArenaDiagnostics.open(state.tid));
  menu.append(manage,diagnose,$('#editTournament'),$('#extendTournament'));
+ const allocation=button(t('CPU allocation'),'gear');
+ allocation.id='cpuAllocation';
+ allocation.onclick=safely(()=>{tools.open=false;return openCpuPool()});
+ menu.insertBefore(allocation,diagnose.nextSibling);
  if(queue){
   const add=$('#queueAddCurrent'),open=$('#queueOpen');
   if(add)menu.append(add);if(open)menu.append(open);
@@ -88,6 +92,10 @@ window.ArenaDesk=(()=>{
  const edit=el('summary');edit.append(icon('gear'));labelButton(edit,t('Concurrent games'));
  const editBody=el('div','ea-capacity-popup');
  editBody.append($('.concurrency-control'),$('#concurrencyNote'));
+ const processorSettings=button(t('CPU allocation'),'gear','subtle');
+ processorSettings.id='capacityCpu';
+ processorSettings.onclick=safely(()=>{capacity.open=false;return openCpuPool()});
+ editBody.append(processorSettings);
  capacity.append(edit,editBody);
  $('#activeMetric').parentElement.append(capacity);
  $('#applyConcurrency').addEventListener('click',()=>{
@@ -97,6 +105,112 @@ window.ArenaDesk=(()=>{
   if(e.key==='Enter'){e.preventDefault();$('#applyConcurrency').click()}
  });
  capacity.addEventListener('toggle',()=>{if(capacity.open){$('#liveConcurrency').focus();$('#liveConcurrency').select()}});
+
+ async function openCpuPool(){
+  const tid=state.tid,s=state.snapshot?.settings;
+  if(!s||state.snapshot.id!==tid)return;
+  const endpoint='cpu-pool?tid='+encodeURIComponent(tid);
+  const d=await api(endpoint);
+  if(!d.policy)throw Error(t('CPU allocation is available in the Windows desktop worker.'));
+  if(tid!==state.tid)return;
+  const p=d.policy;
+  modal(t('CPU allocation'),ArenaI18n.h`<div id="eaCPU">
+   <section class="cpuIntro"><div><small>ALL WORKSPACES</small><h3 id="cpuHeading"></h3></div><span id="cpuAvail"></span></section>
+   <div id="cpuChips"></div><div class="cpuLegend"><span>This workspace</span><span>Other workspaces</span><span>Free</span><span>Reserved</span></div>
+   <p id="cpuReason" role="status"></p><p id="cpuVerified"></p>
+   <div class="cpuPanels">
+    <section><h3>This tournament</h3><p id="cpuTitle"></p>
+     <label>Concurrent games<input type="number" id="cpuGames" min="1" step="1" required></label>
+     <label>CPU budget · 0 for automatic<input type="number" id="cpuBudget" min="0" max="1024" step="1" required></label>
+     <p id="cpuPonder"></p><p id="cpuEstimate"></p><p>Lower the limit here first, then raise it in the receiving workspace. Games in progress keep their CPUs until they finish.</p>
+     <button type="button" id="cpuApplyGames">Apply tournament limits</button>
+    </section>
+    <section><h3>Shared settings</h3>
+     <label><input id="cpuStrict" type="checkbox">Strict CPU affinity</label>
+     <label>Physical cores to reserve<input type="number" id="cpuReserve" min="0" step="1" required></label>
+     <label><input id="cpuSMT" type="checkbox">Allow SMT siblings</label>
+     <label><input id="cpuSmall" type="checkbox">Use ordinary memory pages only</label>
+     <p id="cpuAdvice"></p><button type="button" id="cpuApplyPolicy">Apply to all workspaces</button>
+    </section>
+   </div>
+   <h3>Live assignments</h3><div id="cpuRows"></div><p id="cpuMessage" role="status"></p></div>`);
+  const root=$('#eaCPU'),alive=()=>root.isConnected&&$('#modal').open&&state.tid===tid;
+  $('#cpuGames').value=s.concurrency;$('#cpuBudget').value=s.cpu_budget||0;
+  $('#cpuTitle').textContent=state.snapshot.name;
+  $('#cpuPonder').textContent=t(s.ponder?'Ponder on · add both engines’ threads.':'Ponder off · share CPUs and use the larger thread count.');
+  $('#cpuStrict').checked=!!p.enabled;$('#cpuSMT').checked=!!p.smt;$('#cpuSmall').checked=!!p.ordinary_pages;
+  $('#cpuReserve').value=p.reserve;$('#cpuReserve').max=Math.max(0,d.physical-1);
+  let revision=p.revision,latest=d;
+  const estimate=()=>{
+   const cost=latest.worst||1,limit=Number($('#cpuGames').value);
+   const cap=Math.min(Number($('#cpuBudget').value)||latest.logical,latest.policy.enabled?latest.order.length:latest.logical);
+   const boards=Math.min(limit,Math.floor(cap/cost));
+   $('#cpuEstimate').textContent=t('CPUs per largest pairing · {0}. Up to {1} such games before other workloads and memory limits.',cost,boards);
+  };
+  $('#cpuBudget').oninput=$('#cpuGames').oninput=estimate;
+  const advice=()=>{
+   const reserved=Number($('#cpuReserve').value);
+   $('#cpuAdvice').textContent=!d.available?t('This machine needs a single Windows processor group for strict affinity.'):
+    (!reserved?t('No dedicated headroom. Windows can still interrupt chess engines. '):'')+
+    t('Settings apply to this Windows user. Drain all games before switching enforcement or memory policy.');
+  };
+  $('#cpuReserve').oninput=advice;advice();
+  const mask=v=>v.cpus.length?v.cpus.join(', '):t('Unrestricted');
+  function paint(x){
+   if(!alive())return;
+   latest=x;estimate();
+   const enabled=!!x.policy.enabled,owners=new Map(),rows=document.createDocumentFragment();
+   const local=x.leases.filter(l=>l.local);
+   for(const l of x.leases){
+    const v=l.placement;
+    for(const cpu of [...v.white.cpus,...v.black.cpus])owners.set(cpu,l);
+    const line=el('div','cpuLease');
+    const who=el('div');who.append(el('strong','',l.workspace+(l.number?' · #'+n(l.number):'')),el('small','',l.title));
+    line.append(who,el('span','',t('White')+' '+mask(v.white)),el('span','',t('Black')+' '+mask(v.black)));
+    if(!l.number){line.lastChild.textContent='';line.children[1].textContent='CPU '+mask(v.white)}
+    rows.append(line);
+   }
+   $('#cpuHeading').textContent=enabled?t('{0} of {1} CPUs assigned',owners.size,x.order.length):t('Windows scheduling');
+   $('#cpuAvail').textContent=t('{0} physical · {1} logical',x.physical,x.logical);
+   const chips=document.createDocumentFragment();
+   for(const i of x.cpus){
+    const l=owners.get(i),kind=l?(l.local?'local':'peer'):x.free.includes(i)?'free':'reserved';
+    const chip=el('span',kind,String(i));chip.title=l?l.workspace+' · '+l.title+' #'+l.number:t(kind);
+    chips.append(chip);
+   }
+   $('#cpuChips').replaceChildren(chips);$('.cpuLegend').hidden=$('#cpuChips').hidden=!enabled;
+   $('#cpuRows').replaceChildren(rows);
+   if(!x.leases.length)$('#cpuRows').append(el('p','',t('No engines running.')));
+   $('#cpuReason').textContent=x.policy.revision!==revision?t('The policy changed elsewhere. Reopen this panel before editing it.'):
+    (x.wait?t(x.wait)+' · ':'')+t('{0} running here · {1} elsewhere',local.length,x.leases.length-local.length);
+   const r=x.readback;
+   $('#cpuVerified').textContent=enabled&&r&&r.expected?
+    t('Windows mask checks here · {0} of {1} processes read · {2} violations this session',r.checked,r.expected,x.violations):'';
+   if(enabled&&r&&Date.now()/1000-r.time>8)$('#cpuVerified').textContent=t('Windows mask samples are out of date.');
+   $('#cpuSMT').disabled=x.logical===x.physical;
+   $('#cpuStrict').disabled=$('#cpuSmall').disabled=!!x.leases.length||!x.available;
+   $('#cpuApplyPolicy').disabled=!x.available||x.policy.revision!==revision;
+  }
+  const valid=ids=>ids.every(id=>$(id).reportValidity());
+  $('#cpuApplyGames').onclick=safely(async()=>{
+   if(!alive()||!valid(['#cpuGames','#cpuBudget']))return;
+   await api('tournaments/'+tid+'/concurrency',{concurrency:Number($('#cpuGames').value),cpu_budget:Number($('#cpuBudget').value)});
+   if(alive()){$('#cpuMessage').textContent=t('Tournament limits saved.');await refreshTournament()}
+  });
+  $('#cpuApplyPolicy').onclick=safely(async()=>{
+   if(!alive()||!valid(['#cpuReserve']))return;
+   const x=await api(endpoint,{revision,enabled:$('#cpuStrict').checked,reserve:Number($('#cpuReserve').value),
+    smt:$('#cpuSMT').checked,ordinary_pages:$('#cpuSmall').checked});
+   if(alive()){revision=x.policy.revision;paint(x);$('#cpuMessage').textContent=t('Shared CPU policy saved.')}
+  });
+  paint(d);
+  async function poll(){
+   if(!alive())return;
+   try{paint(await api(endpoint))}catch(e){if(alive())$('#cpuMessage').textContent=e.message}
+   if(alive())setTimeout(poll,2000)
+  }
+  setTimeout(poll,2000);
+ }
  document.addEventListener('pointerdown',e=>{if(!capacity.contains(e.target))toggle(capacity)},true);
  const runningBudget=el('span','ea-limit'),scheduled=el('span','ea-limit');
  $('#activeMetric').after(runningBudget);$('#completedMetric').after(scheduled);

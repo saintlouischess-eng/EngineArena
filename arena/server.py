@@ -20,9 +20,10 @@ from .models import scheduled_pairs
 
 ROOT=Path(getattr(sys,'_MEIPASS',Path(__file__).resolve().parent.parent))
 
-async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=None,strict_openings=False):
+async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=None,strict_openings=False,cpu_pool=None):
     db=await Database().open(folder,defer_maintenance=True,startup_progress=startup_progress,defer_periodic_check=defer_periodic_check);runner=Runner(db)
     db.store.strict_openings=strict_openings
+    db.store.cpu_pool=cpu_pool
     if startup_progress:startup_progress('Preparing local services')
     @web.middleware
     async def guard(request,handler):
@@ -127,9 +128,10 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
         tid=request.match_info['tid']
         deep=request.query.get('files')=='1'
         runtime=dict(reserve=db.store.storage_settings.get('reserve_gib',0),
+                     review_offset=request.query.get('review_offset','0'),
                      memory=runner.memory_budgets.get(tid),failure=db.store.failure,error=runner.error,
                      maintenance=runner.maintenance or db.store.maintenance_state.get('busy'),
-                     waiting=runner.scheduling_status.get(tid),
+                     waiting=runner.scheduling_status.get(tid),probes=runner.delay_watch.state(),
                      pending=sum(v['pending'] for v in db.metrics().values()))
         async with diagnostic_lock:
             report=await asyncio.to_thread(diagnose,db.store.path,tid,runtime,deep)
@@ -419,9 +421,28 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
                     priority=await db.call('one','SELECT priority FROM tournament_queue WHERE tid=?',(tid,))
                     await runner.runtime.shared_changed(tid,db.store.queue_status['resources']|{'gpu_default_limit':1},priority['priority'] if priority else 2)
         return web.json_response(result)
+    async def cpu_allocation(request):
+        if cpu_pool is None:return web.json_response({'available':False})
+        if request.method=='POST':
+            body=await request.json()
+            if not isinstance(body,dict):raise ValueError('Invalid CPU options')
+            result=await asyncio.to_thread(cpu_pool.configure,body)
+            runner.slot_free.set()
+        else:result=await asyncio.to_thread(cpu_pool.status)
+        result.update(readback=runner.cpu_last,violations=runner.cpu_faults)
+        tid=request.query.get('tid')
+        if tid:
+            key=(tid,(await db.call('one','SELECT setup_revision FROM tournaments WHERE id=?',(tid,))or{}).get('setup_revision'))
+            if key[1] is None:raise ValueError('Unknown tournament')
+            if getattr(runner,'cpu_cost_key',None)!=key:
+                runner.cpu_worst=await db.call('cpu_estimate',tid)
+                runner.cpu_cost_key=key
+            result['worst']=runner.cpu_worst
+        return web.json_response(result,headers={'Cache-Control':'no-store'})
+
     async def concurrency(request):
         body=await request.json();tid=request.match_info['tid']
-        result=await runner.set_concurrency(tid,body.get('concurrency'))
+        result=await runner.set_concurrency(tid,body.get('concurrency'),body.get('cpu_budget'))
         if result['previous']!=result['concurrency']:progress.reset(tid)
         return web.json_response(result)
 
@@ -899,6 +920,8 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
         settings=await request.json()
         return web.json_response(await asyncio.to_thread(preview,db.store.path,request.match_info['tid'],settings))
     app.router.add_post('/api/tournaments/{tid}/concurrency',concurrency)
+    app.router.add_get('/api/cpu-pool',cpu_allocation)
+    app.router.add_post('/api/cpu-pool',cpu_allocation)
     app.router.add_get('/api/tournaments/{tid}/failures/{slot}',engine_failures)
     app.router.add_get('/api/pgn-options',pgn_options)
     app.router.add_route('*','/api/pgn-output',pgn_output)
@@ -928,6 +951,7 @@ async def create_app(folder,token,*,startup_progress=None,defer_periodic_check=N
         if rating_executor is not None:await asyncio.to_thread(rating_executor.shutdown,wait=True,cancel_futures=True)
     app.on_cleanup.append(cleanup)
     if startup_progress:startup_progress('Checking saved sessions')
+    runner.delay_watch.start()
     await runner.start()
     await player.start()
     return app
@@ -936,7 +960,13 @@ async def main_async(args):
     from .startup import StartupProgress,write_ready,desktop_defer_request
     startup=StartupProgress(args.data)
     token=args.token or secrets.token_urlsafe(32)
-    app=await create_app(args.data,token,strict_openings=True,startup_progress=startup,defer_periodic_check=desktop_defer_request());app['stop']=asyncio.Event()
+    pool=None
+    if os.name=='nt':
+        from .cpu_pool import CpuPool
+        from .uci import UciEngine
+        pool=CpuPool(name=Path(args.data).resolve().name)
+        UciEngine.workspace_pool=pool
+    app=await create_app(args.data,token,strict_openings=True,startup_progress=startup,defer_periodic_check=desktop_defer_request(),cpu_pool=pool);app['stop']=asyncio.Event()
     app['db'].store.progress_callback=lambda value:print('ARENA_BACKUP '+json.dumps(value),flush=True)
     startup('Starting local connection')
     server=web.AppRunner(app);await server.setup();site=web.TCPSite(server,'127.0.0.1',args.port);await site.start()

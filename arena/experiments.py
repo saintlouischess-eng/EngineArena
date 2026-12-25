@@ -172,7 +172,9 @@ async def execute(db,case):
         move,elapsed,info=await engine.play(board,go_command(clock,clock,clock),clock.budget)
         result.update(move=move.uci(),san=board.san(move),elapsed_seconds=elapsed,reported_nodes=info.get('nodes'),reported_nps=info.get('nps'),measured_nps=info['nodes']/elapsed if info.get('nodes') is not None and elapsed else None,info=info,reason='completed',identity=engine.identity)
         if case['kind']=='suite':result.update(correct=correct(move.uci()),first_correct_pv_seconds=solved,time_to_solve_seconds=min(elapsed,stable if stable is not None else elapsed) if correct(move.uci()) else None,solve_definition='final_uninterrupted_correct_pv')
-    except EngineFailure as e:result.update(correct=False,reason=e.reason,detail=str(e))
+    except EngineFailure as e:
+        result.update(correct=False,reason=e.reason,detail=str(e))
+        if e.reason=='configuration_changed' and 'CPU' in str(e):result.update(official=False)
     except asyncio.CancelledError:result.update(official=False,reason='interrupted',detail='Experiment stopped; current case restarts on resume')
     except Exception as e:result.update(official=False,reason='interrupted',detail=str(e))
     finally:

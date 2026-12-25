@@ -20,6 +20,21 @@ def timing(kind,elapsed,limit,processed=None):
                 processed_after=processed)
 
 
+def shutdown_evidence(data, engine):
+    """Save late pipe activity separately. Shutdown can itself elicit a move."""
+    if not data or data.get('kind')!='deadline' or engine.search_started is None:
+        return
+    receipt=getattr(engine.search,'receipt',None)
+    move=receipt.snapshot() if receipt is not None else None
+    quit_at=getattr(getattr(engine.process,'stdin',None),'quit_started',None)
+    if quit_at is not None:
+        data['quit_at']=max(0.,quit_at-engine.search_started)
+    if move is not None:
+        data['pipe_at']=max(0.,move[1]-engine.search_started)
+        if quit_at is not None:
+            data['after_quit']=move[1]>=quit_at
+
+
 def receipt(attempt,*,legacy=True):
     if attempt.get('reason') not in ('timeout','hang') or attempt.get('result') not in ('1-0','0-1'):
         return None

@@ -76,8 +76,29 @@ class Runner:
         self.runtime=RunRecorder(db)
         from .pgn_output import Outputs
         self.pgn_outputs=Outputs(db)
+        from .delay_watch import DelayWatch
+        self.delay_watch=DelayWatch()
+        self.cpu_readback=None;self.cpu_watch={};self.cpu_last=None;self.cpu_faults=0
+
+    async def _check_masks(self):
+        from .cpu_pool import inspect_masks
+        while not self.closed:
+            await asyncio.sleep(2)
+            entries=[(aid,side,p,allowed) for (aid,side),(p,allowed) in self.cpu_watch.items()]
+            checked=await asyncio.to_thread(inspect_masks,entries)
+            self.cpu_last=dict(time=time.time(),checked=len(checked),expected=len(entries))
+            for aid,side,actual,valid in checked:
+                view=self.live.get(aid)
+                if not view or view.get('status')=='Finishing' or valid or view.get('cpu_fault'):continue
+                if (aid,side) not in self.cpu_watch:continue
+                self.cpu_faults+=1
+                view['cpu_fault']='CPU affinity exceeded for '+side+' in game '+str(view['number']+1)
+                await self.db.call('audit',view['tid'],'cpu_affinity_violation',
+                    {'attempt':aid,'side':side,'actual':actual,'assignment':view.get('cpu_assignment')})
 
     async def start(self):
+        if getattr(self.db.store,'cpu_pool',None):
+            self.cpu_readback=asyncio.create_task(self._check_masks())
         self.pgn_outputs.task=asyncio.create_task(self.pgn_outputs.loop())
         if self.db.store.startup_pending:
             self.maintenance=True
@@ -249,6 +270,7 @@ class Runner:
         self.live[g['aid']]={'tid':t['id'],'tournament_name':t['name'],'game':g['id'],'number':g['number'],
             'claim_draws':t['settings']['claim_draws'],'fen':g['opening']['fen'],'white':wp,'black':bp,'status':'Starting','ply':0,
             'ponder':t['settings']['ponder'],'resource_cost':game_cost(wp,bp,t['settings']['ponder'])}
+        if g.get('cpu_assignment'):self.live[g['aid']]['cpu_assignment']=g['cpu_assignment']
         task=asyncio.create_task(self._game(g,t));self.tasks[g['aid']]=task
         task.add_done_callback(lambda task,aid=g['aid']:self._done(aid,task))
         self.max_active=max(self.max_active,len(self.tasks))
@@ -344,6 +366,13 @@ class Runner:
         if not task.cancelled() and task.exception():self.error=str(task.exception())
 
     async def _game(self,g,t):
+        try:
+            await self._assigned_game(g,t)
+        finally:
+            for side in ('white','black'):self.cpu_watch.pop((g['aid'],side),None)
+            if 'cpu_assignment' in g:await self.db.call('release_cpus',g['aid'])
+
+    async def _assigned_game(self,g,t):
         lease={'engines':{},'keep':False,'closed':False}
         try:
             await self._play_game(g,t,lease)
@@ -365,6 +394,7 @@ class Runner:
         board=chess.Board(g['opening']['fen'],chess960=s['chess960']);result='*';reason='interrupted';detail='';identity={};tablebase=None;turn=board.turn;save_failed=False;referee_notes=set()
         elapsed_by_side={}
         failed_search=None
+        observed_searches=[]
         current_fen=board.fen()
         root_command=board.fen(shredder=True) if board.chess960 else current_fen
         protocol_history=[]
@@ -399,6 +429,8 @@ class Runner:
                 fresh=e is None
                 if fresh:
                     e=UciEngine(profiles[color],s)
+                    if 'cpu_assignment' in g:
+                        e.placement=g['cpu_assignment'].get('white' if color else 'black') or {}
                     engines[color]=e
                     self.pool.fresh+=1
                     if s.get('reuse_engines'):
@@ -408,6 +440,10 @@ class Runner:
                     await e.start()
                 else:
                     recorder.changed()
+                seat='white' if color else 'black'
+                if g.get('cpu_assignment') and e.process:
+                    try:self.cpu_watch[aid,seat]=(psutil.Process(e.process.pid),tuple(g['cpu_assignment'][seat]['cpus']))
+                    except psutil.Error:pass
                 identity['white' if color else 'black']=dict(e.identity)
                 # All searches in this game share the same root, including
                 # pondering. The full move list still travels with every command.
@@ -476,6 +512,10 @@ class Runner:
                 else:
                     engines[turn].next_search_fen=current_fen
                     move,elapsed,info=await engines[turn].play(board,cmd,None if clocks[turn].budget is None else clocks[turn].budget-s['overhead'])
+                    sent=engines[turn].search_started
+                    if sent is not None:
+                        observed_searches.append((sent,sent+elapsed,search['ply'],side,False))
+                if view.get('cpu_fault'):raise EngineFailure('configuration_changed',view['cpu_fault'])
                 history.finish(board.uci(move),info)
                 view['searches']={**view['searches'],side:{**search,'info':info,'complete':True,'elapsed':elapsed,'history_revision':history.revision}}
                 clocks[turn].consume(elapsed,0 if book_move else s['overhead'])
@@ -498,10 +538,11 @@ class Runner:
                 if s['draw_cp'] and len(board.move_stack)>=s['draw_after'] and len(streak)>=s['draw_plies'] and all(v is not None and abs(v)<=s['draw_cp'] for v in streak[-s['draw_plies']:]):
                     result='1/2-1/2';reason='draw_adjudication';break
         except EngineFailure as e:
+            if view.get('cpu_fault'):e=EngineFailure('configuration_changed',view['cpu_fault'])
             failed_search=e.timing
             if e.reason=='configuration_changed':
                 result='*';reason='interrupted';detail=str(e)
-                await self.db.call('execute',"UPDATE tournaments SET state='draining',note=? WHERE id=?",(detail+' Restore the recorded file before resuming.',g['tid']))
+                await self.db.call('execute',"UPDATE tournaments SET state='draining',note=? WHERE id=?",(detail+(' Review CPU allocation before resuming.' if detail.startswith('CPU ') else ' Restore the recorded file before resuming.'),g['tid']))
             else:result='0-1' if turn else '1-0';reason=e.reason;detail=str(e)
         except asyncio.CancelledError:result='*';reason='interrupted';detail='User cancelled active game; requeued from opening'
         except SavingError as e:save_failed=True;self.error=str(e)
@@ -517,6 +558,10 @@ class Runner:
                     # The referee has already measured the reply or watchdog.
                     # Never add event-loop latency to the final clock display.
                     elapsed=failed_search['elapsed']
+                    if engine and engine.search_started is not None and failed_search['kind']!='before_search':
+                        sent=engine.search_started
+                        observed_searches.append((sent,sent+min(elapsed,failed_search['allowance']),
+                                                  len(board.move_stack)+1,'white' if turn else 'black',True))
                     failed_search.update(clock_before=clock.remaining if clock.tc.clocked else None,
                                          budget=clock.budget,overhead=s['overhead'] if clock.budget is not None else None,
                                          tolerance=s['tolerance'] if reason=='timeout' else None)
@@ -533,6 +578,9 @@ class Runner:
             if not keep:
                 await asyncio.gather(*(e.close() for e in engines.values()),return_exceptions=True)
                 lease['closed']=True
+                if failed_search and turn in engines:
+                    from .clock_audit import shutdown_evidence
+                    shutdown_evidence(failed_search,engines[turn])
             if tablebase:tablebase.close()
             captured=await asyncio.gather(*(recorder.close() for recorder in recorders),return_exceptions=True)
             # Bound the lifetime of per-game references and process handles.
@@ -546,8 +594,9 @@ class Runner:
             for error in captured:
                 if isinstance(error,BaseException):save_failed=True;self.error='Saving engine runtime evidence failed: '+str(error)
             if not save_failed:
+                review=self.delay_watch.review(observed_searches,reason in ('timeout','hang'))
                 committed=await self.db.result_commits.save(aid,result,reason,detail,identity,view['clocks'],
-                                                          [list(e.log) for e in engines.values()])
+                                                          [list(e.log) for e in engines.values()],review)
                 self.completed+=1
                 if committed and committed['ended'] is not None:
                     lease['keep']=keep and committed['reason']==reason
@@ -587,15 +636,16 @@ class Runner:
                 raise SavingError(self.error or self.db.store.failure or 'Adjudication is saved but result finalization needs recovery. Stop and retry saving.')
             return {'ok':True,'attempt':aid,'result':attempt['result'],'reason':attempt['reason']}
 
-    async def set_concurrency(self,tid,value):
+    async def set_concurrency(self,tid,value,cpu_budget=None):
         # Serialize against dispatch: acknowledgement means no further games
         # can start using the previous limit. Existing tasks finish normally.
         async with self.lifecycle_lock:
             if self.maintenance:raise ValueError('Storage maintenance is in progress')
             if self.db.store.failure:raise SavingError(self.db.store.failure)
-            result=await self.db.call('set_concurrency',tid,value)
+            result=await self.db.call('set_concurrency',tid,value,*(() if cpu_budget is None else (cpu_budget,)))
             if self.pool.tid==tid:
                 await self.pool.activate(None)
+            self.slot_free.set()
             return result|{'active':sum(v['tid']==tid for v in self.live.values())}
 
     def search_detail(self,aid,side):
@@ -683,12 +733,16 @@ class Runner:
 
     async def close(self):
         self.closed=True
+        if self.cpu_readback:
+            self.cpu_readback.cancel()
+            await asyncio.gather(self.cpu_readback,return_exceptions=True)
         if self.storage_task:await asyncio.gather(self.storage_task,return_exceptions=True)
         if self.scheduler:self.scheduler.cancel();await asyncio.gather(self.scheduler,return_exceptions=True)
         if self.experiment_task:
             self.experiment_task.cancel();await asyncio.gather(self.experiment_task,return_exceptions=True)
         for task in list(self.tasks.values()):task.cancel()
         await asyncio.gather(*list(self.tasks.values()),return_exceptions=True)
+        self.delay_watch.close()
         await self.pool.activate(None)
         try:
             await self.runtime.close()
@@ -697,4 +751,5 @@ class Runner:
             await self.db.call('backup',force=False)
         finally:
             await self.pgn_outputs.close()
+            if getattr(self.db.store,'cpu_pool',None):await asyncio.to_thread(self.db.store.cpu_pool.release)
             await self.db.close()

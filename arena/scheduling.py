@@ -66,6 +66,10 @@ def dispatch_match(store,tid,used,admission,count):
     if choices:
         with store.tx():
             for row,wp,bp,opening,initial in choices:
+                turn=getattr(store,'cpu_turn',None)
+                if turn and not turn.choose(wp,bp,settings['ponder']):
+                    reason=''
+                    break
                 try:
                     game=store._claim_row(row,opening,initial)
                 except Blocked:
@@ -166,6 +170,10 @@ def dispatch(store,tid,used,admission,scan=None,limit=256,dry_run=False,*,group=
     s=t['settings'];legs=2 if s['paired'] else 1
     empty={'game':None,'scan':None,'exhausted':True,'reason':''}
     if t['state']!='running' or t['dependency']:return empty
+    turn=getattr(store,'cpu_turn',None)
+    if turn and turn.config['enabled'] and not turn.free:
+        turn.reason='Waiting for shared CPUs'
+        return empty|{'exhausted':False}
     from .sequential import frozen
     diagnostic_only=s['format']=='sprt' and frozen(store,tid)
     previous=scan
@@ -187,6 +195,11 @@ def dispatch(store,tid,used,admission,scan=None,limit=256,dry_run=False,*,group=
         allowed,why=fits(cost,used,admission)
         if allowed and '_local_used' in admission:
             allowed,why=fits(cost,admission['_local_used'],admission['_local_limits'])
+        if allowed and turn and not turn.choose(profile(a),profile(b),s['ponder']):
+            # A peer workspace can release CPUs without a local budget change.
+            # Never turn temporary contention into a pause or a rated loss.
+            scan['reason']=''
+            return False
         if not allowed and not scan['reason']:scan['reason']=why
         return allowed
 
@@ -219,7 +232,7 @@ def dispatch(store,tid,used,admission,scan=None,limit=256,dry_run=False,*,group=
         scan['phase']='future'
 
     # Dependent formats may only dispatch games from their committed round plan.
-    if s['format'] in DYNAMIC or diagnostic_only:return empty|{'reason':scan['reason']}
+    if s['format'] in DYNAMIC or diagnostic_only:return empty|{'reason':'' if turn and turn.blocked else scan['reason']}
     total=t['schedule_total']//legs;decoder=round_pair if s.get('opening_policy')=='round' else static_pair
     # With shared-round openings, matchups repeat every single schedule cycle.
     # If every pairing fails admission for a full cycle, later cycles cannot fit.
@@ -251,4 +264,5 @@ def dispatch(store,tid,used,admission,scan=None,limit=256,dry_run=False,*,group=
         g=store.one('SELECT id FROM games WHERE tid=? AND pair_no=? ORDER BY leg LIMIT 1',(tid,k))
         return claim(g['id'])
     exhausted=scan['future']>=total
+    if turn and turn.blocked:scan['reason']=''
     return empty|{'scan':rewind_pending(scan) if exhausted else scan,'exhausted':exhausted,'reason':scan['reason']}

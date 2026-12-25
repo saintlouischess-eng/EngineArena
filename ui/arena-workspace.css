@@ -97,6 +97,28 @@ body.light #overview #pause {color:white}
 #overview .ea-capacity>summary {height:2.04rem;min-height:0;width:2.04rem;border-radius:7px;background:var(--surface-soft)}
 #overview .ea-capacity>summary svg {width:1.02rem;height:1.02rem}
 #overview .ea-capacity-popup {right:-8px;min-width:18rem;padding:.95rem}
+#overview #capacityCpu{width:100%;margin-top:.65rem}
+#eaCPU{font-variant-numeric:tabular-nums;line-height:1.4;max-width:80rem;margin:auto}
+#eaCPU :is(h3,p){margin:.4rem 0}
+#eaCPU :is(p,small){color:var(--muted);font-size:.86rem;display:block;overflow-wrap:anywhere}
+#eaCPU .cpuIntro,.cpuLegend:not([hidden]),#cpuChips:not([hidden]){display:flex;align-items:center;gap:.55rem;flex-wrap:wrap}
+#eaCPU .cpuIntro{justify-content:space-between}
+#eaCPU .cpuIntro small,#eaCPU #cpuMessage{color:var(--accent)}
+#eaCPU .cpuPanels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(19rem,100%),1fr));gap:.8rem;margin:.9rem 0}
+#eaCPU .cpuPanels section{background:var(--surface-soft);border:1px solid var(--border);border-radius:.75rem;padding:.65rem 1rem;display:flex;flex-direction:column;gap:.35rem}
+#eaCPU .cpuPanels button{margin-top:auto}
+#eaCPU #cpuReason{color:var(--text)}
+#eaCPU label{display:flex;align-items:center;gap:.6rem;font-size:.9rem;flex-wrap:wrap}
+#eaCPU input[type=number]{width:6rem;margin-left:auto}
+#cpuChips:not([hidden]){display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:.3rem;margin:.65rem 0;text-align:center}
+@media(max-width:800px){#cpuChips:not([hidden]){grid-template-columns:repeat(8,minmax(0,1fr))}}
+#cpuChips span,.cpuLegend span{padding:.25rem .48rem;border-radius:.35rem;font-size:.8rem;border:1px solid var(--border)}
+#cpuChips .local,.cpuLegend span:first-child{background:#153e35;color:#8bf2d4}
+#cpuChips .peer,.cpuLegend span:nth-child(2){background:#23395f;color:#bdd6ff}
+#cpuChips .reserved,.cpuLegend span:last-child{background:var(--surface-soft);color:var(--muted);border-style:dashed}
+#cpuRows{max-height:28vh;overflow:auto}
+.cpuLease{display:grid;grid-template-columns:2fr 1fr 1fr;gap:.65rem;align-items:center;padding:.52rem 0;border-bottom:1px solid var(--border);font-size:.87rem;overflow-wrap:anywhere}
+@media(max-width:600px){.cpuLease{grid-template-columns:1fr 1fr}.cpuLease>div{grid-column:1/-1}}
 #overview .ea-capacity-popup .concurrency-control {display:flex;position:static;align-items:flex-end;gap:9px;margin:0}
 #overview .ea-capacity-popup #liveConcurrency {width:100%;max-width:none;min-height:2.35rem;padding:.45rem .65rem;font-size:1rem}
 #overview .ea-capacity-popup #applyConcurrency {height:2.35rem;padding:.3rem .9rem;font-size:.94rem}

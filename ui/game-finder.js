@@ -235,10 +235,13 @@ window.ArenaFinder=(()=>{
   fact(x.kind==='deadline'?t('Waited'):t('Reply time'),x.kind==='before_search'?null:x.elapsed);
   fact(t('Late by'),x.late_by);
   fact(t('Handling after receipt'),x.processed_after);
+  fact(t('Quit command at'),x.quit_at);
+  fact(t('Pipe timestamp'),x.pipe_at);
   const description=x.kind==='deadline'?t('No reply was available at the deadline. Wait time is not a move receipt.'):
      x.kind==='before_search'?t('No search was sent. The available time was already exhausted.'):
      t('The reply arrived after the limit. Time spent handling it is excluded.');
   host.append(heading,values,el('p','',description));
+  if(x.after_quit)host.append(el('p','',t('The reader observed a move after shutdown began. The quit command may have prompted the reply.')));
   if(x.legacy)host.append(el('small','',t('Times from the original termination message are rounded.')));
  }
  function replay(g){
@@ -265,6 +268,32 @@ window.ArenaFinder=(()=>{
   function refresh(){
    const a=chosen();panel.hidden=true;noteButton.hidden=!a;
    clockEvidence(evidence,a);
+   if(a?.cpu_assignment){
+    evidence.hidden=false;
+    evidence.append(el('p','',t('CPU affinity at launch')+' · '+['white','black'].map(side=>
+     t(side==='white'?'White':'Black')+' '+(a.cpu_assignment[side]?.join(', ')||'—')).join('    /    ')));
+   }
+   if(a?.delay_review){
+    const review=a.delay_review;
+    evidence.hidden=false;
+    const heading=el('div','ea-time-title');
+    heading.append(ArenaShell.icon('presets'),el('strong','',t('Timing review')),
+                   el('span','',ArenaDiagnostics.delayLabel(review.kind)));
+    evidence.append(heading);
+    if(!review.complete)evidence.append(el('p','',t('Monitoring did not cover the entire game.')));
+    if(review.events.length){
+     evidence.append(el('p','',t('A delay overlapped play. This alone does not prove it changed the result.')));
+     const details=el('details');
+     details.append(el('summary','',t('Probe observations')+' · '+review.observations));
+     for(const e of review.events){
+      const ms=e.shared_ms??e.overlap_ms;
+      details.append(el('p','',[e.utc,t(e.side==='white'?'White':'Black'),t('Ply')+' '+e.ply,
+       ArenaDiagnostics.delayLabel(e.kind),ms+' ms',e.terminal?t('Final search'):t('Completed search')].join(' · ')));
+     }
+     if(review.observations>review.events.length)details.append(el('p','',t('Showing the 16 priority observations.')));
+     evidence.append(details);
+    }
+   }
    if(!a)return;
    noteButton.classList.toggle('ea-starred',!!a.bookmark);
    noteButton.querySelector('span').textContent=a.bookmark?'★ '+t('Saved'):t('Bookmark');

@@ -1,4 +1,4 @@
-# Engine Arena 2.0.6 user guide
+# Engine Arena 2.0.8 user guide
 
 Build a reproducible test, follow it live and go from a rating difference to the games that produced it. Engine Arena keeps the tournament, its attempts and the rating records together in a local workspace.
 
@@ -10,7 +10,7 @@ Engine Arena runs on Windows 11 x64. The Windows desktop and local worker are in
 
 | What you have | What to open |
 | --- | --- |
-| A full installation or an older version | `EngineArenaSetup-2.0.6-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
+| A full installation or an older version | `EngineArenaSetup-2.0.8-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
 | An extract-and-run ZIP | Extract the entire ZIP into a new program folder. Launch `EngineArena.exe`. Microsoft WebView2 must be available. |
 | An existing large tournament | Open **Engine Arena Workspace Manager** from Start or **Workspace Manager.cmd** from the portable folder. Convert a copy before regular use. |
 | A new independent rating list | Choose **Start in an empty folder** in Workspace Manager. Select an empty local directory. |
@@ -221,4 +221,8 @@ For a reproducible issue, record the application version, Windows version, engin
 
 For the previous interface, see the [archived 1.12.11 guide](USER_GUIDE_1_12_11.md). It covers earlier controls for cameras, seasons, hardware and bulk editing. Use the current guide for storage and upgrades.
 
-[Release notes](RELEASE_2_0_6.md) · [Large tournament checks](SCALE_TESTING.md) · [Engine books and time forfeits](ENGINE_BOOKS_AND_TF.md) · [Hardware](HARDWARE.md) · [Build instructions](BUILDING.md)
+**CPU allocation.** Open Tournament actions or the Running now gear. The shared pool assigns CPUs before engine startup. Lower the board limit in one workspace and raise it in the other. In-flight games keep their assignments. See [CPU allocation](RELEASE_2_0_8.md) for pondering, SMT and memory options.
+
+**Timing review.** Open Diagnose tournament to see which games overlapped a scheduling delay. Select a game for the affected side, ply and UTC time. A shared delay means two independent probes were late together. A flag never changes a clock, rating or result. See [Timing review](RELEASE_2_0_8.md) for thresholds and limitations.
+
+[Release notes](RELEASE_2_0_8.md) · [Large tournament checks](SCALE_TESTING.md) · [Engine books and time forfeits](ENGINE_BOOKS_AND_TF.md) · [Hardware](HARDWARE.md) · [Build instructions](BUILDING.md)

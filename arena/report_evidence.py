@@ -147,7 +147,7 @@ def option_rows(profile):
     affinity=profile.get('affinity',[])
     rows=[('Reported engine',profile.get('identity',{}).get('name',profile['name'])),
         ('Search threads',configured_option(profile,'Threads')),('Hash (MB)',configured_option(profile,'Hash')),
-        ('CPU affinity','Logical processor IDs: '+', '.join(map(str,affinity)) if affinity else 'Unrestricted (OS scheduling)'),
+        ('Profile CPU affinity','Logical processor IDs: '+', '.join(map(str,affinity)) if affinity else 'No manual mask'),
         ('GPU group',profile.get('gpu_group') or 'None'),('Move overhead','; '.join(overhead) or 'Not explicitly recorded'),
         ('Engine tablebases','Syzygy path configured; usage not inferred' if syzygy else 'No Syzygy path configured')]
     for key in ('NNCacheSize','WeightsFile','Backend','BackendOptions','MinibatchSize','MaxConcurrentSearchers','RamLimitMb','MultiPV','Contempt','UCI_LimitStrength','UCI_Elo','Skill Level','EvalFile'):
@@ -172,6 +172,9 @@ def observation_rows(entry):
         values=[('Loaded network',filename(observation['network_file']) if observation.get('network_file') else 'Not identified'),
             ('Network SHA-256',network.get('sha256','Not recorded')),
             ('Network identification',network.get('status','Filename from engine log; file contents not verified' if observation.get('network_file') else 'Not recorded'))]
+        if observation.get('cpu_gate')=='before_start':
+            values.append(('CPU affinity at launch',', '.join(map(str,observation['affinity']))))
+            values.append(('Large pages at launch','Disabled for engine' if observation.get('ordinary_pages') else 'System policy'))
         for k,label in (('backend','Selected backend'),('gpu','Reported GPU'),('cuda_runtime','CUDA runtime'),('driver_cuda','Driver CUDA support')):
             if observation.get(k):values.append((label,observation[k]))
         effective=observation.get('options',{})

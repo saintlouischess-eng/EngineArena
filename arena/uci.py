@@ -70,6 +70,7 @@ def validated_options(options,advertised):
     return values
 
 class UciEngine:
+    workspace_pool=None
     def __init__(self,profile,settings):
         self.profile=profile;self.settings=settings;self.process=None;self.tasks=[];self.identity={};self.options={}
         self.log=DiagnosticLog();self.last_info={};self.search=None;self.uciok=None;self.ready=None;self.job=Job();self.error=None
@@ -80,6 +81,8 @@ class UciEngine:
         self.game_board=None
         self.game_history=None
         self.next_search_fen=None
+        self.placement=None
+        self.aux_cpu=None
 
     def runtime_changed(self,line=None):
         from .runtime_evidence import observe_line
@@ -94,11 +97,29 @@ class UciEngine:
             args=self.profile.get('args',[])
             if isinstance(args,str):args=shlex.split(args,posix=os.name!='nt');args=[a.strip('"') for a in args]
             from .engine_process import EngineProcess
-            self.process=await EngineProcess.create(self.profile['path'],*args,cwd=self.profile.get('cwd') or str(Path(self.profile['path']).parent),
-                creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
-            self.job.assign(self.process.pid)
+            if self.placement is None and self.workspace_pool is not None:
+                import uuid
+                self.aux_cpu=uuid.uuid4().hex
+                try:
+                    self.placement=await asyncio.to_thread(self.workspace_pool.auxiliary,self.aux_cpu,self.profile)
+                except Exception as err:
+                    raise EngineFailure('configuration_changed','No CPU assignment for single engine: '+str(err)) from err
+            placement=self.placement
+            if os.name=='nt' and not placement and self.profile.get('affinity'):
+                placement={'cpus':self.profile['affinity']}
+            try:
+                if placement:
+                    self.job.close()
+                    self.job=Job(placement['cpus'])
+                self.process=await EngineProcess.create(self.profile['path'],*args,cwd=self.profile.get('cwd') or str(Path(self.profile['path']).parent),
+                    creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0,placement=placement,job=self.job)
+                if not placement:self.job.assign(self.process.pid)
+            except (OSError,ValueError) as e:
+                if placement:
+                    raise EngineFailure('configuration_changed','CPU placement failed before play: '+str(e)) from e
+                raise
             self.process_started=time.time();self.runtime_changed()
-            if self.profile.get('affinity'):
+            if self.profile.get('affinity') and not placement:
                 import psutil
                 psutil.Process(self.process.pid).cpu_affinity(self.profile['affinity'])
             loop=asyncio.get_running_loop();self.uciok=loop.create_future()
@@ -117,7 +138,8 @@ class UciEngine:
             if self.settings.get('chess960') and 'uci_chess960' not in {k.lower() for k in self.options}:raise EngineFailure('protocol_error','Engine does not advertise UCI_Chess960')
             try:options=validated_options(chosen,self.options)
             except ValueError as e:raise EngineFailure('protocol_error',str(e))
-            self.runtime.update(options=options,advertised=list(self.options),affinity=self.profile.get('affinity',[]))
+            self.runtime.update(options=options,advertised=list(self.options),affinity=list(placement['cpus']) if placement else self.profile.get('affinity',[]))
+            if placement:self.runtime.update(cpu_gate='before_start',ordinary_pages=bool(placement.get('ordinary_pages')))
             self.runtime_changed()
             for k,v in options.items():
                 await self.send('setoption name '+k+(' value '+str(v).lower() if isinstance(v,bool) else ' value '+str(v) if v is not None else ''))
@@ -308,6 +330,9 @@ class UciEngine:
         for f in (self.search,self.uciok,self.ready):
             if f and f.done() and not f.cancelled():f.exception()
         if self.process_started is not None:self.process_ended=time.time();self.runtime_changed()
+        if self.aux_cpu:
+            await asyncio.to_thread(self.workspace_pool.release,self.aux_cpu)
+            self.aux_cpu=None;self.placement=None
 
 async def discover(profile,settings):
     # Re-discovery is the explicit way to accept a changed executable/network.
