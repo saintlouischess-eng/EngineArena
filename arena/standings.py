@@ -94,7 +94,13 @@ def read_committed(path, read, *args, **kwargs):
 
 def read_snapshot(path,tid,offset=0,limit=100,sort='rank',direction='asc',confidence=95,method='normal',compact=False):
     from .store import Store
-    return read_committed(path, Store.snapshot, tid,offset,limit,sort,direction,confidence,method,compact=compact)
+    from .pace import history
+    def read(view):
+        result=Store.snapshot(view,tid,offset,limit,sort,direction,confidence,method,compact=compact)
+        if view.one("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='pace_clock'"):
+            result['_pace']=history(view,result)
+        return result
+    return read_committed(path,read)
 
 
 def read_opponents(path,tid,slot,offset=0,search='',confidence=95):

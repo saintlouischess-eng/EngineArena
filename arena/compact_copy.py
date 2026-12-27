@@ -178,7 +178,11 @@ def _refresh_session(db,source):
     # report revision, so refresh them when resuming an interrupted copy.
     db.execute('BEGIN IMMEDIATE')
     try:
-        for table in ('activity_sessions','activity_spans','profiles'):
+        for table in ('activity_sessions','activity_spans','profiles','pace_clock','pace_samples'):
+            if table.startswith('pace_') and not all(
+                conn.execute("SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?",(table,)).fetchone()
+                for conn in (db,source)):
+                continue
             db.execute('DELETE FROM '+table)
             rows=source.execute('SELECT * FROM '+table)
             params=','.join('?' for _ in rows.description)

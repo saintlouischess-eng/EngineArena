@@ -4968,6 +4968,13 @@
     "Replace the saved layout “{0}”?": "Opgeslagen indeling ‘{0}’ vervangen?",
     "Delete the saved layout “{0}”?": "Opgeslagen indeling ‘{0}’ verwijderen?",
     "Layout deleted.": "Indeling verwijderd.",
-    "Startup choice saved.": "Opstartkeuze opgeslagen."
+    "Startup choice saved.": "Opstartkeuze opgeslagen.",
+    "Pace": "Tempo",
+    "Tournament performance": "Toernooiprestaties",
+    "Estimated finish": "Verwacht einde",
+    "Window": "Periode",
+    "Active time": "Actieve tijd",
+    "Projected games / day": "Verwachte partijen per dag",
+    "Active play only. Forecast uses up to 3 hours at current limits.": "Alleen actieve speeltijd. Prognose op basis van maximaal 3 uur met de huidige limieten."
   }
 }

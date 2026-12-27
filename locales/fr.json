@@ -4968,6 +4968,13 @@
     "Replace the saved layout “{0}”?": "Remplacer la disposition enregistrée « {0} » ?",
     "Delete the saved layout “{0}”?": "Supprimer la disposition enregistrée « {0} » ?",
     "Layout deleted.": "Disposition supprimée.",
-    "Startup choice saved.": "Choix de démarrage enregistré."
+    "Startup choice saved.": "Choix de démarrage enregistré.",
+    "Pace": "Cadence",
+    "Tournament performance": "Rendement du tournoi",
+    "Estimated finish": "Fin estimée",
+    "Window": "Période",
+    "Active time": "Temps actif",
+    "Projected games / day": "Parties prévues par jour",
+    "Active play only. Forecast uses up to 3 hours at current limits.": "Jeu actif uniquement. Estimation sur 3 heures maximum avec les limites actuelles."
   }
 }

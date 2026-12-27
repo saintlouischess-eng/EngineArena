@@ -349,6 +349,9 @@ class Store:
         if state not in ('running','paused','draining'):raise ValueError('Invalid tournament state')
         with self.tx():
             self.db.execute('UPDATE tournaments SET state=?,started_once=max(started_once,?) WHERE id=?',(state,int(state=='running'),tid));self.audit(tid,'state',{'state':state})
+            if state!='running' and t['state']=='running':
+                from .pace import sample
+                sample(self,tid,self.activity_id,time.time(),False)
             if state=='running' and t['note'].startswith('Recovered after restart.'):
                 self.db.execute('UPDATE tournaments SET note=? WHERE id=?',(t['note'].replace(' Resume when ready.',''),tid))
             if state=='running' and t['note'].startswith(('No remaining game fits the resource budgets:','Opening history: ')):
@@ -373,6 +376,9 @@ class Store:
         if value!=previous or cpu_budget!=old_cpu:
             with self.tx():
                 self.db.execute("UPDATE tournaments SET settings=json_set(settings,'$.concurrency',?,'$.cpu_budget',?),setup_revision=setup_revision+1 WHERE id=?",(value,cpu_budget,tid))
+                if t['state']=='running' and self.one('SELECT 1 FROM pace_clock WHERE tid=? AND running=1',(tid,)):
+                    from .pace import sample
+                    sample(self,tid,self.activity_id,now(),True)
                 if old_cpu!=cpu_budget:self.audit(tid,'cpu_budget_changed',dict(before=old_cpu,after=cpu_budget))
                 self.audit(tid,'concurrency_changed',{'before':previous,'after':value,'active':self.one("SELECT count(*) n FROM games WHERE tid=? AND state='running' AND invalid=0",(tid,))['n']})
         return {'concurrency':value,'previous':previous,'state':t['state']}
@@ -776,6 +782,12 @@ class Store:
             initial=encode({side:clocks[color].snapshot()|{'elapsed':0}
                             for side,color in (('white',chess.WHITE),('black',chess.BLACK))})
         opening=selected
+        # A short game can start and finish entirely between activity ticks.
+        # Start at the first dispatch after idle, within the existing claim tx.
+        if not self.db.execute('SELECT 1 FROM pace_clock WHERE tid=? AND session=? AND running=1',
+                               (g['tid'],self.activity_id)).fetchone():
+            from .pace import sample
+            sample(self,g['tid'],self.activity_id,now(),True)
         aid=uid()
         seq=self.db.execute('SELECT coalesce(max(seq),0)+1 FROM attempts WHERE gid=?',(g['id'],)).fetchone()[0]
         if initial is None:

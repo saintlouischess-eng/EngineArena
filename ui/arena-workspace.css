@@ -476,3 +476,22 @@ body.light #overview .ea-balance {--white-result:#c0d0e4;--black-result:#233550}
 .ea-suite #overview .completion-card .completion-actions{align-items:center;gap:.54rem}
 .ea-suite #overview .completion-card .completion-actions button{min-height:2.34rem;font-size:.92rem;line-height:1.25;padding:.47rem .8rem}
 .ea-suite #overview .completion-card .completion-actions button:first-child{color:var(--accent);background:var(--ea-glow)}
+
+/* The performance card opens above boards without resizing the saved desk. */
+#overview .ea-rate {cursor:pointer}
+#overview .ea-pace-button {color:var(--accent);background:transparent;border:1px solid var(--ea-line);border-radius:6px;white-space:nowrap;font-size:.82rem;padding:.28rem .64rem;min-height:0}
+#overview .ea-pace-button:is(:hover,:focus-visible) {background:var(--surface-soft);border-color:var(--accent)}
+#pacePanel {position:fixed;inset:auto;margin:0;box-sizing:border-box;width:min(29rem,calc(100vw - 16px));max-height:calc(100vh - 16px);overflow:auto;color:var(--text);background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:1rem 1.15rem;box-shadow:0 14px 48px #0005;font-variant-numeric:tabular-nums}
+.ea-pace-head,.ea-pace-day {display:flex;justify-content:space-between;align-items:center;gap:.75rem}
+.ea-pace-head button {padding:0;min-height:0;width:1.8rem;height:1.8rem;background:transparent;color:var(--muted);font-size:1.25rem}
+#pacePanel small {font-size:.78rem;color:var(--muted);line-height:1.45}
+.ea-pace-summary {display:grid;gap:.24rem;padding:.83rem 1rem;margin:.8rem 0;background:color-mix(in srgb,var(--accent) 9%,var(--panel));border-radius:9px}
+.ea-pace-date {font-size:1.25rem;color:var(--accent)}
+.ea-pace-grid {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:center;text-align:right;font-size:.85rem}
+.ea-pace-grid>:first-child,.ea-pace-row>:first-child {text-align:left}
+.ea-pace-row {display:contents}
+.ea-pace-grid small {padding:.2rem 0 .4rem;overflow-wrap:anywhere}
+.ea-pace-row>* {padding:.58rem 0;border-top:1px solid var(--ea-line)}
+.ea-pace-row strong,.ea-pace-day strong {color:var(--accent)}
+.ea-pace-day {border-top:1px solid var(--border);padding:.82rem 0;font-size:.92rem}
+.ea-pace-info {display:block}

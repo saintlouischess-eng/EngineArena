@@ -1,10 +1,16 @@
-# Engine Arena 2.0.8
+# Engine Arena 2.0.9
 
 Engine Arena runs chess-engine matches and tournaments on Windows 11 x64. It records clocks, opening pairs, engine settings and game results so you can examine individual decisions and compare engines across a field.
 
 Designed by Mark Young. Coding and implementation by OpenAI Codex, under Mark Young’s direction.
 
-[User guide](docs/USER_GUIDE.md) · [Changes in 2.0.8](docs/RELEASE_2_0_8.md) · [Storage and recovery](docs/STORAGE.md) · [Build from source](docs/BUILDING.md) · [Report an issue](https://github.com/saintlouischess-eng/EngineArena/issues)
+[User guide](docs/USER_GUIDE.md) · [Changes in 2.0.9](docs/RELEASE_2_0_9.md) · [Storage and recovery](docs/STORAGE.md) · [Build from source](docs/BUILDING.md) · [Report an issue](https://github.com/saintlouischess-eng/EngineArena/issues)
+
+## Tournament pace
+
+Select **Pace** beside the estimated time remaining to see games per hour for the last 10 minutes, 1 hour, 3 hours and 24 hours of active play. Each row shows its actual coverage and official games. A short row means the full window is not available yet. The forecast uses up to three hours at the current tournament concurrency and CPU budget. A limit change starts a fresh forecast while retaining the historical rows. A schedule change updates the remaining workload. The daily projection and local finish time assume continuous play. A knockout can grow and an SPRT can end early.
+
+The worker samples about every ten seconds independently of the visible screen. It excludes paused and offline periods, skips observation gaps over a minute and keeps recent measurements in the workspace. On first upgrade, collection starts with active play. After at least two new results over ten observed seconds, an initial estimate appears. Allow time for early fluctuations to settle. When paused, the panel keeps history and suspends the finish date until play resumes. A restored backup may have older timing samples.
 
 ## Tournament diagnostics and opening protection
 
@@ -21,7 +27,7 @@ New catch-up groups get a prompt first turn. Groups then share turns by the numb
 ## Start with an existing marathon
 
 1. In your current version, pause and drain play, then close every Engine Arena window. Keep the entire original workspace.
-2. Run `EngineArenaSetup-2.0.8-win-x64.exe` in the existing program folder, or extract `EngineArena-2.0.8-win-x64.zip` to a new program folder. The installer includes the WebView2 prerequisite and matching source. The portable ZIP uses an existing WebView2 runtime.
+2. Run `EngineArenaSetup-2.0.9-win-x64.exe` in the existing program folder, or extract `EngineArena-2.0.9-win-x64.zip` to a new program folder. The installer includes the WebView2 prerequisite and matching source. The portable ZIP uses an existing WebView2 runtime.
 3. Open **Engine Arena Workspace Manager** from the last setup screen or the Start menu. With the ZIP, start **Workspace Manager.cmd**. You can also run `EngineArena.exe --workspaces`.
 4. Choose the original workspace and a new destination on a drive with enough room. Select **Create or resume copy**. You can stop at a checkpoint and use the same destination later. Keep games and the roster unchanged until you finish the copy.
 5. Open the copy. Check the official game count, completed pairs, standings, Rating Center and a few replays. In **Worker & recovery**, select **Use at startup** if you want this copy to be your usual workspace. Reconnect any external PGN output you want to continue.

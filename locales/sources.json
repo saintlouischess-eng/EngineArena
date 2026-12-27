@@ -18326,5 +18326,26 @@
   ],
   "Startup choice saved.": [
     "ui/polish.js"
+  ],
+  "Pace": [
+    "ui/arena-workspace.js"
+  ],
+  "Tournament performance": [
+    "ui/arena-workspace.js"
+  ],
+  "Estimated finish": [
+    "ui/arena-workspace.js"
+  ],
+  "Window": [
+    "ui/arena-workspace.js"
+  ],
+  "Active time": [
+    "ui/arena-workspace.js"
+  ],
+  "Projected games / day": [
+    "ui/arena-workspace.js"
+  ],
+  "Active play only. Forecast uses up to 3 hours at current limits.": [
+    "ui/arena-workspace.js"
   ]
 }

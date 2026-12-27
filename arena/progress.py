@@ -11,11 +11,18 @@ class Progress:
         result={'percent':min(100,100*done/total) if total else 0,'remaining_games':remaining,
                 'eta_seconds':None,'games_per_hour':None,'status':'collecting',
                 'basis':'Recent official game completions during active play; an estimate, not a deadline.'}
+        history=t.pop('_pace',None)
+        if history is not None:
+            result['pace']=history
         if t['state']=='completed':
             self.reset(tid);return result|{'eta_seconds':0,'status':'finished' if not remaining else 'ended_early'}
         if t['state']!='running' or t.get('dependency') or t.get('saving_error'):
             self.reset(tid);return result|{'status':'paused' if t['state']=='paused' else 'draining' if t['state']=='draining' else 'blocked'}
         if not remaining:return result|{'status':'replays' if active or t.get('counts',{}).get('pending') else 'finishing'}
+        if history is not None:
+            from .pace import estimate
+            return estimate(result, history, active)
+        # Legacy readers without the worker's durable observation tables.
         saved=self.samples.get(tid)
         if saved and (saved['total']!=total or done<saved['points'][-1][1] or now-saved['points'][-1][0]>15):
             self.reset(tid);saved=None

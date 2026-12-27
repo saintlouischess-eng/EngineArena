@@ -4968,6 +4968,13 @@
     "Replace the saved layout “{0}”?": "¿Reemplazar el diseño guardado «{0}»?",
     "Delete the saved layout “{0}”?": "¿Eliminar el diseño guardado «{0}»?",
     "Layout deleted.": "Diseño eliminado.",
-    "Startup choice saved.": "Opción de inicio guardada."
+    "Startup choice saved.": "Opción de inicio guardada.",
+    "Pace": "Ritmo",
+    "Tournament performance": "Rendimiento del torneo",
+    "Estimated finish": "Fin previsto",
+    "Window": "Período",
+    "Active time": "Tiempo activo",
+    "Projected games / day": "Partidas previstas al día",
+    "Active play only. Forecast uses up to 3 hours at current limits.": "Solo juego activo. El pronóstico usa hasta 3 horas con los límites actuales."
   }
 }

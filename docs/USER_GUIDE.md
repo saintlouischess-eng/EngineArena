@@ -1,4 +1,4 @@
-# Engine Arena 2.0.8 user guide
+# Engine Arena 2.0.9 user guide
 
 Build a reproducible test, follow it live and go from a rating difference to the games that produced it. Engine Arena keeps the tournament, its attempts and the rating records together in a local workspace.
 
@@ -10,7 +10,7 @@ Engine Arena runs on Windows 11 x64. The Windows desktop and local worker are in
 
 | What you have | What to open |
 | --- | --- |
-| A full installation or an older version | `EngineArenaSetup-2.0.8-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
+| A full installation or an older version | `EngineArenaSetup-2.0.9-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
 | An extract-and-run ZIP | Extract the entire ZIP into a new program folder. Launch `EngineArena.exe`. Microsoft WebView2 must be available. |
 | An existing large tournament | Open **Engine Arena Workspace Manager** from Start or **Workspace Manager.cmd** from the portable folder. Convert a copy before regular use. |
 | A new independent rating list | Choose **Start in an empty folder** in Workspace Manager. Select an empty local directory. |
@@ -121,6 +121,13 @@ In **New tournament**, expand **Opening history** by the opening preset to check
 Upgrading indexes saved engine tournaments once. Existing games and ratings are preserved. When old tournaments were removed and only ratings survive, Strict pauses at an affected matchup and clock. An explicit exception allows an unchecked assignment without filling the missing records. Unrelated workspaces, independent PGNs and human games are outside this history.
 
 ## Plan large or fast tournaments
+
+### Games per hour and completion time
+
+Select **Pace** beside the estimated time remaining to see games per hour for the last 10 minutes, 1 hour, 3 hours and 24 hours of active play. Each row shows its actual coverage and official games. A short row means the full window is not available yet. The forecast uses up to three hours at the current tournament concurrency and CPU budget. A limit change starts a fresh forecast while retaining the historical rows. A schedule change updates the remaining workload. The daily projection and local finish time assume continuous play. A knockout can grow and an SPRT can end early.
+
+The worker samples about every ten seconds independently of the visible screen. It excludes paused and offline periods, skips observation gaps over a minute and keeps recent measurements in the workspace. On first upgrade, collection starts with active play. After at least two new results over ten observed seconds, an initial estimate appears. Allow time for early fluctuations to settle. When paused, the panel keeps history and suspends the finish date until play resumes. A restored backup may have older timing samples.
+
 
 Use **New tournament → Resources & recording**. The number of entrants, the number of boards shown and the concurrent-game limit are independent. A paired round robin with 450 entrants and five cycles schedules 1,010,250 games.
 

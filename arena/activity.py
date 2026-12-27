@@ -1,6 +1,7 @@
 """Small persistent observation ledger. Unobserved time is never uptime."""
 import time
 import uuid
+from . import pace
 
 
 def initialize(store):
@@ -10,6 +11,7 @@ def initialize(store):
         PRIMARY KEY(session,tid,started));
       CREATE INDEX IF NOT EXISTS activity_tournament ON activity_spans(tid,started);
     ''')
+    pace.initialize(store.db)
     store.activity_id=uuid.uuid4().hex
     store.activity_due=0
 
@@ -32,6 +34,8 @@ def observe(store,active=(),stamp=None):
             state=t['state']
             if state=='running':state='active' if t['id'] in active else 'waiting'
             elif t['id'] in active and state!='draining':state='finishing active games'
+            if state=='active' or store.one("SELECT 1 FROM pace_clock WHERE tid=? AND running=1",(t['id'],)):
+                pace.sample(store,t['id'],sid,stamp,state=='active')
             last=store.one('SELECT * FROM activity_spans WHERE session=? AND tid=? ORDER BY started DESC LIMIT 1',(sid,t['id']))
             if last and stamp>=last['last_seen']:
                 store.db.execute('UPDATE activity_spans SET last_seen=? WHERE session=? AND tid=? AND started=?',(stamp,sid,t['id'],last['started']))
@@ -46,6 +50,8 @@ def close(store):
     stamp=time.time()
     with store.tx(report_change=False,session_only=True):
         end=stamp if 0<=stamp-row['last_seen']<=60 else row['last_seen']
+        for item in store.rows("SELECT tid FROM pace_clock WHERE session=? AND running=1",(store.activity_id,)):
+            pace.sample(store,item['tid'],store.activity_id,end,False)
         store.db.execute('UPDATE activity_spans SET last_seen=? WHERE session=? AND last_seen=?',(end,store.activity_id,row['last_seen']))
         store.db.execute("UPDATE activity_sessions SET last_seen=?,ended=?,outcome='closed normally' WHERE id=?",(end,end,store.activity_id))
 

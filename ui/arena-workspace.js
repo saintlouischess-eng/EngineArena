@@ -236,6 +236,74 @@ window.ArenaDesk=(()=>{
  }
  const progressWrap=el('div','ea-race');
  progress.before(progressWrap);progressWrap.append(metrics,progress);
+ // The pace clock belongs to the tournament worker. This panel only renders
+ // the latest committed snapshot. It also works when the wide metric is hidden.
+ const paceButton=el('button','ea-pace-button',t('Pace')+' ▾');
+ paceButton.type='button';paceButton.id='paceButton';
+ const panel=el('section','ea-pace-panel');
+ panel.id='pacePanel';panel.setAttribute('popover','auto');
+ panel.setAttribute('aria-labelledby','paceHeading');
+ paceButton.setAttribute('popovertarget',panel.id);
+ paceButton.setAttribute('aria-label',t('Tournament performance'));
+ progress.append(paceButton);root.append(panel);
+ const head=el('div','ea-pace-head'),title=el('strong','',t('Tournament performance'));
+ title.id='paceHeading';
+ const dismiss=el('button','','×');
+ dismiss.type='button';dismiss.setAttribute('aria-label',t('Close'));dismiss.onclick=()=>panel.hidePopover();
+ head.append(title,dismiss);
+ const finish=el('strong','ea-pace-date'),countdown=el('small'),summary=el('div','ea-pace-summary');
+ summary.append(el('small','',t('Estimated finish')),finish,countdown);
+ const rows=el('div','ea-pace-grid');
+ rows.append(el('small','',t('Window')),el('small','',t('Active time')),el('small','',t('Games')),el('small','',t('Games / hour')));
+ const periods=[600,3600,10800,86400].map((width,i)=>{
+  const row=el('div','ea-pace-row'),span=el('span'),count=el('span'),speed=el('strong');
+  row.append(el('span','',['10 min','1 h','3 h','24 h'][i]),span,count,speed);
+  rows.append(row);
+  return {width,span,count,speed};
+ });
+ const projection=el('div','ea-pace-day'),daily=el('strong');
+ projection.append(el('span','',t('Projected games / day')),daily);
+ const basis=el('small','ea-pace-info');
+ panel.append(head,summary,rows,projection,basis);
+ function positionPace(){
+  const b=paceButton.getBoundingClientRect();
+  panel.style.left=Math.max(8,Math.min(innerWidth-panel.offsetWidth-8,b.right-panel.offsetWidth))+'px';
+  panel.style.top=Math.max(8,Math.min(innerHeight-panel.offsetHeight-8,b.bottom+7))+'px';
+ }
+ panel.addEventListener('toggle',()=>{if(panel.matches(':popover-open'))positionPace()});
+ window.addEventListener('resize',()=>{if(panel.matches(':popover-open'))positionPace()});
+ throughput.addEventListener('click',()=>paceButton.click());
+ const localFinish=new Intl.DateTimeFormat(ArenaI18n.locale,{year:'numeric',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+ const shortRate=new Intl.NumberFormat(ArenaI18n.locale,{maximumFractionDigits:1});
+ const paceDuration=s=>s<60?Math.floor(s)+' s':(s>=3600?Math.floor(s/3600)+'h ':'')+Math.floor(s%3600/60)+'m';
+ let paceId=null;
+ function showPace(s){
+  const p=s.progress||{},h=p.pace,estimate=p.status==='estimated';
+  if(paceId!==s.id){if(panel.matches(':popover-open'))panel.hidePopover();paceId=s.id}
+  const when=new Date((p.finish_at||0)*1000);
+  const date=estimate&&p.finish_at&&Number.isFinite(+when)?localFinish.format(when):'—';
+  const duration=$('#etaMetric').textContent;
+  set(finish,date==='—'?duration:date);
+  set(countdown,date==='—'?'':duration);
+  for(const {width,span,count,speed} of periods){
+   const m=h?.windows?.[width+''];
+   set(span,m?.seconds?paceDuration(m.seconds):'—');
+   set(count,m?.seconds?n(m.games):'—');
+   set(speed,m?.seconds>=10?shortRate.format(m.rate):'—');
+  }
+  set(daily,estimate&&p.daily_games?n(Math.round(p.daily_games)):'—');
+  const interval=h?.forecast?.seconds||0;
+  set(basis,t('Active play only. Forecast uses up to 3 hours at current limits.')+
+      (interval?' · '+paceDuration(interval)+' · '+n(h.forecast.games)+' '+t('Games'):''));
+  if(estimate&&date!=='—'){
+   const extra=s.knockout?.unbounded?' · '+t(' Additional KO tiebreaks can increase the game total and remaining time.'):'';
+   set($('#paceMetric'),date+extra);
+   set(sub,(interval>=10800?'3 h':paceDuration(interval))+' · '+t('Active time'));
+  }
+  paceButton.title=t('Tournament performance');
+  if(panel.matches(':popover-open'))positionPace();
+ }
+
  const deskTabs=el('div','ea-tabs');deskTabs.id='eaWorkspaceViews';
  deskTabs.setAttribute('role','group');deskTabs.setAttribute('aria-label',t('Tournament views'));
  const tabDefs=[
@@ -531,15 +599,16 @@ window.ArenaDesk=(()=>{
   }
   lastBreakdown=breakdown;
   if(s.progress?.games_per_hour){
-   set(rateLabel,t('Games / hour'));set(rate,n(Math.round(s.progress.games_per_hour)));
+   set(rateLabel,t('Games / hour'));set(rate,shortRate.format(s.progress.games_per_hour));
    set(sub,t('Recent pace'));
   }else{
    set(rateLabel,t('Draw rate'));
    set(rate,outcome?wdl[1].share.textContent:'—');
    set(sub,t('Official games'));
   }
+  showPace(s);
   const detail=$('#paceMetric').textContent;
-  progress.title=detail;throughput.title=detail;
+  progress.title=s.progress?.games_per_hour?shortRate.format(s.progress.games_per_hour)+' '+t('Games / hour')+' · '+detail:detail;throughput.title=t('Tournament performance')+' · '+detail;
   set(explanation,(s.confidence??95)+'% '+t('CI')+' · '+(s.settings.paired?t('Opening pairs'):t('Games')));
   standings.classList.toggle('ea-is-ko',!!s.knockout);
   for(const [i,r] of [...$('#standings tbody').rows].entries()){
