@@ -1,4 +1,4 @@
-# Engine Arena 2.0.9 user guide
+# Engine Arena 2.0.10 user guide
 
 Build a reproducible test, follow it live and go from a rating difference to the games that produced it. Engine Arena keeps the tournament, its attempts and the rating records together in a local workspace.
 
@@ -10,7 +10,7 @@ Engine Arena runs on Windows 11 x64. The Windows desktop and local worker are in
 
 | What you have | What to open |
 | --- | --- |
-| A full installation or an older version | `EngineArenaSetup-2.0.9-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
+| A full installation or an older version | `EngineArenaSetup-2.0.10-win-x64.exe` installs or updates the program. Keep the current program folder to upgrade. |
 | An extract-and-run ZIP | Extract the entire ZIP into a new program folder. Launch `EngineArena.exe`. Microsoft WebView2 must be available. |
 | An existing large tournament | Open **Engine Arena Workspace Manager** from Start or **Workspace Manager.cmd** from the portable folder. Convert a copy before regular use. |
 | A new independent rating list | Choose **Start in an empty folder** in Workspace Manager. Select an empty local directory. |
@@ -18,6 +18,12 @@ Engine Arena runs on Windows 11 x64. The Windows desktop and local worker are in
 Pause and drain any active games, close Engine Arena and let saving finish before updating. Keep a separate backup of the entire closed workspace. Setup detects an installed WebView2 runtime and includes the offline runtime if needed. The optional CPU sensor driver is separate. The program itself is unsigned. Verify the supplied SHA-256 list before use.
 
 > The installed application and portable ZIP normally open the same data folder. Starting a second program copy alone does not isolate its ratings.
+
+## Combined production
+
+Open the Today counter in the header or choose Tournament actions → Combined production. Each open workspace on this Windows account contributes its official tournament results. Reopening a workspace restores its counts. Use the workspace table to compare 24-hour and seven-day shares. Switch the chart between 7 and 30 calendar days, or export Weekly HTML or Weekly CSV.
+
+The calendar week starts on Sunday. Rolling totals use complete minutes. Today and the current week include all results saved so far. The next 24 hours, 7 days, 30 days and 365 days assume uninterrupted play at the current measured pace. The two calendar forecasts include games already played. For details see the 2.0.10 release notes.
 
 ## Keep a marathon intact
 
